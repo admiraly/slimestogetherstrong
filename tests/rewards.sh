@@ -251,6 +251,7 @@ solo() { # single player: the host stops hosting and does it all alone
 
 start_both ABCDEFGH -srmp-date 2026-12-20 "$@"
 join
+send host tough; send guest tough
 settle 2
 for part in ${STS_PARTS:-exchange ogden gordos keys snares echonet decorizer looks notes rush race nutcracker solo}; do echo "--- $part"; $part; done
 finish
