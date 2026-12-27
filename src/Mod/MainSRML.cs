@@ -1,8 +1,6 @@
 ﻿using HarmonyLib;
-using Newtonsoft.Json;
 using SRML;
 using SRMultiplayer.Networking;
-using System;
 using System.IO;
 using System.Reflection;
 using UnityEngine;
@@ -27,7 +25,8 @@ namespace SRMultiplayer
             Globals.Version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
             SRMP.Log("Slimes Together Strong " + Globals.Version + " loading (SRML)");
 
-            LoadUserData();
+            Directory.CreateDirectory(SRMP.ModDataPath);
+            Globals.UserData = UserDataFile.Load(Path.Combine(SRMP.ModDataPath, "userdata.json"), message => SRMP.Log(message));
 
             m_GameObject = new GameObject("SlimesTogetherStrong");
             m_GameObject.AddComponent<SRMP>();
@@ -55,36 +54,6 @@ namespace SRMultiplayer
 
         public override void PostLoad()
         {
-        }
-
-        private static void LoadUserData()
-        {
-            Directory.CreateDirectory(SRMP.ModDataPath);
-            string file = Path.Combine(SRMP.ModDataPath, "userdata.json");
-            try
-            {
-                if (File.Exists(file))
-                {
-                    Globals.UserData = JsonConvert.DeserializeObject<UserData>(File.ReadAllText(file));
-                    if (Globals.UserData.IgnoredMods == null) Globals.UserData.IgnoredMods = new System.Collections.Generic.List<string>();
-                    if (Globals.UserData.UUID == Guid.Empty) throw new InvalidDataException("userdata.json has no UUID");
-                    SRMP.Log("Loaded userdata with UUID " + Globals.UserData.UUID);
-                    return;
-                }
-            }
-            catch (Exception e)
-            {
-                SRMP.Log("Couldn't read userdata.json, making a new one: " + e.Message);
-            }
-
-            Globals.UserData = new UserData()
-            {
-                UUID = Guid.NewGuid(),
-                CheckDLC = true,
-                IgnoredMods = new System.Collections.Generic.List<string>()
-            };
-            File.WriteAllText(file, JsonConvert.SerializeObject(Globals.UserData, Formatting.Indented));
-            SRMP.Log("Created userdata with UUID " + Globals.UserData.UUID);
         }
     }
 }

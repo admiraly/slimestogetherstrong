@@ -12,10 +12,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Mod/Lidgren.Network/**/*.cs" Exclude="../../src/Mod/Lidgren.Network/Platform/PlatformUnityExtras.cs" LinkBase="Lidgren" />
-    <Compile Include="../../src/Mod/Networking/JoinCode.cs;../../src/Mod/Networking/JoinRequest.cs;../../src/Mod/Utils/SafeFile.cs;../../src/Mod/Utils/PrivateNetwork.cs" LinkBase="Mod" />
+    <Compile Include="../../src/Mod/Networking/JoinCode.cs;../../src/Mod/Networking/JoinRequest.cs;../../src/Mod/Utils/SafeFile.cs;../../src/Mod/Utils/UserDataFile.cs;../../src/Mod/Utils/Objects.cs;../../src/Mod/Utils/PrivateNetwork.cs" LinkBase="Mod" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>

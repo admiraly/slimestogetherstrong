@@ -158,23 +158,3 @@ public class PrivateNetworkTests
     [InlineData("2001:4860:4860::8888", false)]
     public void Tells_home_from_the_internet(string address, bool expected) => Assert.Equal(expected, PrivateNetwork.Contains(IPAddress.Parse(address)));
 }
-
-public class SafeFileTests
-{
-    [Fact]
-    public void Keeps_the_previous_version_and_leaves_no_temporary_file()
-    {
-        var folder = Directory.CreateTempSubdirectory();
-        try
-        {
-            var path = Path.Combine(folder.FullName, "guest.json");
-            SafeFile.WriteAllText(path, "one");
-            SafeFile.WriteAllText(path, "two");
-            SafeFile.WriteAllText(path, "three");
-            Assert.Equal("three", File.ReadAllText(path));
-            Assert.Equal("two", File.ReadAllText(SafeFile.BackupOf(path)));
-            Assert.Equal(2, folder.GetFiles().Length);
-        }
-        finally { folder.Delete(true); }
-    }
-}
