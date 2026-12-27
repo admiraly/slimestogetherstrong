@@ -174,7 +174,7 @@ namespace SRMultiplayer.Networking
             var generator = QuicksilverEnergyGenerator.allGenerators.FirstOrDefault(g => g.id == packet.ID);
             if (generator)
             {
-                generator.SetState(QuicksilverEnergyGenerator.State.COOLDOWN, Globals.LocalPlayer.CurrentGenerator.id == generator.id);
+                generator.SetState(QuicksilverEnergyGenerator.State.COOLDOWN, Globals.LocalPlayer.CurrentGenerator != null && Globals.LocalPlayer.CurrentGenerator.id == generator.id);
             }
             packet.SendToAllExcept(player);
         }
@@ -184,7 +184,7 @@ namespace SRMultiplayer.Networking
             var generator = QuicksilverEnergyGenerator.allGenerators.FirstOrDefault(g => g.id == packet.ID);
             if (generator)
             {
-                if (Globals.LocalPlayer.CurrentGenerator.id == generator.id)
+                if (Globals.LocalPlayer.CurrentGenerator != null && Globals.LocalPlayer.CurrentGenerator.id == generator.id)
                 {
                     generator.Activate();
                 }
