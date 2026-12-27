@@ -690,6 +690,49 @@ namespace SRMultiplayer
                     SRSingleton<PauseMenu>.Instance.Quit();
                     Out($"quit to the menu: in the world={Globals.GameLoaded} hosting={Globals.IsServer}");
                     break;
+#if DEBUG
+                case "world": // everything a joining guest is sent, one line for each part, to compare games
+                    Debugging.WorldProbe.Report();
+                    Out("world done");
+                    break;
+                case "ranches": // each ranch cell: players in it, its owner, and since when it sleeps
+                    Debugging.WorldProbe.Ranches();
+                    Out("ranches done");
+                    break;
+                case "players": // who this game knows, and whether their character is here
+                    Debugging.WorldProbe.Players();
+                    break;
+                case "packet": // packet NAME JSON: send any packet as a guest, whatever it says
+                    Debugging.WorldProbe.Send(a[1], string.Join(" ", a.Skip(2)));
+                    break;
+                case "sentearly": // which packets this guest has ever sent before it had the host's world
+                    Out("sent early " + Debugging.WorldProbe.SentEarly);
+                    break;
+                case "goto": // goto REGIONSET x y z: to the desert (DESERT) and back (HOME), as a teleporter does
+                    Debugging.WorldProbe.GoTo(a[1], V(a, 2));
+                    break;
+                case "break": // break on|off: one part of the host's world can't be sent and one land plot can't be applied
+                    Debugging.WorldProbe.Break(a[1] == "on");
+                    Out("break " + a[1]);
+                    break;
+                case "silomood": // the last item in a silo gets a mood, as a stored slime has
+                    Debugging.WorldProbe.GiveMood();
+                    Out("mood given");
+                    break;
+                case "ornament": // the decorizer takes in one more ornament and tells everyone what it holds
+                    var decorizer = (DecorizerStorage)scene.GameModel.decorizer.participants.First();
+                    decorizer.Add(Identifiable.Id.PINK_ORNAMENT);
+                    decorizer.Cleanup(new Identifiable.Id[0]);
+                    Out("ornament added");
+                    break;
+                case "version": // version X: pretend to run that release
+                    Out("version was " + Globals.Version);
+                    Globals.Version = a[1];
+                    break;
+                case "chatlast": // the last chat message's length, after laying it out as the chat window does
+                    Out("chatlast " + ChatUI.Instance.LastMessageForTests().Length);
+                    break;
+#endif
                 case "ui": // the selected object and every visible, clickable selectable
                     {
                         var sel = EventSystem.current?.currentSelectedGameObject;

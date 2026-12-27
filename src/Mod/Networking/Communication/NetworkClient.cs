@@ -240,6 +240,9 @@ namespace SRMultiplayer.Networking
         public void Send(Packet packet, NetDeliveryMethod method, int sequence)
         {
             if (m_Client == null || m_Client.ConnectionStatus != NetConnectionStatus.Connected) return;
+#if DEBUG
+            Debugging.WorldProbe.Sent(packet);
+#endif
 
             var om = CreateMessage();
             packet.Serialize(om);
