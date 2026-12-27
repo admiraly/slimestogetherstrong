@@ -44,6 +44,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerVacpack: OnPlayerVacpack(new PacketPlayerVacpack(im)); break;
                 case PacketType.PlayerTeleport: OnPlayerTeleport(new PacketPlayerTeleport(im)); break;
                 case PacketType.Ping: Pings.Instance.Show(new PacketPing(im)); break;
+                case PacketType.PlayerBitten: Hunting.Receive(new PacketPlayerBitten(im)); break;
                 case PacketType.TeleportAsk: Teleport.Instance.Answer(new PacketTeleportAsk(im).Visitor).Send(); break;
                 case PacketType.TeleportAnswer: Teleport.Instance.OnAnswer(new PacketTeleportAnswer(im)); break;
 
@@ -2081,6 +2082,9 @@ namespace SRMultiplayer.Networking
                         break;
                     case PacketPlayerFX.FXType.JetpackAudio:
                         player.SetJetpackAudio(packet.Enable);
+                        break;
+                    case PacketPlayerFX.FXType.KnockedOut:
+                        player.IsKnockedOut = packet.Enable;
                         break;
                 }
             }

@@ -26,6 +26,7 @@ namespace SRMultiplayer.Networking
         public List<DLCPackage.Id> DLCs { get; set; }
 
         public bool HasLoaded;
+        public bool IsKnockedOut; // or in bed
         internal List<VacpackSlot> Vacpack;
         public RegionRegistry.RegionSetId CurrentRegionSet
         {
@@ -101,6 +102,7 @@ namespace SRMultiplayer.Networking
 
             if(IsLocal)
             {
+                SendKnockedOutIfChanged();
                 m_MovementUpdateTimer -= Time.deltaTime;
                 if (m_MovementUpdateTimer <= 0 && m_WeaponVacuum != null)
                 {
@@ -302,6 +304,22 @@ namespace SRMultiplayer.Networking
 
             PlayerObj.SetActive(true);
         }
+
+        private void SendKnockedOutIfChanged()
+        {
+            bool knockedOut = LockOnDeath.Instance.Locked() || LockOnDeath.Instance.GetComponent<PlayerDeathHandler>().deathInProgress;
+            if (knockedOut == IsKnockedOut) return;
+            IsKnockedOut = knockedOut;
+            new PacketPlayerFX()
+            {
+                ID = ID,
+                Type = (byte)PacketPlayerFX.FXType.KnockedOut,
+                Enable = knockedOut
+            }.Send();
+        }
+
+        /// <summary>Whether the character stands in one of these cells of the world.</summary>
+        public bool IsInOneOf(List<Region> cells) => m_RegionMember.regions.Any(cells.Contains);
 
         // Checked every frame, so a guest who quits right after vacuuming has already sent the change.
         private void SendVacpackIfChanged()

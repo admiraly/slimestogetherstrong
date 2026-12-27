@@ -19,6 +19,7 @@ namespace SRMultiplayer.Packets
             Capture,
             Shoot,
             JetpackAudio,
+            KnockedOut,
         }
 
         public byte ID;

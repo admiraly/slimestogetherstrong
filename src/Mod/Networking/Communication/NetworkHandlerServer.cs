@@ -41,6 +41,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerVacpack: OnPlayerVacpack(new PacketPlayerVacpack(im), player); break;
                 case PacketType.PlayerTeleport: OnPlayerTeleport(new PacketPlayerTeleport(im), player); break;
                 case PacketType.Ping: OnPing(new PacketPing(im), player); break;
+                case PacketType.PlayerBitten: OnPlayerBitten(new PacketPlayerBitten(im), player); break;
                 case PacketType.TeleportAsk: OnTeleportAsk(new PacketTeleportAsk(im), player); break;
                 case PacketType.TeleportAnswer: OnTeleportAnswer(new PacketTeleportAnswer(im), player); break;
                 //Actors
@@ -1906,6 +1907,9 @@ namespace SRMultiplayer.Networking
                 case PacketPlayerFX.FXType.JetpackAudio:
                     player.SetJetpackAudio(packet.Enable);
                     break;
+                case PacketPlayerFX.FXType.KnockedOut:
+                    player.IsKnockedOut = packet.Enable;
+                    break;
             }
 
             packet.ID = player.ID;
@@ -1981,6 +1985,13 @@ namespace SRMultiplayer.Networking
             {
                 packet.Send(target);
             }
+        }
+
+        private static void OnPlayerBitten(PacketPlayerBitten packet, NetworkPlayer player)
+        {
+            if (!Globals.Actors.TryGetValue(packet.Slime, out NetworkActor slime) || slime.Owner != player.ID) return;
+            Hunting.Receive(packet);
+            packet.SendToAllExcept(player);
         }
 
         private static void OnPing(PacketPing packet, NetworkPlayer player)
