@@ -122,28 +122,48 @@ namespace SRMultiplayer.Networking
                         SendPose();
                     }
 
-                    if (SlimeEat != null &&
-                        (!Utils.CloseEnoughForMe(SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.AGITATION), m_PreviousEmotions[SlimeEmotions.Emotion.AGITATION], 0.1f) ||
-                        !Utils.CloseEnoughForMe(SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.FEAR), m_PreviousEmotions[SlimeEmotions.Emotion.FEAR], 0.1f) ||
-                        !Utils.CloseEnoughForMe(SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.HUNGER), m_PreviousEmotions[SlimeEmotions.Emotion.HUNGER], 0.1f)))
-                    {
-                        m_PreviousEmotions[SlimeEmotions.Emotion.AGITATION] = SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.AGITATION);
-                        m_PreviousEmotions[SlimeEmotions.Emotion.FEAR] = SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.FEAR);
-                        m_PreviousEmotions[SlimeEmotions.Emotion.HUNGER] = SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.HUNGER);
-
-                        new PacketActorEmotions()
-                        {
-                            ID = ID,
-                            Fear = m_PreviousEmotions[SlimeEmotions.Emotion.FEAR],
-                            Agitation = m_PreviousEmotions[SlimeEmotions.Emotion.AGITATION],
-                            Hunger = m_PreviousEmotions[SlimeEmotions.Emotion.HUNGER]
-                        }.Send();
-                    }
+                    SendEmotions(0.1f);
                 }
             }
             else
             {
                 DrawFromBuffer();
+            }
+        }
+
+        // Unless none of them changed by this much since the last time.
+        private void SendEmotions(float change)
+        {
+            if (SlimeEat == null || (Utils.CloseEnoughForMe(SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.AGITATION), m_PreviousEmotions[SlimeEmotions.Emotion.AGITATION], change) &&
+                Utils.CloseEnoughForMe(SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.FEAR), m_PreviousEmotions[SlimeEmotions.Emotion.FEAR], change) &&
+                Utils.CloseEnoughForMe(SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.HUNGER), m_PreviousEmotions[SlimeEmotions.Emotion.HUNGER], change)))
+            {
+                return;
+            }
+
+            m_PreviousEmotions[SlimeEmotions.Emotion.AGITATION] = SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.AGITATION);
+            m_PreviousEmotions[SlimeEmotions.Emotion.FEAR] = SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.FEAR);
+            m_PreviousEmotions[SlimeEmotions.Emotion.HUNGER] = SlimeEat.emotions.GetCurr(SlimeEmotions.Emotion.HUNGER);
+
+            new PacketActorEmotions()
+            {
+                ID = ID,
+                Fear = m_PreviousEmotions[SlimeEmotions.Emotion.FEAR],
+                Agitation = m_PreviousEmotions[SlimeEmotions.Emotion.AGITATION],
+                Hunger = m_PreviousEmotions[SlimeEmotions.Emotion.HUNGER]
+            }.Send();
+        }
+
+        /// <summary>The owner's slime feels like this now. A copy that sleeps here goes on from this moment when it wakes, not from when it fell asleep.</summary>
+        public void SetEmotions(PacketActorEmotions packet)
+        {
+            var emotions = GetComponentInChildren<SlimeEmotions>(true);
+            if (emotions != null)
+            {
+                emotions.model.emotionAgitation.currVal = packet.Agitation;
+                emotions.model.emotionFear.currVal = packet.Fear;
+                emotions.model.emotionHunger.currVal = packet.Hunger;
+                emotions.lastUpdateTime = SRSingleton<SceneContext>.Instance.TimeDirector.WorldTime();
             }
         }
 
@@ -300,6 +320,7 @@ namespace SRMultiplayer.Networking
             {
                 SendResourceState();
             }
+            SendEmotions(0.01f);
             SetOwnership(next);
 
             new PacketActorOwner()

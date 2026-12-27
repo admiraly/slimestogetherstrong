@@ -1649,13 +1649,7 @@ namespace SRMultiplayer.Networking
             Require.Finite(packet.Hunger);
             if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
             {
-                var emotions = netActor.GetComponentInChildren<SlimeEmotions>(true);
-                if (emotions != null)
-                {
-                    emotions.model.emotionAgitation.currVal = packet.Agitation;
-                    emotions.model.emotionFear.currVal = packet.Fear;
-                    emotions.model.emotionHunger.currVal = packet.Hunger;
-                }
+                netActor.SetEmotions(packet);
             }
             packet.SendToAllExcept(player);
         }
