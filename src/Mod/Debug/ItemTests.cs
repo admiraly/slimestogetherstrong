@@ -224,6 +224,15 @@ namespace SRMultiplayer.Debugging
                 case "sky": // sky HOURS: move the clock forward
                     Scene.TimeDirector.FastForwardTo(Scene.TimeDirector.WorldTime() + double.Parse(a[1], CultureInfo.InvariantCulture) * 3600);
                     return true;
+                case "die": // die HOURS: wait for this long after dying, as in a game mode that skips some hours
+                    Scene.Player.GetComponent<LockOnDeath>().LockUntil(Scene.TimeDirector.WorldTime() + double.Parse(a[1], CultureInfo.InvariantCulture) * 3600, 5f);
+                    return true;
+                case "clock": // clock: the time in the game's hours, whether it skips ahead, and whether the player still waits after dying or sleeping
+                    {
+                        var death = Scene.Player.GetComponent<LockOnDeath>();
+                        Out($"clock {(Scene.TimeDirector.WorldTime() / 3600).ToString("0.00", CultureInfo.InvariantCulture)} skipping={Scene.TimeDirector.IsFastForwarding()} waiting={death.locked} sound={death.timePassingInstance.Active}");
+                        return true;
+                    }
                 case "breakfx": // breakfx ACTOR|TYPE: its destroy effect throws, as a missing effect does
                     Actor(a[1]).gameObject.AddComponent<BreakOnImpact>();
                     return true;

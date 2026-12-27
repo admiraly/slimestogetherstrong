@@ -1,26 +1,39 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using SRMultiplayer.Packets;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 
 namespace SRMultiplayer.Patches
 {
+    /// <summary>
+    /// A player sleeps or died, so time skips ahead for everyone. Both can do that at once: the longest skip counts, and one that is
+    /// already over would turn the clocks back.
+    /// </summary>
     [HarmonyPatch(typeof(TimeDirector))]
     [HarmonyPatch("FastForwardTo")]
     class TimeDirector_FastForwardTo
     {
-        static void Prefix(TimeDirector __instance, ref double fastForwardUntil)
+        static bool Prefix(TimeDirector __instance, double fastForwardUntil)
         {
-            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
+            if (!Globals.IsMultiplayer) return true;
+            if (__instance.HasReached(fastForwardUntil) || __instance.worldModel.fastForwardUntil >= fastForwardUntil) return false;
 
-            if (SRSingleton<SceneContext>.Instance.TimeDirector.IsFastForwarding()) return;
+            if (!Globals.HandlePacket) new PacketWorldFastForward() { FastForwardTill = fastForwardUntil }.Send();
+            return true;
+        }
+    }
 
-            new PacketWorldFastForward()
-            {
-                FastForwardTill = fastForwardUntil
-            }.Send();
+    /// <summary>
+    /// Dying skips ahead only after some seconds. When another player's skip wakes the player before that, their own must not start any more:
+    /// its sound would play for good.
+    /// </summary>
+    [HarmonyPatch(typeof(LockOnDeath))]
+    [HarmonyPatch("Update")]
+    class LockOnDeath_Update
+    {
+        static void Prefix(LockOnDeath __instance, out bool __state) => __state = __instance.locked;
+
+        static void Postfix(LockOnDeath __instance, bool __state)
+        {
+            if (Globals.IsMultiplayer && __state && !__instance.locked) __instance.StopAllCoroutines(); // its only one is the delayed skip
         }
     }
 }

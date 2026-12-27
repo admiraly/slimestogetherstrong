@@ -65,6 +65,7 @@ To go back to one:
 | `tests/speed.sh` | The same with a hundred slimes: what the mod costs in messages, time and garbage, and whether every slime rests where its owner has it |
 | `tests/rest.sh` | Whether things that come to rest during a connection dropout end up at the same place for both players; `tests/badnet.py` is the bad connection |
 | `tests/rewards.sh` | Whether rewards and world events happen once for the whole party, also when both players trigger them in the same moment |
+| `tests/clock.sh` | Sleeping and dying at the same time: both clocks end at the later time |
 | `tests/slimulation.sh` | Viktor's Slimulation: the same for everyone inside, and only made up anew when nobody is |
 | `tests/lost.sh` | The host or the guest is gone at the worst moment: while the guest loads, right after, and with an item on its way out of a silo |
 | `tests/upnp.sh` | Whether the mod gets a router to open the port and to close it again; `tests/router.py` is the router |
