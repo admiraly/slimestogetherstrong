@@ -6,7 +6,7 @@ using UnityEngine;
 namespace SRMultiplayer
 {
     /// <summary>
-    /// MultiSlomer's player settings (username, the address to join, the port to host on) and
+    /// The player's settings (username, the address to join, the port to host on) and
     /// the rules for usernames and addresses. Stored in PlayerPrefs, like the rest of the game's settings.
     /// </summary>
     public static class Settings

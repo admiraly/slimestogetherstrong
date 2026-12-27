@@ -240,7 +240,7 @@ namespace SRMultiplayer.Networking
 
                             if (protocolNumber != Globals.ProtocolNumber)
                             {
-                                im.SenderConnection.Deny($"Version mismatch: the host runs MultiSlomer {Globals.Version} (protocol {Globals.ProtocolNumber}), you run protocol {protocolNumber}. Install the same MultiSlomer release.");
+                                im.SenderConnection.Deny($"Version mismatch: the host runs Slimes Together Strong {Globals.Version} (protocol {Globals.ProtocolNumber}), you run protocol {protocolNumber}. Install the same Slimes Together Strong release.");
                                 break;
                             }
                             if (!Settings.IsValidUsername(username))

@@ -16,8 +16,8 @@ namespace SRMultiplayer
 {
     public class SRMP : SRSingleton<SRMP>
     {
-        /// <summary>MultiSlomer's folder next to SlimeRancher.exe: userdata.json, logs, save backups and guests' data.</summary>
-        public static string ModDataPath { get { return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "MultiSlomer")); } }
+        /// <summary>The mod's folder next to the game's executable: userdata.json, logs, save backups and guests' data.</summary>
+        public static string ModDataPath { get { return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "SlimesTogetherStrong")); } }
 
         private float m_LastTimeSync;
 

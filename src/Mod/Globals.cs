@@ -15,12 +15,12 @@ namespace SRMultiplayer
         //setup global objects for refrence usage
         public static string Version;
         /// <summary>
-        /// Players must have the same protocol number to play together. MultiSlomer numbers start at 1
-        /// and use their own network id ("multislomer"), so they never mix with SRMP or calm-coop games.
+        /// Players must have the same protocol number to play together. Raise it with every release. The numbers start at 1
+        /// and use their own network id ("slimestogetherstrong"), so they never mix with SRMP, calm-coop or MultiSlomer games.
         /// </summary>
         public static int ProtocolNumber = 1;
         /// <summary>Lidgren application id: games with another id can't even complete a handshake.</summary>
-        public const string NetworkAppId = "multislomer";
+        public const string NetworkAppId = "slimestogetherstrong";
         public static UserData UserData;
         public static GameObject BeatrixModel;
         public static RuntimeAnimatorController BeatrixController;
@@ -63,8 +63,8 @@ namespace SRMultiplayer
         /// <summary>
         /// The other SRML mods this game runs, as "id@version", for comparing with the other players' games.
         /// Taken from SRML's own list of loaded mods, so runtime-generated assemblies (Harmony, MonoMod)
-        /// never count as mods. MultiSlomer itself is left out (the protocol number covers it), and so is
-        /// every mod id listed in IgnoredMods in MultiSlomer/userdata.json (for client-side-only mods).
+        /// never count as mods. This mod itself is left out (the protocol number covers it), and so is
+        /// every mod id listed in IgnoredMods in SlimesTogetherStrong/userdata.json (for client-side-only mods).
         /// </summary>
         public static List<string> Mods
         {

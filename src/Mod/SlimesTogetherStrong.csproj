@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    MultiSlomer: the SRMP multiplayer mod built as an SRML mod, so it runs next to any other SRML mod.
+    Slimes Together Strong, built as an SRML mod so it runs next to other SRML mods.
     Everything game-related is referenced from a Slime Rancher folder that has SRML installed
     (by default the Game folder the launcher creates next to this repository). Nothing from the
     game is committed to the repository: Assembly-CSharp is publicized at build time.
@@ -9,7 +9,7 @@
     <TargetFramework>net472</TargetFramework>
     <OutputType>Library</OutputType>
     <RootNamespace>SRMultiplayer</RootNamespace>
-    <AssemblyName>MultiSlomer</AssemblyName>
+    <AssemblyName>SlimesTogetherStrong</AssemblyName>
     <LangVersion>7.3</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -23,7 +23,7 @@
   </PropertyGroup>
 
   <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="!Exists('$(Managed)\SRML.dll')" Text="SRML is not installed in '$(GameDir)'. Run MultiSlomer.exe once (or build.ps1) to set up the Game folder, or pass -p:GameDir=&lt;Slime Rancher folder with SRML&gt;." />
+    <Error Condition="!Exists('$(Managed)\SRML.dll')" Text="SRML is not installed in '$(GameDir)'. Run tools/Setup on a copy of the game first, then pass -p:GameDir=&lt;Slime Rancher folder with SRML&gt;." />
   </Target>
 
   <ItemGroup>
@@ -33,7 +33,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="srmultiplayer.dat" LogicalName="SRMultiplayer.srmultiplayer.dat" />
-    <EmbeddedResource Include="modinfo.json" LogicalName="MultiSlomer.modinfo.json" />
+    <EmbeddedResource Include="modinfo.json" LogicalName="SlimesTogetherStrong.modinfo.json" />
     <None Remove="Console\Console Commands.txt" />
   </ItemGroup>
 

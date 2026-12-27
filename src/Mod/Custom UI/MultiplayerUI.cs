@@ -60,7 +60,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         if (!visible || SceneManager.GetActiveScene().buildIndex < 2) return;
         windowRect.x = Mathf.Clamp(windowRect.x, 0, Mathf.Max(0, Screen.width - windowRect.width));
         windowRect.y = Mathf.Clamp(windowRect.y, 0, Mathf.Max(0, Screen.height - windowRect.height));
-        windowRect = GUILayout.Window(0x4D53, windowRect, Window, "MultiSlomer " + Globals.Version + " (F4)");
+        windowRect = GUILayout.Window(0x4D53, windowRect, Window, "Slimes Together Strong " + Globals.Version + " (F4)");
     }
 
     private void Window(int id)
@@ -143,7 +143,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         GUILayout.EndScrollView();
     }
 
-    /// <summary>Hosts on the port from the settings (the Multiplayer screen or the launcher's -ms-port).</summary>
+    /// <summary>Hosts on the port from the settings (the Multiplayer screen or -sts-port).</summary>
     private void Host()
     {
         if (!NetworkServer.Instance.StartServer(Settings.HostPort))

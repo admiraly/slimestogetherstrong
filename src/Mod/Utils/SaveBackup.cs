@@ -9,9 +9,9 @@ namespace SRMultiplayer
 {
     /// <summary>
     /// calm-coop addition: the host's save is the shared world, so back it up automatically.
-    /// Copies every save file of the current game to  Game\MultiSlomer\Backups\&lt;game&gt;\&lt;time&gt;\  (next to the game's exe)
+    /// Copies every save file of the current game to  SlimesTogetherStrong/Backups/&lt;game&gt;/&lt;time&gt;/  (next to the game's executable)
     /// when hosting starts and at most every 10 minutes while hosting (after an autosave).
-    /// Restore by copying the files back into %USERPROFILE%\AppData\LocalLow\Monomi Park\Slime Rancher
+    /// Restore by copying the files back into ~/.config/unity3d/Monomi Park/Slime Rancher (Linux)
     /// with the game closed.
     /// </summary>
     public static class SaveBackup

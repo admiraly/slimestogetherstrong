@@ -10,11 +10,11 @@ using UnityEngine;
 namespace SRMultiplayer
 {
     /// <summary>
-    /// SRML entry point. MultiSlomer is an ordinary SRML mod, so other SRML mods load next to it.
+    /// SRML entry point. This is an ordinary SRML mod, so other SRML mods load next to it.
     /// </summary>
     public class MainSRML : ModEntryPoint
     {
-        public const string ModId = "multislomer";
+        public const string ModId = "slimestogetherstrong";
 
         private static GameObject m_GameObject;
 
@@ -25,11 +25,11 @@ namespace SRMultiplayer
             base.PreLoad();
             if (m_GameObject != null) return;
             Globals.Version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
-            SRMP.Log("MultiSlomer " + Globals.Version + " loading (SRML)");
+            SRMP.Log("Slimes Together Strong " + Globals.Version + " loading (SRML)");
 
             LoadUserData();
 
-            m_GameObject = new GameObject("MultiSlomer");
+            m_GameObject = new GameObject("SlimesTogetherStrong");
             m_GameObject.AddComponent<SRMP>();
             m_GameObject.AddComponent<NetworkClient>();
             m_GameObject.AddComponent<NetworkServer>();

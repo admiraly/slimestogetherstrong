@@ -27,8 +27,8 @@ your Steam install.
 
 ```sh
 dotnet run --project tools/Setup -- /path/to/game-copy /path/to/SRMLInstaller.exe
-dotnet build src/Mod/SRMP.csproj -c Release -p:GameDir=/path/to/game-copy
-cp src/Mod/bin/Release/MultiSlomer.dll /path/to/game-copy/SRML/Mods/
+dotnet build src/Mod/SlimesTogetherStrong.csproj -c Release -p:GameDir=/path/to/game-copy
+cp src/Mod/bin/Release/SlimesTogetherStrong.dll /path/to/game-copy/SRML/Mods/
 ```
 
 ## Credits and licence

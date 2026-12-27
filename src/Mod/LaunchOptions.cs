@@ -6,11 +6,11 @@ using UnityEngine.SceneManagement;
 namespace SRMultiplayer
 {
     /// <summary>
-    /// Options the MultiSlomer launcher passes on the command line:
-    ///   -ms-user NAME          the username (saved, so the game remembers it next time)
-    ///   -ms-join HOST[:PORT]   join that game as soon as the main menu is up
-    ///   -ms-port PORT          the port for -ms-join when HOST has none, and the port to host on (saved)
-    ///   -ms-console            open the debug console window
+    /// Command-line options for shortcuts and scripts:
+    ///   -sts-user NAME          the username (saved, so the game remembers it next time)
+    ///   -sts-join HOST[:PORT]   join that game as soon as the main menu is up
+    ///   -sts-port PORT          the port for -sts-join when HOST has none, and the port to host on (saved)
+    ///   -sts-console            open the debug console window
     /// </summary>
     public class LaunchOptions : MonoBehaviour
     {
@@ -18,7 +18,7 @@ namespace SRMultiplayer
         private int m_JoinPort;
         private float m_MenuSince = -1;
 
-        public static bool ShowConsole => Array.IndexOf(Environment.GetCommandLineArgs(), "-ms-console") >= 0;
+        public static bool ShowConsole => Array.IndexOf(Environment.GetCommandLineArgs(), "-sts-console") >= 0;
 
         private static string Arg(string[] args, string name)
         {
@@ -30,22 +30,22 @@ namespace SRMultiplayer
         {
             var args = Environment.GetCommandLineArgs();
 
-            var user = Arg(args, "-ms-user");
+            var user = Arg(args, "-sts-user");
             if (user != null)
             {
-                if (Settings.TrySetUsername(user)) SRMP.Log("Username from the launcher: " + Globals.Username);
-                else SRMP.Log($"Ignoring the launcher's username \"{user}\": {Settings.UsernameRules}");
+                if (Settings.TrySetUsername(user)) SRMP.Log("Username from the command line: " + Globals.Username);
+                else SRMP.Log($"Ignoring the command line's username \"{user}\": {Settings.UsernameRules}");
             }
 
             int port = Settings.DefaultPort;
-            var portText = Arg(args, "-ms-port");
+            var portText = Arg(args, "-sts-port");
             if (portText != null)
             {
                 if (Settings.TryParsePort(portText, out port)) Settings.HostPort = port;
-                else SRMP.Log($"Ignoring the launcher's port \"{portText}\"");
+                else SRMP.Log($"Ignoring the command line's port \"{portText}\"");
             }
 
-            var join = Arg(args, "-ms-join");
+            var join = Arg(args, "-sts-join");
             if (join != null)
             {
                 if (Settings.TryParseAddress(join, port, out m_JoinHost, out m_JoinPort))
@@ -57,7 +57,7 @@ namespace SRMultiplayer
                 else
                 {
                     m_JoinHost = null;
-                    SRMP.Log($"Ignoring the launcher's address \"{join}\"");
+                    SRMP.Log($"Ignoring the command line's address \"{join}\"");
                 }
             }
 
@@ -78,7 +78,7 @@ namespace SRMultiplayer
             var client = SRSingleton<NetworkClient>.Instance;
             if (client == null || client.IsJoining) return;
 
-            SRMP.Log($"Joining {Settings.FormatAddress(m_JoinHost, m_JoinPort)} (from the launcher)");
+            SRMP.Log($"Joining {Settings.FormatAddress(m_JoinHost, m_JoinPort)} (from the command line)");
             client.Join(m_JoinHost, m_JoinPort);
             m_JoinHost = null;
             SceneManager.activeSceneChanged -= OnSceneChanged;

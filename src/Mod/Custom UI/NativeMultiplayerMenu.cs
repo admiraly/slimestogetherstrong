@@ -23,7 +23,7 @@ namespace SRMultiplayer
     public static class NativeMultiplayerMenu
     {
         public const string Label = "Multiplayer";
-        public const string InternetPlayHelp = "https://github.com/Lemonior/MultiSlomer#playing-over-the-internet";
+        public const string InternetPlayHelp = "https://github.com/admiraly/slimestogetherstrong#playing-over-the-internet";
 
         /// <summary>Set when a save is picked from the main menu's Host list; MultiplayerUI hosts once it loads.</summary>
         public static bool HostWhenLoaded;
@@ -73,7 +73,7 @@ namespace SRMultiplayer
         public static void CacheFieldTemplate(GameObject source)
         {
             if (FieldTemplate != null || source == null) return;
-            var holder = new GameObject("MultiSlomer_Templates");
+            var holder = new GameObject("SlimesTogetherStrong_Templates");
             holder.SetActive(false);
             Object.DontDestroyOnLoad(holder);
             FieldTemplate = Object.Instantiate(source, holder.transform, false);
@@ -303,7 +303,7 @@ namespace SRMultiplayer
             else if (Globals.IsClient) GuestPage();
             else NotHostingPage();
             // Both players need the same build; this is where they compare it.
-            if (m_Page == Page.Home) Text("MultiSlomer " + Globals.Version);
+            if (m_Page == Page.Home) Text("Slimes Together Strong " + Globals.Version);
 
             LinkPage();
             var keep = selectedName == null ? null : m_Column.GetComponentsInChildren<Selectable>().FirstOrDefault(s => s.name == selectedName);
