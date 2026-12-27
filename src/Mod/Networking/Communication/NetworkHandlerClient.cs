@@ -17,9 +17,6 @@ namespace SRMultiplayer.Networking
     {
         public static void HandlePacket(PacketType type, NetIncomingMessage im)
         {
-            if (!Globals.PacketSize.ContainsKey(type))
-                Globals.PacketSize.Add(type, 0);
-            Globals.PacketSize[type] += im.LengthBytes;
 #if DEBUG
             Debugging.ActorProbe.Received(type, im);
 #endif
@@ -1282,7 +1279,6 @@ namespace SRMultiplayer.Networking
             if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo))
             {
                 ammo.Clear(packet.Slot);
-                SRMP.Log($"NetworkAmmo clear slot {packet.Slot} for {packet.ID}", "CLIENT");
             }
             else
             {
@@ -1295,7 +1291,6 @@ namespace SRMultiplayer.Networking
             if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo))
             {
                 ammo.Decrement(packet.Slot, packet.Count);
-                SRMP.Log($"NetworkAmmo remove slot {packet.Slot} (Amount: {packet.Count}) for {packet.ID}", "CLIENT");
             }
             else
             {
@@ -1324,7 +1319,6 @@ namespace SRMultiplayer.Networking
             if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo))
             {
                 ammo.MaybeAddToSpecificSlot((Identifiable.Id)packet.Ident, null, packet.Slot, packet.Count, packet.Overflow);
-                SRMP.Log($"NetworkAmmo add slot {packet.Slot} (Type: {(Identifiable.Id)packet.Ident} - Count: {packet.Count}) for {packet.ID}", "CLIENT");
             }
             else
             {

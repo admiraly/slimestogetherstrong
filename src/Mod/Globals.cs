@@ -58,7 +58,6 @@ namespace SRMultiplayer
         public static Dictionary<int, NetworkNutcracker> Nutcrackers = new Dictionary<int, NetworkNutcracker>();
         public static Dictionary<int, NetworkRaceTrigger> RaceTriggers = new Dictionary<int, NetworkRaceTrigger>();
         public static List<string> LemonTrees = new List<string>();
-        public static Dictionary<PacketType, long> PacketSize = new Dictionary<PacketType, long>();
 
         /// <summary>
         /// The other SRML mods this game runs, as "id@version", for comparing with the other players' games.

@@ -164,7 +164,6 @@ namespace SRMultiplayer
             Globals.PuzzleSlots.Clear();
             Globals.Switches.Clear();
             Globals.GadgetSites.Clear();
-            Globals.PacketSize.Clear();
             Globals.Spawners.Clear();
             Globals.TreasurePods.Clear();
             Globals.ExchangeAcceptors.Clear();

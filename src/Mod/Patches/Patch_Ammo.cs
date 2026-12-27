@@ -30,10 +30,6 @@ namespace SRMultiplayer.Patches
                     Count = amount
                 }.Send();
             }
-            else if(__instance is NetworkPlayerAmmo)
-            {
-                SRMP.Log($"DecrementSelectedAmmo {((NetworkPlayerAmmo)__instance).ID} {amount}", "PLAYERAMMO");
-            }
         }
     }
 
@@ -60,55 +56,6 @@ namespace SRMultiplayer.Patches
                 {
                     ID = ((NetworkDroneAmmo)__instance).Drone.droneModel.siteId
                 }.Send();
-            }
-            else if (__instance is NetworkPlayerAmmo)
-            {
-                SRMP.Log($"Clear {((NetworkPlayerAmmo)__instance).ID} {index}", "PLAYERAMMO");
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(Ammo))]
-    [HarmonyPatch("ReplaceWithQuicksilverAmmo")]
-    class Ammo_ReplaceWithQuicksilverAmmo
-    {
-        static void Postfix(Ammo __instance, Identifiable.Id id, int count, ref bool __result)
-        {
-            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
-
-            if (__result && __instance is NetworkPlayerAmmo)
-            {
-                SRMP.Log($"ReplaceWithQuicksilverAmmo {((NetworkPlayerAmmo)__instance).ID} {id} {count}", "PLAYERAMMO");
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(Ammo))]
-    [HarmonyPatch("SetAmmoSlot")]
-    class Ammo_SetAmmoSlot
-    {
-        static void Postfix(Ammo __instance, int idx, ref bool __result)
-        {
-            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
-
-            if (__result && __instance is NetworkPlayerAmmo)
-            {
-                SRMP.Log($"SetAmmoSlot {((NetworkPlayerAmmo)__instance).ID} {idx}", "PLAYERAMMO");
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(Ammo))]
-    [HarmonyPatch("Replace", new Type[] { typeof(Identifiable.Id), typeof(Identifiable.Id) })]
-    class Ammo_Replace
-    {
-        static void Postfix(Ammo __instance, Identifiable.Id previous, Identifiable.Id next, ref bool __result)
-        {
-            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
-
-            if (__result && __instance is NetworkPlayerAmmo)
-            {
-                SRMP.Log($"Replace {((NetworkPlayerAmmo)__instance).ID} {previous} {next}", "PLAYERAMMO");
             }
         }
     }
@@ -137,10 +84,6 @@ namespace SRMultiplayer.Patches
                 {
                     ID = ((NetworkDroneAmmo)__instance).Drone.droneModel.siteId
                 }.Send();
-            }
-            else if (__instance is NetworkPlayerAmmo)
-            {
-                SRMP.Log($"Decrement {((NetworkPlayerAmmo)__instance).ID} {index} {count}", "PLAYERAMMO");
             }
         }
     }
@@ -212,10 +155,6 @@ namespace SRMultiplayer.Patches
                                 Emotions = __instance.Slots[i].emotions
                             }.Send();
                         }
-                        else if(__instance is NetworkPlayerAmmo)
-                        {
-                            SRMP.Log($"MaybeAddToSlot1 {((NetworkPlayerAmmo)__instance).ID} {id} {i}", "PLAYERAMMO");
-                        }
 
                         __instance.Slots[i].count = slotMaxCount;
                         __instance.waterIsMagicUntil = __instance.timeDir.HoursFromNow(0.5f);
@@ -246,10 +185,6 @@ namespace SRMultiplayer.Patches
                                 Overflow = false,
                                 Emotions = __instance.Slots[i].emotions
                             }.Send();
-                        }
-                        else if (__instance is NetworkPlayerAmmo)
-                        {
-                            SRMP.Log($"MaybeAddToSlot2 {((NetworkPlayerAmmo)__instance).ID} {id} {i}", "PLAYERAMMO");
                         }
                     }
                     flag2 = true;
@@ -289,10 +224,6 @@ namespace SRMultiplayer.Patches
                                 Overflow = false,
                                 Emotions = __instance.Slots[num].emotions
                             }.Send();
-                        }
-                        else if (__instance is NetworkPlayerAmmo)
-                        {
-                            SRMP.Log($"MaybeAddToSlot3 {((NetworkPlayerAmmo)__instance).ID} {id} {id}", "PLAYERAMMO");
                         }
                         flag2 = true;
                     }
