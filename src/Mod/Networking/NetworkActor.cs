@@ -56,8 +56,8 @@ namespace SRMultiplayer.Networking
 
         private void OnEnable()
         {
-            RestartPlayback(transform.position, transform.rotation); // waking from hibernation; spawn handlers set ID and Owner only after this runs
-            if (Owner == 0)
+            RestartPlayback(transform.position, transform.rotation); // waking from hibernation
+            if (Owner == 0 && ID != 0) // whoever adds this part sets ID and Owner only after this has run
             {
                 TakeOwnership();
             }
