@@ -243,7 +243,7 @@ namespace SRMultiplayer.Debugging
                 }
             }
             harmony.Patch(AccessTools.Method(typeof(SRMP), nameof(SRMP.Log)), Own(nameof(BeforeLog)), Own(nameof(Exit)));
-            harmony.Patch(AccessTools.Method(typeof(NetConnection), "EnqueueMessage"), postfix: Own(nameof(Enqueued)));
+            harmony.Patch(AccessTools.Method(typeof(NetConnection), "EnqueueMessage"), Own(nameof(Enqueueing)), Own(nameof(Enqueued)));
             harmony.Patch(AccessTools.Method(typeof(NetworkHandlerServer), nameof(NetworkHandlerServer.HandlePacket)), Own(nameof(Handling)));
             harmony.Patch(AccessTools.Method(typeof(NetworkHandlerClient), nameof(NetworkHandlerClient.HandlePacket)), Own(nameof(Handling)));
         }
@@ -300,11 +300,17 @@ namespace SRMultiplayer.Debugging
             if (s_On) Add(s_Received, type.ToString(), im.LengthBytes, false);
         }
 
-        private static void Enqueued(NetOutgoingMessage msg, NetSendResult __result)
+        // Read before it is enqueued: afterwards Lidgren's own thread may have sent it and taken it apart already
+        private static void Enqueueing(NetOutgoingMessage msg, ref KeyValuePair<string, int> __state)
         {
             if (!s_On) return;
             var type = msg.m_fragmentGroup != 0 && msg.m_fragmentChunkNumber > 0 ? "(rest of a large message)" : ((PacketType)(msg.m_data[0] | msg.m_data[1] << 8)).ToString();
-            Add(s_Sent, type, msg.LengthBytes, __result == NetSendResult.Dropped);
+            __state = new KeyValuePair<string, int>(type, msg.LengthBytes);
+        }
+
+        private static void Enqueued(NetSendResult __result, KeyValuePair<string, int> __state)
+        {
+            if (__state.Key != null) Add(s_Sent, __state.Key, __state.Value, __result == NetSendResult.Dropped);
         }
 
         private static void Add(Dictionary<string, Count> counts, string type, int bytes, bool dropped)
