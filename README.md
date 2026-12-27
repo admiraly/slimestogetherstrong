@@ -123,6 +123,7 @@ To go back to one:
 | `tests/rewards.sh` | Whether rewards and world events happen once for the whole party, also when both players trigger them in the same moment |
 | `tests/world.sh` | The world for both players, whoever is where: storages, gadget sites, treasure pods, firestorms, crates, the Ruins portal and ambushes, also when both use them in the same moment |
 | `tests/clock.sh` | Sleeping and dying at the same time: both clocks end at the later time |
+| `tests/ranch.sh` | What goes on by itself happens once, whoever is there: slimes that get hit or hunt, chicks that grow up, and the ranch and its drones while the players sleep or are away |
 | `tests/slimulation.sh` | Viktor's Slimulation: the same for everyone inside, and only made up anew when nobody is |
 | `tests/vacpack.sh` | The two extra vacpack slots, also in the save file and without the mod, and choosing other keys |
 | `tests/storage.sh` | The storage overview, by key and by controller, and that nothing else happens behind an open screen |
