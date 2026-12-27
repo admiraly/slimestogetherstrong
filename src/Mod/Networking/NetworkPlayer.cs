@@ -305,10 +305,10 @@ namespace SRMultiplayer.Networking
         // Checked every frame, so a guest who quits right after vacuuming has already sent the change.
         private void SendVacpackIfChanged()
         {
-            var slots = VacpackSlot.Capture(SRSingleton<SceneContext>.Instance.PlayerState);
-            if (m_SentVacpack != null && VacpackSlot.SameContents(slots, m_SentVacpack)) return;
-            m_SentVacpack = slots;
-            new PacketPlayerVacpack() { Slots = JsonConvert.SerializeObject(slots) }.Send();
+            var state = SRSingleton<SceneContext>.Instance.PlayerState;
+            if (m_SentVacpack != null && VacpackSlot.Unchanged(state, m_SentVacpack)) return;
+            m_SentVacpack = VacpackSlot.Capture(state);
+            new PacketPlayerVacpack() { Slots = JsonConvert.SerializeObject(m_SentVacpack) }.Send();
         }
 
         /// <summary>Where the host keeps each guest's position and vacpack for the game being played.</summary>

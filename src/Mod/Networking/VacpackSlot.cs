@@ -30,9 +30,26 @@ namespace SRMultiplayer.Networking
                 .Where(slot => slot != null)
                 .ToList();
 
-        // Emotions are left out: they only change when something is added, which changes the count too.
-        internal static bool SameContents(List<VacpackSlot> a, List<VacpackSlot> b) =>
-            a.Count == b.Count && a.Zip(b, (x, y) => x.Mode == y.Mode && x.Index == y.Index && x.Id == y.Id && x.Count == y.Count).All(same => same);
+        /// <summary>
+        /// Whether the vacpack still holds what was captured. Runs every frame, so it makes no garbage.
+        /// Emotions are left out: they only change when something is added, which changes the count too.
+        /// </summary>
+        internal static bool Unchanged(PlayerState state, List<VacpackSlot> captured)
+        {
+            int next = 0;
+            foreach (var mode in state.model.ammoDict)
+            {
+                var slots = mode.Value.slots;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    if (slots[i] == null) continue;
+                    if (next == captured.Count) return false;
+                    var was = captured[next++];
+                    if (was.Mode != mode.Key || was.Index != i || was.Id != slots[i].id || was.Count != slots[i].count) return false;
+                }
+            }
+            return next == captured.Count;
+        }
 
         internal static void Restore(PlayerState state, List<VacpackSlot> slots)
         {
