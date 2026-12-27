@@ -23,6 +23,7 @@ same 'after jumping high' "$(alerts host)$(alerts guest)-" -
 send guest 'tp 113.8 14 -116'; settle 1
 send guest 'aim PINK_ROCK_LARGO'; sleep 0.5; send guest 'hold Vac'
 for _ in {1..20}; do held=$(ask guest holding); [[ $held == NONE ]] || break; sleep 0.2; done
+[[ $held == NONE ]] && send guest 'where PINK_ROCK_LARGO 8' # to see why
 send guest 'aim off'; send guest 'tp 100 14 -122'; sleep 1.5; send guest release; settle 5
 same 'what the guest carried out' "$held" PINK_ROCK_LARGO
 send guest 'where PINK_ROCK_LARGO 8'; ask guest holding >/dev/null

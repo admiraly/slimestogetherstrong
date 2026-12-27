@@ -114,8 +114,8 @@ namespace SRMultiplayer.Debugging
                         Out($"gadget {id} {Scene.GadgetDirector.GetGadgetCount(id)}");
                         return true;
                     }
-                case "earn":
-                    Scene.PlayerState.AddCurrency(int.Parse(a[1]));
+                case "earn": // earn AMOUNT [COINS_TYPE]: NONE as a found item that turns into money
+                    Scene.PlayerState.AddCurrency(int.Parse(a[1]), a.Length > 2 ? (PlayerState.CoinsType)Enum.Parse(typeof(PlayerState.CoinsType), a[2]) : PlayerState.CoinsType.NORM);
                     return true;
                 case "pay":
                     Scene.PlayerState.SpendCurrency(int.Parse(a[1]));

@@ -62,11 +62,13 @@ tell host "uproot $GARDEN"; agree "cleared garden" "garden $GARDEN" "nothing pla
 from_now MANGO_FRUIT PEAR_FRUIT PARSNIP_VEGGIE OCAOCA_VEGGIE ONION_VEGGIE
 tell host "spawn ONION_VEGGIE 1 91 15 -139"
 gained ONION_VEGGIE 1
-together "earn 10
+together "earn 6
+earn 4 NONE
 put MANGO_FRUIT $SILO 1
 plant PARSNIP_VEGGIE $GARDEN
 gadget $GADGET make
-grab ONION_VEGGIE" "earn 5
+grab ONION_VEGGIE" "earn 2
+earn 3 NONE
 put PEAR_FRUIT $SILO 1
 plant OCAOCA_VEGGIE $GARDEN
 gadget $GADGET make

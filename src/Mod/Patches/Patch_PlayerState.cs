@@ -101,7 +101,7 @@ namespace SRMultiplayer.Patches
             {
                 Total = Math.Max(0, __instance.GetCurrency()),
                 Adjust = adjust,
-                Type = (byte)coinsType,
+                Type = (short)coinsType, // NONE is -1
                 Player = Globals.LocalID
             }.Send();
         }
