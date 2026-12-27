@@ -44,6 +44,8 @@ namespace SRMultiplayer.Networking
 
                 // Region
                 case PacketType.RegionOwner: OnRegionOwner(new PacketRegionOwner(im)); break;
+                case PacketType.SpawnResources: OnSpawnResources(new PacketSpawnResources(im)); break;
+                case PacketType.SpawnResourceWater: OnSpawnResourceWater(new PacketSpawnResourceWater(im)); break;
 
                 //Actors
                 case PacketType.Actors: OnActors(new PacketActors(im)); break;
@@ -1658,6 +1660,7 @@ namespace SRMultiplayer.Networking
                         cycle.Rot();
                         cycle.SetRotten(!cycle.gameObject.activeInHierarchy);
                     }
+                    cycle.model.progressTime = packet.ProgressTime;
                 }
             }
         }
@@ -1850,6 +1853,24 @@ namespace SRMultiplayer.Networking
                 {
                     netRegion.DropOwnership();
                 }
+            }
+        }
+
+        private static void OnSpawnResources(PacketSpawnResources packet)
+        {
+            foreach (var data in packet.SpawnResources)
+            {
+                NetworkSpawnResource.Find(data.PlotID, data.ResourceID)?.SetState(data);
+            }
+        }
+
+        private static void OnSpawnResourceWater(PacketSpawnResourceWater packet)
+        {
+            var netSpawnResource = NetworkSpawnResource.Find(packet.PlotID, packet.ResourceID);
+            if (netSpawnResource != null)
+            {
+                netSpawnResource.SpawnResource.AddLiquid(Identifiable.Id.WATER_LIQUID, packet.Amount);
+                netSpawnResource.ShowWater();
             }
         }
         #endregion

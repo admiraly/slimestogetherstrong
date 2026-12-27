@@ -271,9 +271,24 @@ namespace SRMultiplayer.Networking
             return false;
         }
 
+        /// <summary>Tells the others how far a crop is, so that it ripens at the same time whoever owns it.</summary>
+        public void SendResourceState()
+        {
+            new PacketActorResourceState()
+            {
+                ID = ID,
+                State = (byte)ResourceCycle.model.state,
+                ProgressTime = ResourceCycle.model.progressTime
+            }.Send();
+        }
+
         /// <summary>Lets go of the actor, for this next owner if it is known yet.</summary>
         public void DropOwnership(byte next = 0)
         {
+            if (ResourceCycle != null && ResourceCycle.joint != null)
+            {
+                SendResourceState();
+            }
             SetOwnership(next);
 
             new PacketActorOwner()

@@ -116,5 +116,7 @@
         PlayerChat,
         PlayerVacpack,
         PlayerTeleport,
+        SpawnResources,
+        SpawnResourceWater,
     }
 }

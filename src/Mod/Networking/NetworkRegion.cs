@@ -53,6 +53,7 @@ namespace SRMultiplayer.Networking
                         ProduceModel = a.ResourceCycle != null ? a.ResourceCycle.model : null
                     }).ToList()
                 }.Send(player);
+                SpawnResourceStates().Send(player);
                 //SRMP.Log($"{player} loaded into {name} with {netActors.Count} unknown network actors ({Region.members.GetCount()} actors total)");
             }
         }
@@ -110,9 +111,19 @@ namespace SRMultiplayer.Networking
             }.Send();
         }
 
+        /// <summary>What the next owner needs to carry on with the gardens and patches here.</summary>
+        public PacketSpawnResources SpawnResourceStates()
+        {
+            return new PacketSpawnResources()
+            {
+                SpawnResources = GetComponentsInChildren<NetworkSpawnResource>(true).Where(s => s.SpawnResource != null && s.SpawnResource.model != null).Select(s => s.GetState()).ToList()
+            };
+        }
+
         /// <summary>Lets go of the region, for this next owner if it is known yet.</summary>
         public void DropOwnership(byte next = 0)
         {
+            SpawnResourceStates().Send();
             SetOwnership(next);
 
             new PacketRegionOwner()

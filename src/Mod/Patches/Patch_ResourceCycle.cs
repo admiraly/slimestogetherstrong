@@ -69,8 +69,9 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("ProgressResource")]
     class ResourceCycle_ProgressResource
     {
-        static bool Prefix(ResourceCycle __instance)
+        static bool Prefix(ResourceCycle __instance, double nextProgressionTime, out bool __state)
         {
+            __state = nextProgressionTime != __instance.model.progressTime;
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return true;
 
             var netSpawnResource = NetworkActor.Of(__instance);
@@ -105,6 +106,17 @@ namespace SRMultiplayer.Patches
                 }
             }
             return false;
+        }
+
+        static void Postfix(ResourceCycle __instance, bool __state)
+        {
+            if (!Globals.IsMultiplayer || Globals.HandlePacket || !__state || __instance.model.state != ResourceCycle.State.UNRIPE) return;
+
+            var netActor = __instance.GetComponent<NetworkActor>();
+            if (netActor != null && netActor.IsLocal)
+            {
+                netActor.SendResourceState();
+            }
         }
     }
 

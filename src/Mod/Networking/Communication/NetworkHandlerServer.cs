@@ -52,6 +52,8 @@ namespace SRMultiplayer.Networking
                 case PacketType.ActorFX: OnActorFX(new PacketActorFX(im), player); break;
                 //Region
                 case PacketType.RegionOwner: OnRegionOwner(new PacketRegionOwner(im), player); break;
+                case PacketType.SpawnResources: OnSpawnResources(new PacketSpawnResources(im), player); break;
+                case PacketType.SpawnResourceWater: OnSpawnResourceWater(new PacketSpawnResourceWater(im), player); break;
                 case PacketType.RegionChange: OnRegionChange(new PacketRegionChange(im), player); break;
                 //LandPlots
                 case PacketType.LandPlotSiloInsert: OnLandPlotSiloInsert(new PacketLandPlotSiloInsert(im), player); break;
@@ -1334,6 +1336,32 @@ namespace SRMultiplayer.Networking
                 }
             }
         }
+
+        private static void OnSpawnResources(PacketSpawnResources packet, NetworkPlayer player)
+        {
+            foreach (var data in packet.SpawnResources)
+            {
+                Require.Finite(data.StoredWater);
+                Require.Between(data.NextSpawnTime, float.MinValue, double.PositiveInfinity); // infinite for one that grows nothing
+            }
+            foreach (var data in packet.SpawnResources)
+            {
+                NetworkSpawnResource.Find(data.PlotID, data.ResourceID)?.SetState(data);
+            }
+            packet.SendToAllExcept(player);
+        }
+
+        private static void OnSpawnResourceWater(PacketSpawnResourceWater packet, NetworkPlayer player)
+        {
+            Require.Between(packet.Amount, 0, Require.MaxItems);
+            var netSpawnResource = NetworkSpawnResource.Find(packet.PlotID, packet.ResourceID);
+            if (netSpawnResource != null)
+            {
+                netSpawnResource.SpawnResource.AddLiquid(Identifiable.Id.WATER_LIQUID, packet.Amount);
+                netSpawnResource.ShowWater();
+            }
+            packet.SendToAllExcept(player);
+        }
         #endregion
 
         #region Actors
@@ -1400,6 +1428,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnActorResourceState(PacketActorResourceState packet, NetworkPlayer player)
         {
+            Require.Between(packet.ProgressTime, float.MinValue, double.MaxValue); // the latter once it is done
             if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
             {
                 var cycle = netActor.GetComponentInChildren<ResourceCycle>(true);
@@ -1451,6 +1480,7 @@ namespace SRMultiplayer.Networking
                         cycle.Rot();
                         cycle.SetRotten(!cycle.gameObject.activeInHierarchy);
                     }
+                    cycle.model.progressTime = packet.ProgressTime;
                 }
             }
             packet.SendToAllExcept(player);
@@ -1543,12 +1573,6 @@ namespace SRMultiplayer.Networking
                 netActor.RegionSet = packet.RegionSet;
                 netActor.PlaceAt(packet.Position, packet.Rotation);
                 netActor.KnownPlayers.AddRange(Globals.Players.Values.Where(p => p.HasLoaded));
-
-                var resourceCycle = actorObj.GetComponentInChildren<ResourceCycle>(true);
-                if (resourceCycle != null)
-                {
-                    resourceCycle.SetInitState(ResourceCycle.State.UNRIPE, double.MaxValue);
-                }
 
                 packet.Owner = player.ID;
                 packet.SendToAllExcept(player);

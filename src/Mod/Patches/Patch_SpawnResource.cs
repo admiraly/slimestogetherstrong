@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using SRMultiplayer.Networking;
+using SRMultiplayer.Packets;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,16 +30,50 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("UpdateToTime")]
     class SpawnResource_UpdateToTime
     {
-        static bool Prefix(SpawnResource __instance)
+        static bool Prefix(SpawnResource __instance, out (double nextSpawnTime, bool watered)? __state)
         {
+            __state = null;
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return true;
 
             var netSpawnResource = __instance.GetComponent<NetworkSpawnResource>();
-            if (netSpawnResource != null && netSpawnResource.LandPlot != null)
+            bool isLocal = netSpawnResource != null && (netSpawnResource.LandPlot != null ? netSpawnResource.LandPlot.IsLocal : netSpawnResource.IsLocal);
+            if (isLocal)
             {
-                return netSpawnResource.LandPlot.IsLocal;
+                __state = (__instance.model.nextSpawnTime, __instance.IsWatered());
             }
-            return (netSpawnResource != null && netSpawnResource.IsLocal);
+            return isLocal;
+        }
+
+        static void Postfix(SpawnResource __instance, (double nextSpawnTime, bool watered)? __state)
+        {
+            if (__state == null) return;
+
+            if (__instance.model.nextSpawnTime > __state.Value.nextSpawnTime || __instance.IsWatered() != __state.Value.watered)
+            {
+                new PacketSpawnResources()
+                {
+                    SpawnResources = new List<PacketSpawnResources.SpawnResourceData>() { __instance.GetComponent<NetworkSpawnResource>().GetState() }
+                }.Send();
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(SpawnResource))]
+    [HarmonyPatch("AddLiquid")]
+    class SpawnResource_AddLiquid
+    {
+        static void Postfix(SpawnResource __instance, Identifiable.Id liquidId, float amount)
+        {
+            if (!Globals.IsMultiplayer || Globals.HandlePacket || !Identifiable.IsWater(liquidId)) return;
+
+            var netSpawnResource = __instance.GetComponent<NetworkSpawnResource>();
+            netSpawnResource.ShowWater();
+            new PacketSpawnResourceWater()
+            {
+                PlotID = netSpawnResource.PlotID,
+                ResourceID = netSpawnResource.ID,
+                Amount = amount
+            }.Send();
         }
     }
 }
