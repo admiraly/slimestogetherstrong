@@ -17,6 +17,9 @@ The goal is the original game with flawless multiplayer and strong quality-of-li
   upgrades. Keys 5 and 6; the water slot moves to 7. Without the mod the world still loads, only what was in these two
   slots is lost.
 
+- **Storage overview**: how much of everything is in all silos and the refinery, and in which part of the ranch. Tab, or
+  the Back button (Select, Share) of a controller.
+
 Every key and controller button of the mod can be changed in the game's own controls menu.
 
 ## Playing over the internet
@@ -76,6 +79,7 @@ To go back to one:
 | `tests/clock.sh` | Sleeping and dying at the same time: both clocks end at the later time |
 | `tests/slimulation.sh` | Viktor's Slimulation: the same for everyone inside, and only made up anew when nobody is |
 | `tests/vacpack.sh` | The two extra vacpack slots, also in the save file and without the mod, and choosing other keys |
+| `tests/storage.sh` | The storage overview, by key and by controller, and that nothing else happens behind an open screen |
 | `tests/lost.sh` | The host or the guest is gone at the worst moment: while the guest loads, right after, and with an item on its way out of a silo |
 | `tests/upnp.sh` | Whether the mod gets a router to open the port and to close it again; `tests/router.py` is the router |
 | `tests/Unit` | Tests that don't need the game: `dotnet test tests/Unit` |

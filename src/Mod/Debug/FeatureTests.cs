@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Assets.Script.Util.Extensions;
 using InControl;
 using MonomiPark.SlimeRancher.Persist;
 using SRMultiplayer.Features;
@@ -54,6 +55,20 @@ namespace SRMultiplayer.Debugging
                 case "labstate": // what the terminal in Viktor's lab says to this player
                     AutoTest.Out($"labstate {SRSingleton<GlitchRegionHelper_Viktor>.Instance.activator.GetLinkState()}");
                     break;
+                case "silo": // silo CELL: build one on the first empty plot of this part of the ranch, as buying it there does; prints the plot's ID
+                    {
+                        var spot = Scene.GameModel.AllLandPlots().OrderBy(p => p.Key, System.StringComparer.Ordinal)
+                            .FirstOrDefault(p => p.Value.typeId == LandPlot.Id.EMPTY && p.Value.gameObj.GetComponentInParent<CellDirector>(true)?.name == a[1]).Value;
+                        if (spot != null) spot.gameObj.GetComponent<LandPlotLocation>().Replace(spot.gameObj.GetComponentInChildren<LandPlot>(true), SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab(LandPlot.Id.SILO));
+                        AutoTest.Out($"silo {(spot == null ? "none" : spot.gameObj.GetComponent<LandPlotLocation>().id)}");
+                        break;
+                    }
+                case "stock": // stock PLOT ID: put one in the silo, which may be in an area that sleeps, as a drone does
+                    Scene.GameModel.AllLandPlots()[a[1]].gameObj.GetComponentInChildren<SiloStorage>(true).MaybeAddIdentifiable((Identifiable.Id)System.Enum.Parse(typeof(Identifiable.Id), a[2]));
+                    break;
+                case "storage": // what the storage overview shows
+                    AutoTest.Out("storage " + (StorageScreen.Current == null ? "closed" : StorageScreen.Current.ForTests()));
+                    break;
                 case "hold": // hold ACTION: press its key, a made-up one that takes the same way as a real one
                     {
                         var key = new HeldKey();
@@ -64,6 +79,25 @@ namespace SRMultiplayer.Debugging
                 case "release": // let go of all of them
                     foreach (var key in s_Held) key.Value.RemoveBinding(key.Key);
                     s_Held.Clear();
+                    break;
+                case "pad": // pad [BUTTON...]: hold these buttons of a made-up controller, and let go of all others
+                    if (s_Pad == null) InputManager.AttachDevice(s_Pad = new Pad());
+                    s_Pad.Held.Clear();
+                    s_Pad.Held.UnionWith(a.Skip(1).Select(b => (InputControlType)System.Enum.Parse(typeof(InputControlType), b)));
+                    break;
+                case "tough": // so that no slime can kill this player while something else is tested
+                    Scene.PlayerState.model.maxHealth = 1000000;
+                    Scene.PlayerState.model.currHealth = 1000000;
+                    break;
+                case "hurt": // hurt COUNT: as a slime does; prints how much it was
+                    {
+                        float before = Scene.PlayerState.model.currHealth;
+                        Scene.PlayerState.Damage(int.Parse(a[1]), null);
+                        AutoTest.Out($"hurt {before - Scene.PlayerState.model.currHealth:0}");
+                        break;
+                    }
+                case "kill": // the player dies, as falling into the sea does
+                    DeathHandler.Kill(Scene.Player, DeathHandler.Source.UNDEFINED, null, "FeatureTests");
                     break;
                 case "bind": // bind ACTION KEY|none: choose this key for it in the controls menu and close the menu
                     SRInput.AddOrReplaceBinding(SRInput.GetAction(a[1]), new BindingV01() { action = a[1], primKey = (int)System.Enum.Parse(typeof(Key), a[2], true) });
@@ -104,6 +138,27 @@ namespace SRMultiplayer.Debugging
             }
             menu.Close();
             AutoTest.Out("controls done");
+        }
+
+        private static Pad s_Pad;
+
+        private class Pad : InputDevice
+        {
+            public readonly HashSet<InputControlType> Held = new HashSet<InputControlType>();
+            private static readonly InputControlType[] Buttons = {
+                InputControlType.LeftStickUp, InputControlType.LeftStickDown, InputControlType.LeftStickLeft, InputControlType.LeftStickRight, InputControlType.RightStickUp, InputControlType.RightStickDown, InputControlType.RightStickLeft,
+                InputControlType.RightStickRight, InputControlType.DPadUp, InputControlType.DPadDown, InputControlType.DPadLeft, InputControlType.DPadRight, InputControlType.Action1, InputControlType.Action2, InputControlType.Action3,
+                InputControlType.Action4, InputControlType.LeftBumper, InputControlType.RightBumper, InputControlType.LeftTrigger, InputControlType.RightTrigger, InputControlType.Start, InputControlType.Back, InputControlType.Select };
+
+            public Pad() : base("Test pad")
+            {
+                foreach (var button in Buttons) AddControl(button, button.ToString());
+            }
+
+            public override void Update(ulong updateTick, float deltaTime)
+            {
+                foreach (var button in Buttons) UpdateWithState(button, Held.Contains(button), updateTick, deltaTime);
+            }
         }
 
         private class HeldKey : BindingSource

@@ -179,6 +179,10 @@ namespace SRMultiplayer
             return false;
         }
 
+        /// <summary>The prefab with this component of the game's.</summary>
+        private static GameObject Prefab(string component) =>
+            Resources.FindObjectsOfTypeAll(typeof(BaseUI).Assembly.GetType(component)).Cast<Component>().First(c => !c.gameObject.scene.IsValid()).transform.root.gameObject;
+
         private static string Path(Transform t) => t == null ? "none" : t.parent == null ? t.name : Path(t.parent) + "/" + t.name;
 
         private static string Label(Component c)
@@ -192,7 +196,7 @@ namespace SRMultiplayer
         {
             var comps = t.GetComponents<Component>().Where(c => c != null && !(c is Transform)).Select(c => c.GetType().Name);
             var tmp = t.GetComponent<TMPro.TMP_Text>();
-            Out($"tree {new string(' ', level * 2)}{t.name}{(t.gameObject.activeSelf ? "" : " (off)")} [{string.Join(",", comps)}]{(tmp != null ? " \"" + tmp.text + "\"" : "")}");
+            Out($"tree {new string(' ', level * 2)}{t.name}{(t.gameObject.activeSelf ? "" : " (off)")} [{string.Join(",", comps)}]{(tmp != null ? " \"" + tmp.text + "\"" : "")}{(t is RectTransform r ? $" {r.rect.width:0}x{r.rect.height:0}" : "")}");
             if (level < max) foreach (Transform c in t) Dump(c, level + 1, max);
         }
 
@@ -747,7 +751,7 @@ namespace SRMultiplayer
                             Out($"ui   {Label(x)} | {x.GetType().Name} interactable={x.interactable} path={Path(x.transform)}");
                         break;
                     }
-                case "tree": // tree main|pause|options|newgame|error|PATH [depth]: dump a menu or prefab hierarchy
+                case "tree": // tree main|pause|options|newgame|error|prefab:COMPONENT|PATH [depth]: dump a menu or prefab hierarchy
                     {
                         int depth = a.Length > 2 ? int.Parse(a[2]) : 4;
                         GameObject root;
@@ -759,7 +763,7 @@ namespace SRMultiplayer
                             case "newgame": root = UnityEngine.Object.FindObjectOfType<MainMenuUI>()?.newGameUI; break;
                             case "load": root = UnityEngine.Object.FindObjectOfType<MainMenuUI>()?.loadGameUI; break;
                             case "error": root = SRSingleton<GameContext>.Instance.UITemplates.errorDialogPrefab; break;
-                            default: root = GameObject.Find(a[1]); break;
+                            default: root = a[1].StartsWith("prefab:") ? Prefab(a[1].Substring(7)) : GameObject.Find(a[1]); break;
                         }
                         if (root == null) { Out("tree: not found " + a[1]); break; }
                         if (a.Length > 3) root = root.transform.Find(a[3])?.gameObject; // tree NAME DEPTH CHILD/PATH
@@ -767,6 +771,9 @@ namespace SRMultiplayer
                         Dump(root.transform, 0, depth);
                         break;
                     }
+                case "open": // open COMPONENT: show the screen with that component, as pressing the button in front of it does
+                    UnityEngine.Object.Instantiate(Prefab(a[1]));
+                    break;
                 case "nav": // nav up|down|left|right: the move event a d-pad press sends
                     {
                         if (!PadMode()) break;

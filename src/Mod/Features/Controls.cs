@@ -20,8 +20,10 @@ namespace SRMultiplayer.Features
         public static PlayerAction Slot7 { get; private set; }
         public static PlayerAction Chat { get; private set; }
         public static PlayerAction Panel { get; private set; }
+        public static PlayerAction Storage { get; private set; }
 
         private static readonly Dictionary<PlayerAction, string> s_Labels = new Dictionary<PlayerAction, string>();
+        private static readonly Dictionary<PlayerAction, InputControlType> s_Buttons = new Dictionary<PlayerAction, InputControlType>(); // the first of an action's default buttons on controllers
         private static readonly Dictionary<PlayerAction, KeyState> s_States = new Dictionary<PlayerAction, KeyState>();
 
         private class KeyState
@@ -36,12 +38,15 @@ namespace SRMultiplayer.Features
             Slot7 = Add("SlimesTogetherSlot7", null, Key.Key7);
             Chat = Add("SlimesTogetherChat", "Chat", Key.Return);
             Panel = Add("SlimesTogetherPanel", "Multiplayer Panel", Key.F4);
+            Storage = Add("SlimesTogetherStorage", "Storage Overview", Key.Tab, InputControlType.Back, InputControlType.Select, InputControlType.TouchPadButton); // the same button on different controllers
         }
 
-        private static PlayerAction Add(string name, string label, Key key)
+        private static PlayerAction Add(string name, string label, Key key, params InputControlType[] buttons)
         {
             var action = new PlayerAction(name, SRInput.Actions);
             action.AddDefaultBinding(key);
+            foreach (var button in buttons) action.AddDefaultBinding(button);
+            if (buttons.Length > 0) s_Buttons.Add(action, buttons[0]);
             s_Labels.Add(action, label);
             return action;
         }
@@ -97,14 +102,29 @@ namespace SRMultiplayer.Features
             if (!s_States.TryGetValue(action, out state)) s_States.Add(action, state = new KeyState() { Frame = -1 });
             if (state.Frame != Time.frameCount)
             {
-                bool isDown = false;
-                foreach (var binding in action.Bindings) isDown |= binding.GetState(InputManager.ActiveDevice);
+                bool isDown = false, defaultButtons = false, seenButton = false;
+                foreach (var binding in action.Bindings)
+                {
+                    if (binding is DeviceBindingSource button)
+                    {
+                        // The game only knows an action's first button. Once the player has chosen another one, the rest of the defaults no longer count
+                        if (!seenButton) defaultButtons = s_Buttons.TryGetValue(action, out var first) && button.Control == first;
+                        else if (!defaultButtons) continue;
+                        seenButton = true;
+                    }
+                    isDown |= binding.GetState(InputManager.ActiveDevice) && !IsForOthers(binding);
+                }
                 state.WasDown = state.Frame == Time.frameCount - 1 ? state.IsDown : isDown;
                 state.IsDown = isDown;
                 state.Frame = Time.frameCount;
             }
             return !TabByMenuKeys.disabledForBinding && !IsTyping; // disabledForBinding: the player is choosing a key
         }
+
+        /// <summary>Tab together with Alt changes the window, and together with Shift it opens Steam's overlay.</summary>
+        private static bool IsForOthers(BindingSource binding) =>
+            binding is KeyBindingSource key && key.Control.GetInclude(0) == Key.Tab &&
+            (Input.GetKey(KeyCode.LeftAlt) || ((Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && SteamManager.Initialized && Steamworks.SteamUtils.IsOverlayEnabled()));
 
         /// <summary>What the player has to press, as the game writes it, or null if they chose none.</summary>
         public static string KeyName(PlayerAction action)
