@@ -83,7 +83,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldMapUnlock: OnWorldMapUnlock(new PacketWorldMapUnlock(im), player); break;
                 case PacketType.WorldSwitchActivate: OnWorldSwitchActivate(new PacketWorldSwitchActivate(im), player); break;
                 case PacketType.WorldSelectPalette: OnWorldSelectPalette(new PacketWorldSelectPalette(im), player); break;
-                case PacketType.WorldDecorizer: OnWorldDecorizer(new PacketWorldDecorizer(im), player); break;
+                case PacketType.WorldDecorizerCleanup: OnWorldDecorizerCleanup(new PacketWorldDecorizerCleanup(im)); break;
                 case PacketType.WorldDecorizerSetting: OnWorldDecorizerSetting(new PacketWorldDecorizerSetting(im), player); break;
                 case PacketType.WorldMarketSold: OnWorldMarketSold(new PacketWorldMarketSold(im), player); break;
                 case PacketType.WorldCredits: OnWorldCredits(new PacketWorldCredits(im), player); break;
@@ -840,26 +840,15 @@ namespace SRMultiplayer.Networking
             packet.SendToAllExcept(player);
         }
 
-        private static void OnWorldDecorizer(PacketWorldDecorizer packet, NetworkPlayer player)
+        private static void OnWorldDecorizerCleanup(PacketWorldDecorizerCleanup packet)
         {
-            foreach (var c in packet.Contents) Require.Known(c.Key);
-            foreach (var setting in packet.Settings) Require.Known((Identifiable.Id)setting.Value);
-            foreach (var c in packet.Contents)
+            foreach (var ident in packet.Idents) Require.Known((Identifiable.Id)ident);
+            var storage = SRSingleton<SceneContext>.Instance.GameModel.decorizer.participants.FirstOrDefault(c => ((DecorizerStorage)c).id == packet.ID);
+            if (storage != null)
             {
-                for (int i = 0; i < c.Value; i++)
-                {
-                    SRSingleton<SceneContext>.Instance.GameModel.decorizer.contents.Increment(c.Key);
-                }
+                Globals.HandlePacket = false; // the host does it and announces it
+                ((DecorizerStorage)storage).Cleanup(packet.Idents.Select(i => (Identifiable.Id)i));
             }
-            foreach (var setting in packet.Settings)
-            {
-                var storage = SRSingleton<SceneContext>.Instance.GameModel.decorizer.participants.FirstOrDefault(c => ((DecorizerStorage)c).id == setting.Key);
-                if (storage != null)
-                {
-                    ((DecorizerStorage)storage).selected = (Identifiable.Id)setting.Value;
-                }
-            }
-            packet.SendToAllExcept(player);
         }
 
         private static void OnWorldSelectPalette(PacketWorldSelectPalette packet, NetworkPlayer player)

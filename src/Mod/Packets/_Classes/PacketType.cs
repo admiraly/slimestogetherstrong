@@ -122,5 +122,6 @@
         SpawnResources,
         SpawnResourceWater,
         ExchangeProgress,
+        WorldDecorizerCleanup,
     }
 }
