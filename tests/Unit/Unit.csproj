@@ -12,7 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Mod/Lidgren.Network/**/*.cs" Exclude="../../src/Mod/Lidgren.Network/Platform/PlatformUnityExtras.cs" LinkBase="Lidgren" />
-    <Compile Include="../../src/Mod/Networking/JoinCode.cs;../../src/Mod/Networking/JoinRequest.cs;../../src/Mod/Utils/SafeFile.cs;../../src/Mod/Utils/BackupFolder.cs;../../src/Mod/Utils/UserDataFile.cs;../../src/Mod/Utils/Objects.cs;../../src/Mod/Utils/PrivateNetwork.cs" LinkBase="Mod" />
+    <Compile Include="../../src/Mod/Networking/JoinCode.cs;../../src/Mod/Networking/JoinRequest.cs;../../src/Mod/Utils/SafeFile.cs;../../src/Mod/Utils/BackupFolder.cs;../../src/Mod/Utils/UserDataFile.cs;../../src/Mod/Utils/Objects.cs;../../src/Mod/Utils/PrivateNetwork.cs;../../src/Mod/Packets/_Classes/PacketFormat.cs;../../src/Mod/Packets/_Classes/PacketType.cs;../../src/Mod/Packets/_Classes/PacketAttribute.cs" LinkBase="Mod" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

@@ -26,13 +26,9 @@ namespace SRMultiplayer.Packets
         /// <param name="om">Outgoing Message that the packet should be added to</param>
         public virtual void Serialize(NetOutgoingMessage om)
         {
-            om.Write((ushort)GetPacketType());
-            //writes the object type using the gettype name
-            //this allows the object to assume its object packet type
-            //om.Write(this.GetType().AssemblyQualifiedName);
-            //
-
-            om.WriteAllFields(this, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            var format = PacketFormat.Of(GetType());
+            om.Write((ushort)format.Type);
+            format.WriteFields(om, this);
         }
 
         /// <summary>
@@ -41,23 +37,9 @@ namespace SRMultiplayer.Packets
         /// <param name="om">Incoming Message that the packet should be deserialized from</param>
         public virtual void Deserialize(NetIncomingMessage im)
         {
-            im.ReadAllFields(this, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            PacketFormat.Of(GetType()).ReadFields(im, this);
         }
 
-
-
-        public PacketType GetPacketType()
-        {
-            PacketAttribute packet = (PacketAttribute)Attribute.GetCustomAttribute(GetType(), typeof(PacketAttribute));
-            if (packet != null)
-            {
-                return packet.Type;
-            }
-            else
-            {
-                SRMP.Log($"Packet {GetType()} has no attribute");
-                return PacketType.Unknown;
-            }
-        }
+        public PacketType GetPacketType() => PacketFormat.Of(GetType()).Type;
     }
 }
