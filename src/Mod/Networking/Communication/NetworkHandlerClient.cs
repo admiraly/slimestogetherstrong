@@ -1733,6 +1733,15 @@ namespace SRMultiplayer.Networking
             }
         }
 
+        /// <summary>Shows an actor what its model holds now. Not its Identifiable, which would add it to its cell's list a second time.</summary>
+        private static void NotifyParticipants(ActorModel model, GameObject actorObj)
+        {
+            foreach (var participant in actorObj.GetComponentsInChildren<ActorModel.Participant>(true).Where(p => !(p is Identifiable)))
+            {
+                participant.SetModel(model);
+            }
+        }
+
         private static void OnActors(PacketActors packet)
         {
             foreach (var actorData in packet.Actors)
@@ -1775,7 +1784,7 @@ namespace SRMultiplayer.Networking
                                 reproduce.model.nextReproduceTime = actorData.AnimalModel.nextReproduceTime;
                                 reproduce.model.transformTime = actorData.AnimalModel.transformTime;
 
-                                reproduce.model.NotifyParticipants(actorObj);
+                                NotifyParticipants(reproduce.model, actorObj);
                             }
                         }
                         if (actorData.SlimeModel != null)
@@ -1790,7 +1799,7 @@ namespace SRMultiplayer.Networking
                                 slimeEat.slimeModel.isGlitch = actorData.SlimeModel.isGlitch;
                                 slimeEat.slimeModel.fashions = actorData.SlimeModel.fashions;
 
-                                slimeEat.slimeModel.NotifyParticipants(actorObj);
+                                NotifyParticipants(slimeEat.slimeModel, actorObj);
                             }
                         }
 
