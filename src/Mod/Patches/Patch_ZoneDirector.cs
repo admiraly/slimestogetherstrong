@@ -3,6 +3,7 @@ using MonomiPark.SlimeRancher.DataModel;
 using SRMultiplayer;
 using SRMultiplayer.Networking;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -37,5 +38,11 @@ namespace SRMultiplayer.Patches
 
             return Globals.IsServer;
         }
+
+        /// <summary>New crates come after a night a player slept through or was knocked out in, whoever it was.</summary>
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+            instructions.MethodReplacer(AccessTools.Method(typeof(LockOnDeath), "Locked"), AccessTools.Method(typeof(ZoneDirector_Update), "IsAnyoneAsleep"));
+
+        static bool IsAnyoneAsleep(LockOnDeath here) => here.Locked() || (Globals.IsServer && SRSingleton<SceneContext>.Instance.TimeDirector.IsFastForwarding());
     }
 }
