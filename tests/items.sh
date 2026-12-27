@@ -131,9 +131,9 @@ agree "pod" "pod $POD" OPEN
 echo "== a wild phase lemon tree"
 both "tp 78 25 684"; sleep 6
 both "lemontree now"; sleep 5
-agree "tree" lemontree; from_now LEMON_FRUIT CUBERRY_FRUIT
-tell host "phase CUBERRY_FRUIT"; gained LEMON_FRUIT 1
-tell guest "phase CUBERRY_FRUIT"; gained LEMON_FRUIT 2; gained CUBERRY_FRUIT 0
+agree "tree" lemontree; from_now LEMON_FRUIT PEAR_FRUIT # no pears grow around here
+tell host "phase PEAR_FRUIT"; gained LEMON_FRUIT 1
+tell guest "phase PEAR_FRUIT"; gained LEMON_FRUIT 2; gained PEAR_FRUIT 0
 agree "tree after two fruits" lemontree
 
 echo "== crops while the players come and go"
@@ -152,7 +152,7 @@ agree "the same crops, the guest's again" "garden $PATCH"; agree "when they spoi
 both "tp 90 16 -140"; sleep 6
 agree "actors and regions nobody simulates" unowned "actors=0 regions=0"
 both mine; ran
-shared=$(comm -12 <(last host '\] mine ' | tr ' ' '\n' | sort) <(last guest '\] mine ' | tr ' ' '\n' | sort) | tr '\n' ' ')
+shared=$(LC_ALL=C comm -12 <(last host '\] mine ' | tr ' ' '\n' | LC_ALL=C sort) <(last guest '\] mine ' | tr ' ' '\n' | LC_ALL=C sort) | tr '\n' ' ')
 same "actors both simulate" none "${shared:-none}"
 agree "actors listed twice or after they are gone" index "twice=0 destroyed=0"
 
