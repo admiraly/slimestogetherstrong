@@ -17,7 +17,7 @@ namespace SRMultiplayer.Patches
     {
         static void Postfix(EchoNet __instance)
         {
-            if (!Globals.IsMultiplayer) return;
+            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
 
             var gadget = __instance?.GetComponentInParent<NetworkGadgetSite>();
             if (gadget != null)
