@@ -1198,6 +1198,15 @@ namespace SRMultiplayer.Networking
                         garden.activator.attached = null;
                         garden.activator.model.attachedId = SpawnResource.Id.NONE;
                     }
+                    else // someone else planted first: the guest gets that crop in place of its own, and its item back
+                    {
+                        packet.Type = (ushort)Identifiable.Id.NONE;
+                        packet.Send(player);
+                        packet.Type = (ushort)garden.activator.GetAttachedCropId();
+                        packet.Send(player);
+                        Globals.Announce(() => SRBehaviour.InstantiateActor(SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab(ident), model.gameObj.GetInParent<Region>().setId, garden.transform.position + Vector3.up, Quaternion.identity));
+                        return;
+                    }
                 }
             }
             packet.SendToAllExcept(player);
