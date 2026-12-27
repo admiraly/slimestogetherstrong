@@ -30,7 +30,7 @@ namespace SRMultiplayer.Debugging
         {
             if (!AutoTest.Active || !Globals.IsMultiplayer) return;
             EatTrace.Eats++;
-            EatTrace.Log($"EAT slime {EatTrace.Who(__instance.gameObject)} ate {Identifiable.GetId(target)} {EatTrace.Who(target)} immediate={immediateMode} handlingPacket={Globals.HandlePacket}");
+            EatTrace.Log($"EAT slime {EatTrace.Who(__instance.gameObject)} ate {(target == null ? "from a feeder" : Identifiable.GetId(target) + " " + EatTrace.Who(target))} immediate={immediateMode} handlingPacket={Globals.HandlePacket}");
         }
     }
 
