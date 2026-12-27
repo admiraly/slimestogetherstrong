@@ -19,9 +19,6 @@ namespace SRMultiplayer.Patches
     /// </summary>
     internal static class SlimeEatAuthority
     {
-        /// Produces owed by slimes that ate while we were allowed to simulate them.
-        internal static readonly Dictionary<SlimeEat, int> Pending = new Dictionary<SlimeEat, int>();
-
         /// True when this peer should run eating for the slime: we own it, or nobody does and we are the host.
         internal static bool MaySimulate(Component slime)
         {
@@ -69,13 +66,9 @@ namespace SRMultiplayer.Patches
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return true;
 
             var netActor = __instance.GetComponent<NetworkActor>();
-            bool owed = SlimeEatAuthority.Pending.TryGetValue(__instance, out int pending) && pending > 0;
-            if (owed)
-            {
-                if (pending == 1) SlimeEatAuthority.Pending.Remove(__instance);
-                else SlimeEatAuthority.Pending[__instance] = pending - 1;
-            }
             if (netActor == null) return true;
+            bool owed = netActor.OwedProduces > 0;
+            if (owed) netActor.OwedProduces--;
             if (owed || netActor.IsLocal)
             {
                 new PacketActorFX()
@@ -98,16 +91,11 @@ namespace SRMultiplayer.Patches
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
 
-            // Latch "this peer produces" now, while we know we were allowed to eat.
-            if (!skipProduction && SlimeEatAuthority.MaySimulate(__instance))
-            {
-                SlimeEatAuthority.Pending.TryGetValue(__instance, out int pending);
-                SlimeEatAuthority.Pending[__instance] = pending + 1;
-            }
-
             var netActor = __instance.GetComponent<NetworkActor>();
             if (netActor != null && SlimeEatAuthority.MaySimulate(__instance))
             {
+                // Latch "this peer produces" now, while we know we were allowed to eat.
+                if (!skipProduction) netActor.OwedProduces++;
                 if (!immediateMode)
                 {
                     new PacketActorFX()

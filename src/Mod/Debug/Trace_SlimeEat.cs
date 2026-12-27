@@ -42,7 +42,7 @@ namespace SRMultiplayer.Debugging
         {
             if (!AutoTest.Active || !Globals.IsMultiplayer) return;
             var na = __instance.GetComponent<NetworkActor>();
-            bool owed = Patches.SlimeEatAuthority.Pending.TryGetValue(__instance, out int p) && p > 0;
+            bool owed = na != null && na.OwedProduces > 0;
             bool runs = Globals.HandlePacket || na == null || na.IsLocal || owed;
             if (runs) EatTrace.Produces += count; else EatTrace.Blocked += count;
             EatTrace.Log($"PRODUCE slime {EatTrace.Who(__instance.gameObject)} count={count} {(runs ? (owed ? "RUNS (latched at eat)" : "RUNS") : "BLOCKED (not owner)")}");

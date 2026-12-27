@@ -19,6 +19,7 @@ namespace SRMultiplayer.Networking
         public byte RegionSet;
         public bool IsLocal { get { return Owner == Globals.LocalID; } }
         public List<NetworkPlayer> KnownPlayers = new List<NetworkPlayer>();
+        internal int OwedProduces; // how often this slime ate here and still has to produce for it, whoever owns it by then
 
         private Rigidbody m_Rigidbody;
         private RegionMember m_RegionMember;
