@@ -73,6 +73,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.LandPlotSiloSlot: OnLandPlotSiloSlot(new PacketLandPlotSiloSlot(im)); break;
                 case PacketType.LandPlotFeederSpeed: OnLandPlotFeederSpeed(new PacketLandPlotFeederSpeed(im)); break;
                 case PacketType.LandPlotCollect: OnLandPlotCollect(new PacketLandPlotCollect(im)); break;
+                case PacketType.LandPlotFeed: OnLandPlotFeed(new PacketLandPlotFeed(im)); break;
                 case PacketType.LandPlotReplace: OnLandPlotReplace(new PacketLandPlotReplace(im)); break;
                 case PacketType.LandPlotUpgrade: OnLandPlotUpgrade(new PacketLandPlotUpgrade(im)); break;
                 case PacketType.LandPlotPlantGarden: OnLandPlotPlantGarden(new PacketLandPlotPlantGarden(im)); break;
@@ -1593,6 +1594,15 @@ namespace SRMultiplayer.Networking
                     collector.endCollectAt = packet.endCollectAt;
                     collector.forceCollectUntil = packet.forceCollectUntil;
                 }
+            }
+        }
+
+        private static void OnLandPlotFeed(PacketLandPlotFeed packet)
+        {
+            if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(packet.ID, out LandPlotModel model))
+            {
+                model.nextFeedingTime = packet.NextTime;
+                model.remainingFeedOperations = packet.Remaining;
             }
         }
 

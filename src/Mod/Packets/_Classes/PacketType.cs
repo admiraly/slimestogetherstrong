@@ -144,5 +144,6 @@
         GadgetsFabricated,
         GadgetPickUp,
         SpawnerTrigger,
+        LandPlotFeed,
     }
 }

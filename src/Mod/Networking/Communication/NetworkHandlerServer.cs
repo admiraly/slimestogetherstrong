@@ -66,6 +66,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.LandPlotSiloSlot: OnLandPlotSiloSlot(new PacketLandPlotSiloSlot(im), player); break;
                 case PacketType.LandPlotFeederSpeed: OnLandPlotFeederSpeed(new PacketLandPlotFeederSpeed(im), player); break;
                 case PacketType.LandPlotCollect: OnLandPlotCollect(new PacketLandPlotCollect(im), player); break;
+                case PacketType.LandPlotFeed: OnLandPlotFeed(new PacketLandPlotFeed(im), player); break;
                 case PacketType.LandPlotReplace: OnLandPlotReplace(new PacketLandPlotReplace(im), player); break;
                 case PacketType.LandPlotUpgrade: OnLandPlotUpgrade(new PacketLandPlotUpgrade(im), player); break;
                 case PacketType.LandPlotPlantGarden: OnLandPlotPlantGarden(new PacketLandPlotPlantGarden(im), player); break;
@@ -1463,6 +1464,19 @@ namespace SRMultiplayer.Networking
                     collector.endCollectAt = packet.endCollectAt;
                     collector.forceCollectUntil = packet.forceCollectUntil;
                 }
+            }
+            packet.SendToAllExcept(player);
+        }
+
+        private static void OnLandPlotFeed(PacketLandPlotFeed packet, NetworkPlayer player)
+        {
+            var now = SRSingleton<SceneContext>.Instance.TimeDirector.WorldTime();
+            Require.Between(packet.NextTime, now - 3 * TimeDirector.SECS_PER_DAY, now + TimeDirector.SECS_PER_DAY); // the feeder steps from there to now
+            Require.Between(packet.Remaining, 0, Require.MaxItems);
+            if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(packet.ID, out LandPlotModel model))
+            {
+                model.nextFeedingTime = packet.NextTime;
+                model.remainingFeedOperations = packet.Remaining;
             }
             packet.SendToAllExcept(player);
         }

@@ -27,21 +27,29 @@ namespace SRMultiplayer.Patches
         }
     }
 
+    /// <summary>
+    /// Only the owner's feeder feeds. The others hear each time how far it is, also those that are away: they would make up for
+    /// everything it did meanwhile when they come home.
+    /// </summary>
     [HarmonyPatch(typeof(SlimeFeeder))]
     [HarmonyPatch("ProcessFeedOperation")]
     class SlimeFeeder_ProcessFeedOperation
     {
-        static bool Prefix(SlimeFeeder __instance, bool ejectFood)
+        static bool Prefix(SlimeFeeder __instance, out bool __state)
         {
-            if (!Globals.IsMultiplayer || Globals.HandlePacket) return true;
+            return __state = !Globals.IsMultiplayer || Globals.HandlePacket || __instance.model.gameObj.GetComponent<NetworkLandplot>().IsLocal;
+        }
 
-            var netLandPlot = __instance.storage.model.gameObj.GetComponent<NetworkLandplot>();
-            if (netLandPlot != null && netLandPlot.IsLocal)
+        static void Postfix(SlimeFeeder __instance, bool __state)
+        {
+            if (!Globals.IsMultiplayer || Globals.HandlePacket || !__state) return;
+
+            new PacketLandPlotFeed()
             {
-                return true; // the storage announces what it loses
-            }
-            __instance.model.remainingFeedOperations = Math.Max(0, __instance.model.remainingFeedOperations - 1);
-            return false;
+                ID = __instance.model.gameObj.GetComponent<LandPlotLocation>().id,
+                NextTime = __instance.model.nextFeedingTime,
+                Remaining = __instance.model.remainingFeedOperations
+            }.Send();
         }
     }
 }
