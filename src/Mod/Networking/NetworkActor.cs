@@ -39,8 +39,25 @@ namespace SRMultiplayer.Networking
         public ResourceCycle ResourceCycle;
         public DestroyPlortAfterTime DestroyPlortAfterTime;
 
+        private static readonly Dictionary<int, NetworkActor> s_ByObject = new Dictionary<int, NetworkActor>(); // those that have been awake
+
+        /// <summary>
+        /// The network part of the actor this component is on, or null. The same as GetComponent, but several times as fast:
+        /// that searches all of a slime's components, and some patches ask for every slime in every physics step.
+        /// </summary>
+        public static NetworkActor Of(Component part)
+        {
+            return s_ByObject.TryGetValue(part.gameObject.GetInstanceID(), out var actor) ? actor : part.GetComponent<NetworkActor>();
+        }
+
+        private void OnDestroy()
+        {
+            s_ByObject.Remove(gameObject.GetInstanceID());
+        }
+
         private void Awake()
         {
+            s_ByObject[gameObject.GetInstanceID()] = this;
             m_Rigidbody = GetComponentInChildren<Rigidbody>();
             m_RegionMember = GetComponent<RegionMember>();
             Reproduce = GetComponent<Reproduce>();

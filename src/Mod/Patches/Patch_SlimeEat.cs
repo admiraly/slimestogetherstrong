@@ -23,7 +23,7 @@ namespace SRMultiplayer.Patches
         internal static bool MaySimulate(Component slime)
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return true;
-            var netActor = slime.GetComponent<NetworkActor>();
+            var netActor = NetworkActor.Of(slime);
             if (netActor == null) return true;
             return netActor.IsLocal || (netActor.Owner == 0 && Globals.IsServer);
         }

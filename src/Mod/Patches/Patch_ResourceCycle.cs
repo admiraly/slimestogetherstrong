@@ -73,7 +73,7 @@ namespace SRMultiplayer.Patches
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return true;
 
-            var netSpawnResource = __instance.gameObject.GetInParent<NetworkActor>();
+            var netSpawnResource = NetworkActor.Of(__instance);
             if (netSpawnResource != null && netSpawnResource.IsLocal)
             {
                 return true;
