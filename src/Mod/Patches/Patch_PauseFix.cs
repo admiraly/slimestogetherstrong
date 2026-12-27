@@ -34,6 +34,7 @@ namespace SRMultiplayer.Patches
             if (__instance.pauserCount > 0)
             {
                 Globals.PauseState = PauseState.Pause;
+                if (Globals.IsMultiplayer) SRInput.Instance.SetInputMode(SRInput.InputMode.PAUSE); // the game does it once time stands still, which it doesn't here
             }
         }
     }
@@ -48,23 +49,26 @@ namespace SRMultiplayer.Patches
 
             if (Globals.PauseState == PauseState.Pause)
             {
-                __instance.actions.Enabled = true;
+                // The keys for playing are off in a menu, as in single player. When it closes, the game goes back to the mode it had before
+                __instance.actions.Enabled = false;
                 __instance.pauseActions.Enabled = true;
                 __instance.engageActions.Enabled = false;
+                __instance.lookActions.Enabled = false;
                 return false;
             }
             return true;
         }
     }
 
-    [HarmonyPatch(typeof(MapUI))]
-    [HarmonyPatch("OpenMap")]
-    class FIX_MapUI_OpenMap
+    [HarmonyPatch(typeof(PlayerState))]
+    [HarmonyPatch("CanBeDamaged")]
+    class FIX_PlayerState_CanBeDamaged
     {
-        static void Postfix(MapUI __instance)
+        static void Postfix(ref bool __result)
         {
-            // Fix input mode not refreshing after dying
-            SRInput.instance.SetInputMode(SRInput.InputMode.PAUSE);
+            // The world goes on behind a menu, so the player can still get hurt, but not once they have died
+            if (!Globals.IsMultiplayer || Globals.PauseState != PauseState.Pause) return;
+            __result = !SRSingleton<SceneContext>.Instance.TimeDirector.IsFastForwarding() && SRInput.Instance.inputModeStack.Peek() != SRInput.InputMode.NONE;
         }
     }
 
