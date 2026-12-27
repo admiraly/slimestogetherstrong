@@ -660,6 +660,10 @@ namespace SRMultiplayer
                 case "currency":
                     Out("currency " + scene.PlayerState.GetCurrency());
                     break;
+                case "money": // money AMOUNT: earn it, as selling plorts does, or spend it when it's negative
+                    int amount = int.Parse(a[1]);
+                    if (amount < 0) scene.PlayerState.SpendCurrency(-amount); else scene.PlayerState.AddCurrency(amount);
+                    break;
                 case "console": // pass through to the SRMP console (cheat money 100, sleep 2, ...)
                     GetComponent<SRMPConsole>().RunCommand(string.Join(" ", a.Skip(1)));
                     break;
@@ -672,8 +676,11 @@ namespace SRMultiplayer
                     Out("vacset done");
                     break;
                 case "save":
-                    SRSingleton<GameContext>.Instance.AutoSaveDirector.SaveAllNow();
-                    Out("saved");
+                    Out(SRSingleton<GameContext>.Instance.AutoSaveDirector.SaveAllNow() ? "saved" : "save failed");
+                    break;
+                case "savequit": // the pause menu's Save and quit button
+                    SRSingleton<PauseMenu>.Instance.Quit();
+                    Out($"quit to the menu: in the world={Globals.GameLoaded} hosting={Globals.IsServer}");
                     break;
                 case "ui": // the selected object and every visible, clickable selectable
                     {

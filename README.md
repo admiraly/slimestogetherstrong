@@ -52,6 +52,7 @@ To go back to one:
 | `src/Mod` | The mod, loaded by [SRML](https://github.com/SlimeRancherModding/SRML) 0.2.1c |
 | `tools/Setup` | Installs SRML into a copy of the game on Linux |
 | `tests/coop.sh` | Runs a silent host and guest on one PC and checks that they play together |
+| `tests/saves.sh` | The same, with a typo, a full disk, a crash and going back to a backup |
 | `tests/Unit` | Tests that don't need the game: `dotnet test tests/Unit` |
 
 ## Building

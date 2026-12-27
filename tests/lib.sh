@@ -8,6 +8,7 @@ set -uo pipefail
 DEV=${STS_DEV:-$HOME/.local/share/slimestogetherstrong-dev}
 GAME=${STS_GAME:-$DEV/game}; PORT=${STS_PORT:-16500}; RUNS=${STS_RUNS:-3}; SAVES=${STS_SAVES:-$DEV/saves}; RUN=$(mktemp -d "$DEV/run-XXXXXX")
 CODE=ABCDEFGH GUEST_ID=5757ac1e-0000-4000-8000-000000000001
+HOST_VIA=() # a command to start the host through
 pids=(); fails=0
 # Batch mode still plays sound, so keep the test games away from the real sound server and give ALSA a silent device.
 printf 'pcm.!default { type null }\nctl.!default { type null }\n' >"$RUN/silent.conf"
@@ -18,10 +19,11 @@ until for i in $(seq "$RUNS"); do exec 9>"$DEV/running-$i"; flock -n 9 && break;
 SECONDS=0
 
 start() { # name, options...
-  local n=$1; shift
+  local n=$1 via=(); shift
+  [[ $n == host ]] && via=("${HOST_VIA[@]}")
   mkdir -p "$RUN/$n/config" "$RUN/$n/saves"
   (cd "$GAME" && XDG_CONFIG_HOME="$RUN/$n/config" PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent \
-    ALSA_CONFIG_PATH="$RUN/silent.conf" exec nice -n 5 ./SlimeRancher.x86_64 -batchmode -nographics \
+    ALSA_CONFIG_PATH="$RUN/silent.conf" exec "${via[@]}" env -C "$GAME" nice -n 5 ./SlimeRancher.x86_64 -batchmode -nographics \
     -logFile "$RUN/$n/player.log" -srmp-savedir "$RUN/$n/saves" -srmp-user "$n" -srmp-cmdfile "$RUN/$n/cmd" "$@") >"$RUN/$n/stdout.log" 2>&1 9>&- &
   pids+=($!)
 }
