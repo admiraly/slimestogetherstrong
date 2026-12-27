@@ -51,6 +51,15 @@ await() { # name, regex, seconds, [nth match]: returns as soon as the log has it
 }
 last() { grep -E "$2" "$RUN/$1/player.log" | tail -1 | sed -E "s/.*$2//; s/ +$//"; } # name, regex: what follows the last match
 same() { [[ -n $2 && $2 == "$3" ]] && echo "ok   $1: $2" || fail "$1: '$2' and '$3'"; } # what, one value, the other
+places() { grep -oE "place $2#.*" "$RUN/$1/player.log" | sed -E 's/[^#]*#(\S+) (\S+) (\S+) (\S+).*/\1 \2 \3 \4/' | LC_ALL=C sort; } # name, type: actor ID and position
+in_place() { # what, type, how many: every actor of the type is at the same place in both games
+  send host "speed places $2"; send guest "speed places $2"
+  await host "places $2 done" 5; await guest "places $2 done" 5
+  read -r shared off worst <<<"$(LC_ALL=C command join <(places host "$2") <(places guest "$2") |
+    awk '{ d = sqrt(($2-$5)^2 + ($3-$6)^2 + ($4-$7)^2); if (d > 0.05) off++; if (d > worst) worst = d } END { print NR, off + 0, worst + 0 }')"
+  echo "     $1: $shared shared, $off more than 5 cm off, the worst $worst m"
+  ((shared >= $3 && off == 0)) && echo "ok   $1" || fail "$1"
+}
 fail() { echo "FAIL $1"; fails=$((fails + 1)); }
 finish() { # shows both sides' test output, counts errors in their logs as failures and ends the test
   local n errors
