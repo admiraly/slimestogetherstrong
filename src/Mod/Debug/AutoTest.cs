@@ -124,6 +124,7 @@ namespace SRMultiplayer
                 player.transform.position += Quaternion.Euler(0, m_Yaw, 0) * Vector3.forward * m_WalkSpeed * Time.deltaTime;
             }
             Debugging.ActorProbe.Tick();
+            Debugging.SpeedProbe.Tick();
         }
 #endif
 
@@ -520,6 +521,13 @@ namespace SRMultiplayer
                     break;
                 case "netstats": // round-trip time, clock offset and Lidgren's statistics per connection
                     Debugging.ActorProbe.NetStats();
+                    break;
+                case "speed": // speed start|stop [NAME]: what the mod costs in between, in messages, time and garbage
+                    Debugging.SpeedProbe.Run(a);
+                    break;
+                case "still": // still: every actor this game owns stops dead where it is and stays there
+                    foreach (var body in Globals.Actors.Values.Where(x => x != null && x.IsLocal).Select(x => x.GetComponent<Rigidbody>()).Where(x => x != null)) body.constraints = RigidbodyConstraints.FreezeAll;
+                    Out("still");
                     break;
 #endif
                 case "face": // face ACTOR_ID [TRIGGER] -> raise a face trigger on the actor (as being shot or scared does), then show its face and body flags
