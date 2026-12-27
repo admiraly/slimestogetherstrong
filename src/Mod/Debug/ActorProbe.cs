@@ -12,7 +12,7 @@ namespace SRMultiplayer.Debugging
     /// Test builds only: AutoTest's actorprobe and netstats. actorprobe logs once a second, for actors near the
     /// player that another player owns: the highest drawn speed (distance moved in a frame / Time.unscaledDeltaTime,
     /// the same clock playback advances by), the most times one actor's position was written in a single frame
-    /// (playback writes once, so this stays 1), how much their speed changes from frame to frame compared to how fast they go
+    /// (playback writes once, so this stays 1), how much their speed changes from frame to frame, in m/s for every metre they move
     /// (jerk: every stall and jump raises it), and how many actor position packets arrived
     /// after a newer one (by Lidgren's own sequence number). A second line gives the highest drawn speed of any drone and
     /// the highest turn rate of any gadget turret on this game (so a jump when the region owner changes shows too),
@@ -145,7 +145,7 @@ namespace SRMultiplayer.Debugging
                 float speed = velocity.magnitude;
                 if (m_Velocity.TryGetValue(kv.Key, out var before))
                 {
-                    m_Moved += speed;
+                    m_Moved += (pos - kv.Value).magnitude;
                     m_Jerked += (velocity - before).magnitude;
                 }
                 m_Velocity[kv.Key] = velocity;
@@ -177,7 +177,7 @@ namespace SRMultiplayer.Debugging
         private static void Log()
         {
             AutoTest.Out($"actorprobe actors={m_Drawn.Count} maxSpeed={m_MaxSpeed:0.00}m/s ({(m_Fastest == null ? "-" : m_Fastest.name + " #" + m_Fastest.ID)}) " +
-                $"jerk={m_Jerked / Mathf.Max(m_Moved, 0.001f):0.000} maxUpdatesInFrame={m_MaxUpdates} (#{m_MaxUpdatesId}) actorsWithBursts={m_ActorsWithBursts.Count} " +
+                $"jerk={m_Jerked / Mathf.Max(m_Moved, 0.001f):0.00} maxUpdatesInFrame={m_MaxUpdates} (#{m_MaxUpdatesId}) actorsWithBursts={m_ActorsWithBursts.Count} " +
                 $"packets={m_Packets} outOfOrder={m_OutOfOrder} totalOutOfOrder={m_TotalOutOfOrder}/{m_TotalPackets} " +
                 $"players={m_Players.Count}{OtherPlayer()} playerMaxSpeed={m_MaxPlayerSpeed:0.00}m/s (flat) maxYawRate={m_MaxYawRate:0}deg/s maxAimRate={m_MaxAimRate:0.00}/s");
             m_MaxPlayerSpeed = m_MaxYawRate = m_MaxAimRate = 0;

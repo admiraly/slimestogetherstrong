@@ -12,7 +12,7 @@ measure() { # name: both sides at once, for ten seconds
 }
 smooth() { # name: how evenly the other player's slimes move here, the first second left out
   awk '/actorprobe on/ { seconds = 0; lines = "" } /actorprobe actors=/ && seconds++ { lines = lines $0 "\n" } END { printf "%s", lines }' "$RUN/$1/player.log" | sed -E 's/.*actors=([0-9]+) maxSpeed=([0-9.]+)m.* jerk=([0-9.]+) maxUpdatesInFrame=([0-9]+).*/\1 \2 \4 \3/' | sort -k2n |
-    awk -v n="$1" '{ v[NR] = $2; if ($3 > most) most = $3; if ($1 > actors) actors = $1; jerk += $4 } END { printf "     %s: %d of the other player'"'"'s actors, the fastest one in each second %s m/s (median), %s m/s (highest), drawn %d time(s) a frame, jerk %.3f\n", n, actors, v[int((NR + 1) / 2)], v[NR], most, jerk / NR }'
+    awk -v n="$1" '{ v[NR] = $2; if ($3 > most) most = $3; if ($1 > actors) actors = $1; jerk += $4 } END { printf "     %s: %d of the other player'"'"'s actors, the fastest one in each second %s m/s (median), %s m/s (highest), drawn %d time(s) a frame, jerk %.2f\n", n, actors, v[int((NR + 1) / 2)], v[NR], most, jerk / NR }'
 }
 places() { grep -oE "place $2#.*" "$RUN/$1/player.log" | sed -E 's/[^#]*#(\S+) (\S+) (\S+) (\S+).*/\1 \2 \3 \4/' | LC_ALL=C sort; } # name, type: actor ID and position
 in_place() { # what, type, how many: every actor of the type is at the same place in both games
