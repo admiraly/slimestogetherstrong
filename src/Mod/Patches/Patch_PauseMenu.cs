@@ -19,8 +19,8 @@ namespace SRMultiplayer.Patches
 
             //only handle the client if the client is the one disconnecting
             NetworkClient.Instance.Disconnect();
-            //if server ahndle the shutdown
-            NetworkServer.Instance.Disconnect();
+            // When the world can't be saved, the game shows an error and stays in it: then the host goes on hosting too.
+            if (!Globals.GameLoaded) NetworkServer.Instance.Disconnect();
         }
     }
 }

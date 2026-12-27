@@ -270,15 +270,22 @@ namespace SRMultiplayer
             Debug.Log("[SRMP]" + line);
             lock (s_LogLock)
             {
-                if (s_LogWriter == null)
+                try
                 {
-                    // The process id keeps two copies of the game started in the same second from sharing a file.
-                    var folder = Path.Combine(ModDataPath, "Logs");
-                    Directory.CreateDirectory(folder);
-                    s_LogWriter = new StreamWriter(Path.Combine(folder, $"log-{now:yyyy-MM-dd_HH-mm-ss}-{System.Diagnostics.Process.GetCurrentProcess().Id}.txt"));
+                    if (s_LogWriter == null)
+                    {
+                        // The process id keeps two copies of the game started in the same second from sharing a file.
+                        var folder = Path.Combine(ModDataPath, "Logs");
+                        Directory.CreateDirectory(folder);
+                        s_LogWriter = new StreamWriter(Path.Combine(folder, $"log-{now:yyyy-MM-dd_HH-mm-ss}-{System.Diagnostics.Process.GetCurrentProcess().Id}.txt"));
+                    }
+                    s_LogWriter.WriteLine(line);
+                    s_LogWriter.Flush();
                 }
-                s_LogWriter.WriteLine(line);
-                s_LogWriter.Flush();
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    // A full disk must not break off whatever is being logged. The game's own log has the line.
+                }
             }
         }
     }
