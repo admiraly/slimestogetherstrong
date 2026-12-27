@@ -174,6 +174,9 @@ namespace SRMultiplayer.Debugging
                 case "cargo": // cargo: what every drone carries, also those without a gadget
                     Out("cargo " + string.Join(" | ", Resources.FindObjectsOfTypeAll<Drone>().Where(d => d.gameObject.scene.IsValid() && d.ammo != null).Select(d => (d.GetComponentInParent<DroneGadget>() == null ? "loose " : "") + Slots(d.ammo)).OrderBy(s => s).DefaultIfEmpty("no drones")));
                     return true;
+                case "price": // price PLORT: what it sells for now
+                    Out("price " + Scene.EconomyDirector.GetCurrValue(Id(a[1])));
+                    return true;
                 case "index": // index: how often the cells list each actor, for slimes looking for food, drones and the limit on slimes in a cell
                     {
                         var cells = CellDirector.allCellDirectors.Select(c => c.identifiableIndex.GetAllRegistered().ToList()).ToList();
