@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    MultiSlomer: the SRMP multiplayer mod built as an SRML mod, so it runs next to any other SRML mod.
+    Everything game-related is referenced from a Slime Rancher folder that has SRML installed
+    (by default the Game folder the launcher creates next to this repository). Nothing from the
+    game is committed to the repository: Assembly-CSharp is publicized at build time.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <OutputType>Library</OutputType>
+    <RootNamespace>SRMultiplayer</RootNamespace>
+    <AssemblyName>MultiSlomer</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DefineConstants>$(DefineConstants);__CONSTRAINED__;SRML</DefineConstants>
+    <DebugType>portable</DebugType>
+    <NoWarn>CS0618;CS0649;CS0169;CS0414;CS0067;CS0168;CS0219;CS0162;CS1998;CS3021</NoWarn>
+    <GameDir Condition="'$(GameDir)' == ''">$(MSBuildThisFileDirectory)..\Game</GameDir>
+    <Managed>$(GameDir)\SlimeRancher_Data\Managed</Managed>
+    <SrmlLibs>$(GameDir)\SRML\Libs</SrmlLibs>
+  </PropertyGroup>
+
+  <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(Managed)\SRML.dll')" Text="SRML is not installed in '$(GameDir)'. Run MultiSlomer.exe once (or build.ps1) to set up the Game folder, or pass -p:GameDir=&lt;Slime Rancher folder with SRML&gt;." />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="srmultiplayer.dat" LogicalName="SRMultiplayer.srmultiplayer.dat" />
+    <EmbeddedResource Include="modinfo.json" LogicalName="MultiSlomer.modinfo.json" />
+    <None Remove="Console\Console Commands.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp" Publicize="true"><HintPath>$(Managed)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(Managed)\Assembly-CSharp-firstpass.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SRML"><HintPath>$(Managed)\SRML.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(SrmlLibs)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(SrmlLibs)\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Runtime.Serialization"><HintPath>$(SrmlLibs)\System.Runtime.Serialization.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DOTween"><HintPath>$(Managed)\DOTween.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="InControl"><HintPath>$(Managed)\InControl.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>$(Managed)\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(Managed)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(Managed)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="$(Managed)\UnityEngine.*Module.dll"><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

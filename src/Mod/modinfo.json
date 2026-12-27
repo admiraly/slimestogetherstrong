@@ -1,0 +1,8 @@
+﻿{
+	"id": "multislomer",
+	"name": "MultiSlomer",
+	"version": "1.0.0",
+	"author": "Lemonior (based on SRMP by Saty and calm-coop by DevScyu)",
+	"description": "Online co-op for Slime Rancher. Join with an IP address and port, pick a username, and play alongside other SRML mods.",
+	"dependencies": {}
+}
