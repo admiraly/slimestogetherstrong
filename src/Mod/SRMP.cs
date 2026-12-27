@@ -266,6 +266,11 @@ namespace SRMultiplayer
             var now = DateTime.Now;
             string line = $"[{now:HH:mm:ss}]{(prefix != null ? "[" + prefix + "]" : "")} {msg}";
             Debug.Log("[SRMP]" + line);
+            WriteToFile(now, line);
+        }
+
+        private static void WriteToFile(DateTime now, string line)
+        {
             lock (s_LogLock)
             {
                 try
