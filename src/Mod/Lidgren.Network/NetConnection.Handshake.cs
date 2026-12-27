@@ -271,12 +271,8 @@ namespace Lidgren.Network
 		/// <param name="reason">The stated reason for the disconnect, readable as a string in the StatusChanged message on the remote host</param>
 		public void Deny(string reason)
 		{
-			// send disconnect; remove from handshakes
-			SendDisconnect(reason, false);
-
-			// remove from handshakes
-			lock (m_peer.m_handshakes)
-				m_peer.m_handshakes.Remove(m_remoteEndPoint);
+			// The library thread sends this and removes the connection, so it never changes while that thread is using it.
+			Disconnect(reason);
 		}
 
 		internal void ReceivedHandshake(double now, NetMessageType tp, int ptr, int payloadLength)

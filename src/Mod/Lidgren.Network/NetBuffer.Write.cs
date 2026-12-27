@@ -61,7 +61,7 @@ namespace Lidgren.Network
 				return;
 			}
 			if (m_data.Length < byteLen)
-				Array.Resize<byte>(ref m_data, byteLen + c_overAllocateAmount);
+				Array.Resize<byte>(ref m_data, Math.Max(byteLen + c_overAllocateAmount, m_data.Length * 2)); // doubling: a large message isn't copied again every few bytes
 			return;
 		}
 

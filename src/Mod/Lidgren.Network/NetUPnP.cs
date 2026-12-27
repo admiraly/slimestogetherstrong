@@ -90,14 +90,19 @@ namespace Lidgren.Network
 	        m_status = UPnPStatus.NotAvailable;
 	    }
 
-		internal void ExtractServiceUrl(string resp)
+		internal void ExtractServiceUrl(string resp, IPAddress sender)
 		{
 #if !DEBUG
 			try
 			{
 #endif
-			XmlDocument desc = new XmlDocument();
-			var descRequest = WebRequest.Create(resp);
+			// Anyone on the network can answer the search. Only believe a device about itself, or it could make us call any address.
+			var descriptionUrl = new Uri(resp);
+			if (descriptionUrl.Scheme != Uri.UriSchemeHttp || !IsAddress(descriptionUrl, sender))
+				return;
+
+			XmlDocument desc = new XmlDocument { XmlResolver = null };
+			var descRequest = WebRequest.Create(descriptionUrl);
 			descRequest.Timeout = 3000;
 			using (var response = descRequest.GetResponse())
 				desc.Load(response.GetResponseStream());
@@ -119,7 +124,10 @@ namespace Lidgren.Network
 					return;
 			}
 
-			m_serviceUrl = CombineUrls(resp, node.Value);
+			var serviceUrl = new Uri(descriptionUrl, node.Value);
+			if (serviceUrl.Scheme != Uri.UriSchemeHttp || !IsAddress(serviceUrl, sender))
+				return;
+			m_serviceUrl = serviceUrl.AbsoluteUri;
 			m_peer.LogDebug("UPnP service ready");
 			m_status = UPnPStatus.Available;
 			m_discoveryComplete.Set();
@@ -133,17 +141,10 @@ namespace Lidgren.Network
 #endif
 		}
 
-		private static string CombineUrls(string gatewayURL, string subURL)
+		private static bool IsAddress(Uri url, IPAddress address)
 		{
-			// Is Control URL an absolute URL?
-			if ((subURL.Contains("http:")) || (subURL.Contains(".")))
-				return subURL;
-
-			gatewayURL = gatewayURL.Replace("http://", "");  // strip any protocol
-			int n = gatewayURL.IndexOf("/");
-			if (n != -1)
-				gatewayURL = gatewayURL.Substring(0, n);  // Use first portion of URL
-			return "http://" + gatewayURL + subURL;
+			IPAddress host;
+			return IPAddress.TryParse(url.Host, out host) && host.Equals(address);
 		}
 
 		private bool CheckAvailability()

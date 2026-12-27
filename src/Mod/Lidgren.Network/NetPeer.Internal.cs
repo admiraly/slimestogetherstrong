@@ -335,26 +335,13 @@ namespace Lidgren.Network
 				// do handshake heartbeats
 				if ((m_frameCounter % 3) == 0)
 				{
-					foreach (var kvp in m_handshakes)
+					lock (m_handshakes) // Connect() adds to it on the user's thread
 					{
-						NetConnection conn = kvp.Value as NetConnection;
-#if DEBUG
-						// sanity check
-						if (kvp.Key != kvp.Key)
-							LogWarning("Sanity fail! Connection in handshake list under wrong key!");
-#endif
-						conn.UnconnectedHeartbeat(now);
-						if (conn.m_status == NetConnectionStatus.Connected || conn.m_status == NetConnectionStatus.Disconnected)
+						foreach (var conn in m_handshakes.Values)
 						{
-#if DEBUG
-							// sanity check
-							if (conn.m_status == NetConnectionStatus.Disconnected && m_handshakes.ContainsKey(conn.RemoteEndPoint))
-							{
-								LogWarning("Sanity fail! Handshakes list contained disconnected connection!");
-								m_handshakes.Remove(conn.RemoteEndPoint);
-							}
-#endif
-							break; // collection has been modified
+							conn.UnconnectedHeartbeat(now);
+							if (conn.m_status == NetConnectionStatus.Connected || conn.m_status == NetConnectionStatus.Disconnected)
+								break; // collection has been modified
 						}
 					}
 				}
@@ -384,6 +371,7 @@ namespace Lidgren.Network
 							//
 							m_connections.RemoveAt(i);
 							m_connectionLookup.Remove(conn.RemoteEndPoint);
+							m_receivedFragmentGroups.Remove(conn);
 						}
 					}
 				}
@@ -475,7 +463,7 @@ namespace Lidgren.Network
 					{
 						resp = resp.Substring(resp.ToLower().IndexOf("location:") + 9);
 						resp = resp.Substring(0, resp.IndexOf("\r")).Trim();
-						m_upnp.ExtractServiceUrl(resp);
+						m_upnp.ExtractServiceUrl(resp, ipsender.Address);
 						return;
 					}
 					catch (Exception ex)
@@ -631,7 +619,9 @@ namespace Lidgren.Network
 		private void ReceivedUnconnectedLibraryMessage(double now, NetEndPoint senderEndPoint, NetMessageType tp, int ptr, int payloadByteLength)
 		{
 			NetConnection shake;
-			if (m_handshakes.TryGetValue(senderEndPoint, out shake))
+			lock (m_handshakes)
+				m_handshakes.TryGetValue(senderEndPoint, out shake);
+			if (shake != null)
 			{
 				shake.ReceivedHandshake(now, tp, ptr, payloadByteLength);
 				return;
@@ -665,35 +655,32 @@ namespace Lidgren.Network
 						HandleNatPunchConfirmed(ptr, senderEndPoint);
 					return;
 				case NetMessageType.ConnectResponse:
-
+					NetConnection rerouted = null;
 					lock (m_handshakes)
 					{
 						foreach (var hs in m_handshakes)
 						{
-							if (hs.Key.Address.Equals(senderEndPoint.Address))
+							if (hs.Key.Address.Equals(senderEndPoint.Address) && hs.Value.m_connectionInitiator)
 							{
-								if (hs.Value.m_connectionInitiator)
-								{
-									//
-									// We are currently trying to connection to XX.XX.XX.XX:Y
-									// ... but we just received a ConnectResponse from XX.XX.XX.XX:Z
-									// Lets just assume the router decided to use this port instead
-									//
-									var hsconn = hs.Value;
-									m_connectionLookup.Remove(hs.Key);
-									m_handshakes.Remove(hs.Key);
-
-									LogDebug("Detected host port change; rerouting connection to " + senderEndPoint);
-									hsconn.MutateEndPoint(senderEndPoint);
-
-									m_connectionLookup.Add(senderEndPoint, hsconn);
-									m_handshakes.Add(senderEndPoint, hsconn);
-
-									hsconn.ReceivedHandshake(now, tp, ptr, payloadByteLength);
-									return;
-								}
+								//
+								// We are currently trying to connection to XX.XX.XX.XX:Y
+								// ... but we just received a ConnectResponse from XX.XX.XX.XX:Z
+								// Lets just assume the router decided to use this port instead
+								//
+								rerouted = hs.Value;
+								m_handshakes.Remove(hs.Key);
+								m_handshakes.Add(senderEndPoint, rerouted);
+								break; // collection has been modified
 							}
 						}
+					}
+
+					if (rerouted != null)
+					{
+						LogDebug("Detected host port change; rerouting connection to " + senderEndPoint);
+						rerouted.MutateEndPoint(senderEndPoint); // AcceptConnection adds it to m_connectionLookup
+						rerouted.ReceivedHandshake(now, tp, ptr, payloadByteLength);
+						return;
 					}
 
 					LogWarning("Received unhandled library message " + tp + " from " + senderEndPoint);
@@ -707,7 +694,9 @@ namespace Lidgren.Network
 					// handle connect
 					// It's someone wanting to shake hands with us!
 
-					int reservedSlots = m_handshakes.Count + m_connections.Count;
+					int reservedSlots;
+					lock (m_handshakes)
+						reservedSlots = m_handshakes.Count + m_connections.Count;
 					if (reservedSlots >= m_configuration.m_maximumConnections)
 					{
 						// server full
@@ -720,7 +709,8 @@ namespace Lidgren.Network
 					// Ok, start handshake!
 					NetConnection conn = new NetConnection(this, senderEndPoint);
 					conn.m_status = NetConnectionStatus.ReceivedInitiation;
-					m_handshakes.Add(senderEndPoint, conn);
+					lock (m_handshakes)
+						m_handshakes.Add(senderEndPoint, conn);
 					conn.ReceivedHandshake(now, tp, ptr, payloadByteLength);
 					return;
 
@@ -739,7 +729,10 @@ namespace Lidgren.Network
 			// LogDebug("Accepted connection " + conn);
 			conn.InitExpandMTU(NetTime.Now);
 
-			if (m_handshakes.Remove(conn.m_remoteEndPoint) == false)
+			bool wasPending;
+			lock (m_handshakes)
+				wasPending = m_handshakes.Remove(conn.m_remoteEndPoint);
+			if (!wasPending)
 				LogWarning("AcceptConnection called but m_handshakes did not contain it!");
 
 			lock (m_connections)

@@ -52,6 +52,15 @@ namespace Lidgren.Network
 		}
 
 		/// <summary>
+		/// Throws an exception, in every build, if first parameter is false. For anything another computer controls.
+		/// </summary>
+		public static void Require(bool isOk, string message)
+		{
+			if (!isOk)
+				throw new NetException(message);
+		}
+
+		/// <summary>
 		/// Throws an exception, in DEBUG only, if first parameter is false
 		/// </summary>
 		[Conditional("DEBUG")]

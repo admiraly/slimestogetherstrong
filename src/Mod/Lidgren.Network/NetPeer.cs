@@ -322,7 +322,9 @@ namespace Lidgren.Network
 					throw new NetException("Already connected to that endpoint!");
 
 				NetConnection hs;
-				if (m_handshakes.TryGetValue(remoteEndPoint, out hs))
+				lock (m_handshakes)
+					m_handshakes.TryGetValue(remoteEndPoint, out hs);
+				if (hs != null)
 				{
 					// already trying to connect to that endpoint; make another try
 					switch (hs.m_status)
@@ -351,7 +353,8 @@ namespace Lidgren.Network
 				conn.m_connectRequested = true;
 				conn.m_connectionInitiator = true;
 
-				m_handshakes.Add(remoteEndPoint, conn);
+				lock (m_handshakes)
+					m_handshakes.Add(remoteEndPoint, conn);
 
 				return conn;
 			}
