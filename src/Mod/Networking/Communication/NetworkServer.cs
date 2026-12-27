@@ -343,13 +343,6 @@ namespace SRMultiplayer.Networking
 
             NetOutgoingMessage hail = CreateMessage();
             hail.Write(id);
-            hail.Write(Globals.Players.Count);
-            foreach (var p in Globals.Players.Values)
-            {
-                hail.Write(p.ID);
-                hail.Write(p.Username);
-                hail.Write(p.HasLoaded);
-            }
             hail.Write(Globals.PartyID.ToByteArray());
             hail.Write((byte)SRSingleton<SceneContext>.Instance.GameModel.currGameMode);
             hail.Write(SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName());
@@ -370,6 +363,13 @@ namespace SRMultiplayer.Networking
                     ID = player.ID,
                     Username = player.Username
                 }.SendToAllExcept(player);
+
+                // Not with the approval: whoever joins, loads or leaves before the guest is connected can't be announced to them.
+                foreach (var other in Globals.Players.Values.Where(p => p != player))
+                {
+                    new PacketPlayerJoined() { ID = other.ID, Username = other.Username }.Send(player);
+                    if (other.HasLoaded) new PacketPlayerLoaded() { ID = other.ID }.Send(player);
+                }
             }
             else if (status == NetConnectionStatus.Disconnected)
             {

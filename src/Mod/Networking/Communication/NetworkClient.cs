@@ -213,31 +213,11 @@ namespace SRMultiplayer.Networking
 
         }
 
-        /// <summary>Reads who is in the host's game, then loads a fresh world for the host's one to be copied into.</summary>
+        /// <summary>Loads a fresh world for the host's one to be copied into.</summary>
         private void EnterHostsWorld(NetIncomingMessage hail)
         {
             Globals.LocalID = hail.ReadByte();
-            int playerCount = hail.ReadCount();
-            for (int i = 0; i < playerCount; i++)
-            {
-                byte id = hail.ReadByte();
-                string username = hail.ReadString();
-                bool hasLoaded = hail.ReadBoolean();
-
-                var playerObject = new GameObject($"{username} ({id})");
-                var player = playerObject.AddComponent<NetworkPlayer>();
-                DontDestroyOnLoad(playerObject);
-
-                player.ID = id;
-                player.Username = username;
-                player.HasLoaded = hasLoaded;
-                Globals.Players.Add(id, player);
-
-                if (id == Globals.LocalID)
-                {
-                    Globals.LocalPlayer = player;
-                }
-            }
+            Globals.LocalPlayer = NetworkHandlerClient.AddPlayer(Globals.LocalID, Globals.Username);
             Globals.PartyID = new Guid(hail.ReadBytes(16));
             var gameMode = (PlayerState.GameMode)hail.ReadByte();
             Globals.HostSaveName = hail.ReadString();

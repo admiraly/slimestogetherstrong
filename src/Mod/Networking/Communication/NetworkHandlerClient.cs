@@ -1976,7 +1976,7 @@ namespace SRMultiplayer.Networking
                     SRMP.Log("Received all data, multiplayer fully loaded!", "CLIENT");
                     VacpackSlot.ImportOldPlayerFile(SRSingleton<SceneContext>.Instance.PlayerState, Globals.HostSaveName);
                 }
-                else
+                else if (!player.HasLoaded)
                 {
                     player.HasLoaded = true;
 
@@ -2000,12 +2000,21 @@ namespace SRMultiplayer.Networking
 
         private static void OnPlayerJoined(PacketPlayerJoined packet)
         {
-            var playerObj = new GameObject($"{packet.Username} ({packet.ID})");
-            var player = playerObj.AddComponent<NetworkPlayer>();
-            player.ID = packet.ID;
-            player.Username = packet.Username;
+            if (Globals.Players.ContainsKey(packet.ID)) return; // the host announces someone who connects at the same time as this guest twice
 
-            Globals.Players.Add(packet.ID, player);
+            AddPlayer(packet.ID, packet.Username);
+        }
+
+        internal static NetworkPlayer AddPlayer(byte id, string username)
+        {
+            var playerObj = new GameObject($"{username} ({id})");
+            GameObject.DontDestroyOnLoad(playerObj);
+            var player = playerObj.AddComponent<NetworkPlayer>();
+            player.ID = id;
+            player.Username = username;
+
+            Globals.Players.Add(id, player);
+            return player;
         }
         #endregion
     }

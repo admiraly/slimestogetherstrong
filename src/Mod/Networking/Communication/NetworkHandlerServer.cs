@@ -1666,6 +1666,9 @@ namespace SRMultiplayer.Networking
         {
             if (player.HasLoaded)
             {
+                packet.ID = player.ID;
+                packet.SendToAllExcept(player, NetDeliveryMethod.Unreliable); // before reading the data, which empties it
+
                 switch (packet.Type)
                 {
                     case (byte)PacketPlayerAnimation.AnimationType.Speed:
@@ -1678,9 +1681,6 @@ namespace SRMultiplayer.Networking
                         player.ReadParameters(packet.internalData);
                         break;
                 }
-
-                //make the incoming message an out going message
-                packet.SendToAllExcept(player, NetDeliveryMethod.Unreliable);
             }
         }
 
