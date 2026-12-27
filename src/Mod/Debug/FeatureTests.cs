@@ -107,10 +107,22 @@ namespace SRMultiplayer.Debugging
                 case "drain": // drain SITE_ID: this drone's battery runs out in a minute of the game's time, a second or so
                     ((DroneModel)Scene.GameModel.AllGadgetSites()[a[1]].attached).batteryDepleteTime = Scene.TimeDirector.WorldTime() + 60;
                     break;
+                case "pins": // the pins on the map: ID:player@x,y
+                    AutoTest.Out("pins " + string.Join(" ", MapPins.All.OrderBy(p => p.Key).Select(p => System.FormattableString.Invariant($"{p.Key}:{p.Value.Player}@{p.Value.X:0},{p.Value.Y:0}"))));
+                    break;
+                case "shownpins": // those that the open map shows
+                    AutoTest.Out("shownpins " + (PinsView.isActiveAndEnabled ? PinsView.ForTests() : "closed"));
+                    break;
+                case "point": // point X Y: the mouse is here, in hundredths of the screen from its lower left corner
+                    MapPinsView.TestPointer = new Vector2(Number(a[1]) / 100 * Screen.width, Number(a[2]) / 100 * Screen.height);
+                    break;
+                case "clickpin": // clickpin ID: click on it on the map
+                    AutoTest.Out($"clickpin {(PinsView.Click(int.Parse(a[1])) ? "done" : "covered")}");
+                    break;
                 case "hold": // hold ACTION: press its key, a made-up one that takes the same way as a real one
                     {
                         var key = new HeldKey();
-                        s_Held.Add(key, SRInput.GetAction(a[1]));
+                        s_Held.Add(key, Action(a[1]));
                         s_Held[key].AddBinding(key);
                         break;
                     }
@@ -138,10 +150,17 @@ namespace SRMultiplayer.Debugging
                     DeathHandler.Kill(Scene.Player, DeathHandler.Source.UNDEFINED, null, "FeatureTests");
                     break;
                 case "bind": // bind ACTION KEY|none: choose this key for it in the controls menu and close the menu
-                    SRInput.AddOrReplaceBinding(SRInput.GetAction(a[1]), new BindingV01() { action = a[1], primKey = (int)System.Enum.Parse(typeof(Key), a[2], true) });
+                    SRInput.AddOrReplaceBinding(Action(a[1]), new BindingV01() { action = a[1], primKey = (int)System.Enum.Parse(typeof(Key), a[2], true) });
                     Saves.SaveProfile();
                     AutoTest.Out("bind done");
                     break;
+                case "choose": // choose ACTION BUTTON: in the controls menu, click on its controller button and press this one on the made-up controller
+                    if (s_Pad == null) InputManager.AttachDevice(s_Pad = new Pad());
+                    {
+                        var menu = Object.Instantiate(SRSingleton<PauseMenu>.Instance.optionsUI).GetComponent<OptionsUI>();
+                        menu.StartCoroutine(Choose(menu, Action(a[1]), (InputControlType)System.Enum.Parse(typeof(InputControlType), a[2])));
+                        break;
+                    }
                 case "firstkeys": // load the player's keys as if they had never played with the mod
                     {
                         var bindings = new BindingsV05();
@@ -162,6 +181,10 @@ namespace SRMultiplayer.Debugging
             return true;
         }
 
+        private static PlayerAction Action(string name) => Controls.Find(name) ?? SRInput.GetAction(name);
+
+        private static MapPinsView PinsView => SRSingleton<Map>.Instance.mapUI.GetComponent<MapPinsView>();
+
         private static NetworkActor Nearest(string type) => Globals.Actors.Values.Where(x => x != null && x.Ident == (ushort)(Identifiable.Id)System.Enum.Parse(typeof(Identifiable.Id), type))
             .OrderBy(x => (x.transform.position - Scene.Player.transform.position).sqrMagnitude).First();
 
@@ -180,12 +203,30 @@ namespace SRMultiplayer.Debugging
             }
         }
 
-        private static System.Collections.IEnumerator PrintKeys(OptionsUI menu)
+        private static System.Collections.IEnumerator OpenControllerTab(OptionsUI menu)
         {
             yield return null;
-            for (var part = menu.GetComponentInChildren<GamepadPanel>(true).transform; part != menu.transform; part = part.parent) part.gameObject.SetActive(true); // as its tab does
+            for (var part = menu.GetComponentInChildren<GamepadPanel>(true).transform; part != menu.transform; part = part.parent) part.gameObject.SetActive(true);
             yield return null;
             yield return null;
+        }
+
+        private static System.Collections.IEnumerator Choose(OptionsUI menu, PlayerAction action, InputControlType button)
+        {
+            yield return OpenControllerTab(menu);
+            menu.GetComponentsInChildren<BindingLineUI>(true).First(l => l.action == action && l.leftBtnMode == SRInput.ButtonType.GAMEPAD).BindPrimary();
+            yield return new WaitForSecondsRealtime(0.2f);
+            s_Pad.Held.Add(button);
+            yield return new WaitForSecondsRealtime(0.2f);
+            s_Pad.Held.Clear();
+            yield return new WaitForSecondsRealtime(0.2f);
+            menu.Close();
+            AutoTest.Out($"choose done, still waiting for a key: {TabByMenuKeys.disabledForBinding}");
+        }
+
+        private static System.Collections.IEnumerator PrintKeys(OptionsUI menu)
+        {
+            yield return OpenControllerTab(menu);
             foreach (var line in menu.GetComponentsInChildren<BindingLineUI>(true))
             {
                 line.Refresh();

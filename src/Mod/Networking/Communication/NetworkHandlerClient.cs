@@ -97,6 +97,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldHolidays: OnWorldHolidays(new PacketWorldHolidays(im)); break;
                 case PacketType.WorldInstrument: OnWorldInstrument(new PacketWorldInstrument(im)); break;
                 case PacketType.RanchAlert: OnRanchAlert(new PacketRanchAlert(im)); break;
+                case PacketType.MapPin: OnMapPin(new PacketMapPin(im)); break;
                 case PacketType.EchoNoteGordo: OnEchoNoteGordo(new PacketEchoNoteGordo(im)); break;
                 //Slimulation
                 case PacketType.Slimulation: Slimulation.Show(new PacketSlimulation(im)); break;
@@ -1243,6 +1244,12 @@ namespace SRMultiplayer.Networking
         private static void OnRanchAlert(PacketRanchAlert packet)
         {
             RanchAlerts.Show((RanchAlerts.Kind)packet.Kind, packet.Part, (Identifiable.Id)packet.Ident);
+        }
+
+        private static void OnMapPin(PacketMapPin packet)
+        {
+            if (packet.Removed) MapPins.Drop(packet.ID);
+            else MapPins.Put(packet.ID, new MapPins.Pin() { X = packet.X, Y = packet.Y, Player = packet.Player });
         }
 
         private static void OnWorldInstrument(PacketWorldInstrument packet)

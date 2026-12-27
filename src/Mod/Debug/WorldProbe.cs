@@ -29,6 +29,7 @@ namespace SRMultiplayer.Debugging
             Part("upgrades", World.player.upgrades.Select(u => $"{u}"));
             Part("offeredUpgrades", World.player.availUpgrades.Select(u => $"{u}"));
             Part("maps", World.player.unlockedZoneMaps.Select(z => $"{z}"));
+            Part("pins", Features.MapPins.All.Select(p => $"{p.Key}={p.Value.X}/{p.Value.Y}/{p.Value.Player}"));
             Part("palettes", World.ranch.selectedPalettes.Select(p => $"{p.Key}={p.Value}"));
             Part("looks", World.GetAppearancesModel().unlocks.Select(l => $"{l.Key}={World.GetAppearancesModel().selections[l.Key]}/{string.Join("+", l.Value.OrderBy(s => s))}"));
             Part("blueprints", gadgets.blueprints.Select(g => $"{g}"));

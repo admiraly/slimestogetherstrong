@@ -137,5 +137,6 @@
         SlimulationStation,
         ActorGlitch,
         RanchAlert,
+        MapPin,
     }
 }

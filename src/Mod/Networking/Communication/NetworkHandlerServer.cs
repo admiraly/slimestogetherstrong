@@ -94,6 +94,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldEndTime: OnWorldEndTime(new PacketWorldEndTime(im), player); break;
                 case PacketType.WorldInstrument: OnWorldInstrument(new PacketWorldInstrument(im)); break;
                 case PacketType.RanchAlert: OnRanchAlert(new PacketRanchAlert(im), player); break;
+                case PacketType.MapPin: OnMapPin(new PacketMapPin(im), player); break;
                 case PacketType.WorldCredits: OnWorldCredits(new PacketWorldCredits(im), player); break;
                 case PacketType.WorldMailRead: OnWorldMailRead(new PacketWorldMailRead(im), player); break;
                 case PacketType.WorldMailSend: OnWorldMailSend(new PacketWorldMailSend(im), player); break;
@@ -916,6 +917,18 @@ namespace SRMultiplayer.Networking
             Require.That(kind == RanchAlerts.Kind.SlimeEscaped ? Identifiable.IsSlime((Identifiable.Id)packet.Ident) : packet.Ident == 0, $"no alert is about {packet.Ident}");
             RanchAlerts.Show(kind, packet.Part, (Identifiable.Id)packet.Ident);
             packet.SendToAllExcept(player);
+        }
+
+        private static void OnMapPin(PacketMapPin packet, NetworkPlayer player)
+        {
+            if (packet.Removed)
+            {
+                MapPins.Remove(packet.ID); // nothing happens if another player was faster
+                return;
+            }
+            Require.Between(packet.X, 0, MapPins.MapSize.x);
+            Require.Between(packet.Y, -MapPins.MapSize.y, 0);
+            MapPins.Place(new Vector2(packet.X, packet.Y), player.UUID);
         }
 
         private static void OnWorldDecorizerSetting(PacketWorldDecorizerSetting packet, NetworkPlayer player)
@@ -1978,6 +1991,11 @@ namespace SRMultiplayer.Networking
                         new PacketWorldSlimeLook() { Slime = (ushort)slime.Key, Look = (byte)look, Chosen = looks.selections[slime.Key] == look }.Send(player);
                     }
                 }
+            });
+
+            Try("send the map pins", player, () =>
+            {
+                foreach (int pin in MapPins.All.Keys) MapPins.Describe(pin).Send(player);
             });
 
             Try("send the decorizer", player, () => new PacketWorldDecorizer()

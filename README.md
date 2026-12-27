@@ -25,6 +25,9 @@ The goal is the original game with flawless multiplayer and strong quality-of-li
 
 - **Slime info**: looking at a slime also shows its favorite food, its plorts and how hungry it is.
 
+- **Map pins**: right-click on the map to place a pin, click on it to remove it. With a controller, A does both in the middle of
+  the map. Every player sees all pins, each player's have their own color, and they are saved with the world.
+
 Every key and controller button of the mod can be changed in the game's own controls menu.
 
 ## Playing over the internet

@@ -21,6 +21,15 @@ namespace SRMultiplayer.Features
         public static PlayerAction Chat { get; private set; }
         public static PlayerAction Panel { get; private set; }
         public static PlayerAction Storage { get; private set; }
+        public static PlayerAction MapPin { get; private set; }
+
+        /// <summary>
+        /// The actions that only do something while the map is open. In a set of their own, they can be on a button that does something else
+        /// outside of it: the game takes a button from every other action of the set when the player chooses it.
+        /// </summary>
+        private class MapActions : PlayerActionSet { }
+
+        private static MapActions s_Map;
 
         private static readonly Dictionary<PlayerAction, string> s_Labels = new Dictionary<PlayerAction, string>();
         private static readonly Dictionary<PlayerAction, InputControlType> s_Buttons = new Dictionary<PlayerAction, InputControlType>(); // the first of an action's default buttons on controllers
@@ -34,16 +43,18 @@ namespace SRMultiplayer.Features
 
         internal static void Create()
         {
-            Slot6 = Add("SlimesTogetherSlot6", null, Key.Key6);
-            Slot7 = Add("SlimesTogetherSlot7", null, Key.Key7);
-            Chat = Add("SlimesTogetherChat", "Chat", Key.Return);
-            Panel = Add("SlimesTogetherPanel", "Multiplayer Panel", Key.F4);
-            Storage = Add("SlimesTogetherStorage", "Storage Overview", Key.Tab, InputControlType.Back, InputControlType.Select, InputControlType.TouchPadButton); // the same button on different controllers
+            s_Map = new MapActions() { ListenOptions = SRInput.Actions.ListenOptions }; // the controls menu listens to these
+            Slot6 = Add("SlimesTogetherSlot6", null, SRInput.Actions, new KeyBindingSource(Key.Key6));
+            Slot7 = Add("SlimesTogetherSlot7", null, SRInput.Actions, new KeyBindingSource(Key.Key7));
+            Chat = Add("SlimesTogetherChat", "Chat", SRInput.Actions, new KeyBindingSource(Key.Return));
+            Panel = Add("SlimesTogetherPanel", "Multiplayer Panel", SRInput.Actions, new KeyBindingSource(Key.F4));
+            Storage = Add("SlimesTogetherStorage", "Storage Overview", SRInput.Actions, new KeyBindingSource(Key.Tab), InputControlType.Back, InputControlType.Select, InputControlType.TouchPadButton); // the same button on different controllers
+            MapPin = Add("SlimesTogetherMapPin", "Map Pin", s_Map, new MouseBindingSource(Mouse.RightButton), InputControlType.Action1);
         }
 
-        private static PlayerAction Add(string name, string label, Key key, params InputControlType[] buttons)
+        private static PlayerAction Add(string name, string label, PlayerActionSet set, BindingSource key, params InputControlType[] buttons)
         {
-            var action = new PlayerAction(name, SRInput.Actions);
+            var action = new PlayerAction(name, set);
             action.AddDefaultBinding(key);
             foreach (var button in buttons) action.AddDefaultBinding(button);
             if (buttons.Length > 0) s_Buttons.Add(action, buttons[0]);
@@ -67,6 +78,13 @@ namespace SRMultiplayer.Features
             }
         }
 
+        /// <summary>The map's actions, to be saved with the game's own.</summary>
+        internal static IEnumerable<PlayerAction> OnMap => s_Map.Actions;
+
+        internal static PlayerAction Find(string name) => s_Labels.Keys.FirstOrDefault(a => a.Name == name);
+
+        internal static void ResetOnMap(params BindingSourceType[] types) => s_Map.ResetForTypes(types);
+
         /// <summary>
         /// The player's keys have been loaded. Where they never chose a key for one of the mod's actions, its default must not take a key that
         /// they already use for something else.
@@ -77,7 +95,7 @@ namespace SRMultiplayer.Features
             {
                 foreach (var binding in action.Bindings.ToList())
                 {
-                    if (SRInput.Actions.Actions.Any(other => other != action && other != SRInput.Actions.accept && other.HasBinding(binding))) action.RemoveBinding(binding); // accept: does nothing in this game
+                    if (action.Owner.Actions.Any(other => other != action && other != SRInput.Actions.accept && other.HasBinding(binding))) action.RemoveBinding(binding); // accept: does nothing in this game
                 }
             }
         }

@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using SRML;
+using SRML.SR.SaveSystem;
 using SRMultiplayer.Networking;
 using System.IO;
 using System.Reflection;
@@ -45,6 +46,8 @@ namespace SRMultiplayer
             GameObject.DontDestroyOnLoad(m_GameObject);
 
             Features.Controls.Create();
+            SaveRegistry.RegisterWorldDataPreLoadDelegate(Features.MapPins.Load);
+            SaveRegistry.RegisterWorldDataSaveDelegate(Features.MapPins.Save);
             HarmonyPatcher.GetInstance().PatchAll(Assembly.GetExecutingAssembly());
             Patches.ApplicationQuitGuard.Install();
 
