@@ -14,19 +14,17 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("Activate")]
     class TreasurePodModel_Activate
     {
-        static void Prefix(TreasurePod __instance)
+        /// <summary>A guest only asks: the host lets the first one have the prizes, whose game then opens the pod for real.</summary>
+        static bool Prefix(TreasurePod __instance)
         {
-            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
+            if (!Globals.IsMultiplayer || Globals.HandlePacket || !__instance.HasKey() || __instance.CurrState == TreasurePod.State.OPEN) return true;
 
-            if (__instance.HasKey())
+            new PacketTreasurePodOpen()
             {
-                var id = __instance.id;
-
-                new PacketTreasurePodOpen()
-                {
-                    ID = id
-                }.Send();
-            }
+                ID = __instance.id,
+                Player = Globals.LocalID
+            }.Send();
+            return Globals.IsServer;
         }
     }
 }

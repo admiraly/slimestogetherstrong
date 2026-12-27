@@ -11,6 +11,7 @@ namespace SRMultiplayer.Packets
     public class PacketTreasurePodOpen : Packet
     {
         public string ID;
+        public byte Player;
 
         public PacketTreasurePodOpen() { }
         public PacketTreasurePodOpen(NetIncomingMessage im) { Deserialize(im); }

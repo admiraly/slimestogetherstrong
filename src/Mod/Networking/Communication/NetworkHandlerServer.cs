@@ -382,12 +382,13 @@ namespace SRMultiplayer.Networking
         #region TreasurePods
         private static void OnTreasurePodOpen(PacketTreasurePodOpen packet, NetworkPlayer player)
         {
-            if (Globals.TreasurePods.TryGetValue(packet.ID, out NetworkTreasurePod netTreasurePod))
+            if (Globals.TreasurePods.TryGetValue(packet.ID, out NetworkTreasurePod netTreasurePod) && netTreasurePod.Pod.CurrState != TreasurePod.State.OPEN)
             {
                 netTreasurePod.Activate();
                 SRMP.Log($"TreasurePot {packet.ID} activated", "SERVER");
+                packet.Player = player.ID;
+                packet.SendToAll();
             }
-            packet.SendToAllExcept(player);
         }
         #endregion
 
