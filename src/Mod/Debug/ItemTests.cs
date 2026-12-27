@@ -165,6 +165,10 @@ namespace SRMultiplayer.Debugging
                         Out($"garden {a[1]} " + (spawner == null ? "nothing planted" : $"{spawner.GetPrimarySpawnId()} watered={spawner.IsWatered()} " + string.Join(" ", Crops(spawner).Select(c => $"{c.Key}={c.Value.ID}:{c.Value.ResourceCycle.model.state}").DefaultIfEmpty("no crops"))));
                         return true;
                     }
+                case "patches": // patches [awake]: when each wild patch grows its next crops (game hours); awake: only those in the areas around this player
+                    Out("patches " + string.Join(" ", Globals.SpawnResources.Values.Where(p => p.LandPlot == null && p.IsReady && (a.Length < 2 || p.gameObject.activeInHierarchy))
+                        .OrderBy(p => p.ID).Select(p => $"{p.ID}={Num(Hours(p.SpawnResource.model.nextSpawnTime))}")));
+                    return true;
                 case "nextcrops": // nextcrops PLOT|PATCH: when it grows its next crops, and when the state of each crop there ends (game hours)
                     Out($"nextcrops {a[1]} {Num(Hours(Spawner(a[1]).model.nextSpawnTime))} " + string.Join(" ", Crops(Spawner(a[1])).Select(c => $"{c.Key}={Num(Hours(c.Value.ResourceCycle.model.progressTime))}")));
                     return true;

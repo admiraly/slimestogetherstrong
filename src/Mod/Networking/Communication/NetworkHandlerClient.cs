@@ -1879,7 +1879,7 @@ namespace SRMultiplayer.Networking
         private static void OnSpawnResourceWater(PacketSpawnResourceWater packet)
         {
             var netSpawnResource = NetworkSpawnResource.Find(packet.PlotID, packet.ResourceID);
-            if (netSpawnResource != null)
+            if (netSpawnResource != null && netSpawnResource.IsReady)
             {
                 netSpawnResource.SpawnResource.AddLiquid(Identifiable.Id.WATER_LIQUID, packet.Amount);
                 netSpawnResource.ShowWater();

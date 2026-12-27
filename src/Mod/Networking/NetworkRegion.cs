@@ -116,7 +116,7 @@ namespace SRMultiplayer.Networking
         {
             return new PacketSpawnResources()
             {
-                SpawnResources = GetComponentsInChildren<NetworkSpawnResource>(true).Where(s => s.SpawnResource != null && s.SpawnResource.model != null).Select(s => s.GetState()).ToList()
+                SpawnResources = GetComponentsInChildren<NetworkSpawnResource>(true).Where(s => s.IsReady).Select(s => s.GetState()).ToList()
             };
         }
 

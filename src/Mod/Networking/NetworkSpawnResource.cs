@@ -32,6 +32,9 @@ namespace SRMultiplayer.Networking
             return SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(plotID, out LandPlotModel plot) ? plot.gameObj.GetComponentInChildren<NetworkSpawnResource>(true) : null;
         }
 
+        /// <summary>The patches of an oasis that hasn't grown yet aren't. Once it grows, the owner's game sets when they grow crops.</summary>
+        public bool IsReady { get { return SpawnResource != null && SpawnResource.model != null; } }
+
         public PacketSpawnResources.SpawnResourceData GetState()
         {
             return new PacketSpawnResources.SpawnResourceData()
@@ -46,6 +49,8 @@ namespace SRMultiplayer.Networking
 
         public void SetState(PacketSpawnResources.SpawnResourceData state)
         {
+            if (!IsReady) return;
+
             SpawnResource.model.Push(state.StoredWater, state.NextSpawnTime);
             SpawnResource.model.nextSpawnRipens = state.NextSpawnRipens;
             ShowWater();

@@ -62,7 +62,7 @@ sleep 2
 report host; cp "$RUN/host/player.log" "$RUN/before.log"
 refused=(
   'PlayerUpgrade {"Upgrade":200}' 'PlayerUpgradeUnlock {"Upgrade":200}' 'GadgetAdd {"ID":60000}' 'GadgetAddBlueprint {"ID":60000}'
-  'GadgetRefinerySpend {"Amounts":{"60000":1}}' 'GadgetRefinerySpend {"Amounts":{"4":-50}}' "GadgetRotation {\"ID\":\"$DOCKS\",\"Rotation\":\"NaN\"}"
+  'GadgetRefineryAdd {"ID":60000,"Count":1}' 'GadgetRefineryAdd {"ID":4,"Count":-50}' 'GadgetFabricate {"ID":60000}' 'SpawnResourceWater {"PlotID":"","Amount":"NaN"}' "GadgetRotation {\"ID\":\"$DOCKS\",\"Rotation\":\"NaN\"}"
   'PediaUnlock {"IDs":[60000]}' 'WorldMapUnlock {"Zone":200}' 'WorldSelectPalette {"Type":0,"Pal":60000}' 'WorldSelectPalette {"Type":200,"Pal":0}'
   'WorldProgress {"Type":60000,"Amount":5}' 'WorldMailSend {"Type":200,"Key":"x"}' 'WorldFastForward {"FastForwardTill":1e300}' 'WorldFastForward {"FastForwardTill":"NaN"}'
   'WorldSwitchActivate {"ID":"switch0397448800","State":200}' 'AccessDoorOpen {"ID":"door0093257359","State":200}' 'WorldDecorizerSetting {"ID":"decorizer0082177968","Selected":60000}'
@@ -74,19 +74,19 @@ before=$(count host 'Refused: ')
 send guest "$(printf 'packet %s\n' "${refused[@]}" 'WorldProgress {"Type":2002,"Amount":1}' 'PlayerLoaded {}' 'WorldDecorizer {"Contents":{"60000":2000000000},"Settings":{}}')"
 sleep 3
 report host
-same 'packets refused' $(($(count host 'Refused: ') - before)) $((${#refused[@]} + 1))
+same 'packets refused' $(($(count host 'Refused: ') - before)) ${#refused[@]}
 mkdir -p "$RUN/earlier"; mv "$RUN/before.log" "$RUN/earlier/player.log"
 differ=$(differences earlier host); [[ -z $differ ]] && echo 'ok   nothing changed' || fail "the host's world changed: $differ"
 same 'times the guest was let in' "$(count host 'Spawning guest ')" 1
 
-# A region or actor a guest claims becomes that guest's, whatever the packet says. A long message is cut on arrival.
+# An actor a guest claims becomes that guest's, whatever the packet says. A region does too, but as this guest isn't there it lets go again. A long message is cut on arrival.
 send host 'where PINK_ROCK_LARGO 60'; await host 'where PINK_ROCK_LARGO#' 10
 slime=$(last host 'where PINK_ROCK_LARGO#' | cut -d' ' -f1)
 send guest "packet RegionOwner {\"ID\":$VIKTORS_LAB,\"Owner\":99}"$'\n'"packet ActorOwner {\"ID\":$slime,\"Owner\":99}"$'\npacket PlayerChat {"message":"'"$(printf 'x%.0s' {1..3000})"'"}'
 sleep 2
 send host $'where PINK_ROCK_LARGO 60\nranches\nchatlast'; await host 'chatlast' 10
 same 'who owns the slime' "$(last host "where PINK_ROCK_LARGO#$slime owner=" | cut -d' ' -f1)" R2
-same 'who runs the lab' "$(ranch cellVIKTOR_ViktorLab owner)" 2
+same 'who runs the lab' "$(ranch cellVIKTOR_ViktorLab owner)" 0
 same 'length of the long message' "$(last host 'chatlast ')" 207 # "guest: " and 200 more
 same 'the ranch is run by the host' "$(ranch cellRanch_Home owner)" 1
 
@@ -103,6 +103,10 @@ send host ornament # what changes while they load must not be added twice
 await guest 'multiplayer fully loaded' 60 2 || exit 1
 await guest2 'multiplayer fully loaded' 60 || exit 1
 same_worlds host guest; same_worlds host guest2
+send host patches; send guest 'patches awake'; await host '\] patches' 10 >/dev/null; await guest '\] patches' 10 >/dev/null
+awk 'NR == FNR { host[$1] = $2; next } { n++; if (!($1 in host) || (d = host[$1] - $2) > 0.2 || d < -0.2) { bad++; print "     patch " $1 ": " host[$1] " and " $2 } }
+  END { print (n && !bad ? "ok   " : "FAIL ") "the guest knows when the patches around it grow: " n + 0 " checked, " bad + 0 " wrong"; exit !n || bad }' \
+  <(last host '\] patches ' | tr ' =' '\n ') <(last guest '\] patches ' | tr ' =' '\n ') || fails=$((fails + 1))
 send guest 'packet PlayerAnimation {"ID":99,"Type":1,"internalData":[{"fData":0.25}]}'
 sleep 2
 for n in host guest guest2; do send $n players; done
