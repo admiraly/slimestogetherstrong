@@ -9,6 +9,7 @@ namespace SRMultiplayer
     /// Command-line options for shortcuts and scripts:
     ///   -sts-user NAME          the username (saved, so the game remembers it next time)
     ///   -sts-join HOST[:PORT]   join that game as soon as the main menu is up
+    ///   -sts-code CODE         the host's join code for -sts-join (default: the last one used)
     ///   -sts-port PORT          the port for -sts-join when HOST has none, and the port to host on (saved)
     ///   -sts-console            open the debug console window
     /// </summary>
@@ -16,6 +17,7 @@ namespace SRMultiplayer
     {
         private string m_JoinHost;
         private int m_JoinPort;
+        private string m_JoinCode;
         private float m_MenuSince = -1;
 
         public static bool ShowConsole => Array.IndexOf(Environment.GetCommandLineArgs(), "-sts-console") >= 0;
@@ -52,6 +54,7 @@ namespace SRMultiplayer
                 {
                     Settings.JoinHost = m_JoinHost;
                     Settings.JoinPort = m_JoinPort;
+                    m_JoinCode = JoinCode.Normalize(Arg(args, "-sts-code") ?? Settings.JoinCode);
                     SRMP.Log($"Will join {Settings.FormatAddress(m_JoinHost, m_JoinPort)} at the main menu");
                 }
                 else
@@ -79,7 +82,7 @@ namespace SRMultiplayer
             if (client == null || client.IsJoining) return;
 
             SRMP.Log($"Joining {Settings.FormatAddress(m_JoinHost, m_JoinPort)} (from the command line)");
-            client.Join(m_JoinHost, m_JoinPort);
+            client.Join(m_JoinHost, m_JoinPort, m_JoinCode);
             m_JoinHost = null;
             SceneManager.activeSceneChanged -= OnSceneChanged;
             enabled = false;

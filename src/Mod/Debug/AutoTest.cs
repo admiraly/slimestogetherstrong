@@ -18,7 +18,8 @@ namespace SRMultiplayer
     ///   -srmp-host PORT|auto      at the main menu, load -srmp-save (or Continue), then host on PORT
     ///                             (auto: the first free port from 16500, as the Host button does)
     ///   -srmp-save GAMENAME       which save to load when hosting
-    ///   -srmp-join IP[:PORT]      at the main menu, join this server (without a port, find it on 16500-16509)
+    ///   -srmp-join IP[:PORT]      at the main menu, join this server
+    ///   -srmp-code CODE           the join code to host and join with, instead of the stored ones
     ///   -srmp-cmdfile PATH        poll PATH for test commands (one per line; the file is consumed)
     /// Results are written to the log with the prefix [AUTOTEST].
     /// </summary>
@@ -29,6 +30,16 @@ namespace SRMultiplayer
         private float m_MenuSince = -1, m_GameSince = -1, m_NextPoll;
 
         public static bool Active { get; private set; }
+
+        /// <summary>The join code for this run, or null to use the stored one.</summary>
+        public static string HostCode { get; private set; }
+
+        private static void Join(string address)
+        {
+            if (!Settings.TryParseAddress(address, Settings.DefaultPort, out string host, out int port)) { Out("bad address " + address); return; }
+            Out("joining " + address);
+            SRSingleton<NetworkClient>.Instance.Join(host, port, HostCode ?? Settings.JoinCode);
+        }
 
         /// <summary>
         /// Test builds only (compiled with DEBUG): simulate a real internet link with -srmp-lag MS
@@ -75,6 +86,7 @@ namespace SRMultiplayer
             m_Save = Arg(args, "-srmp-save");
             m_Join = Arg(args, "-srmp-join");
             m_CmdFile = Arg(args, "-srmp-cmdfile");
+            HostCode = Arg(args, "-srmp-code");
             var user = Arg(args, "-srmp-user");
             Active = m_HostPort != null || m_Join != null || m_CmdFile != null || user != null;
             if (user != null) Globals.Username = user;
@@ -126,11 +138,7 @@ namespace SRMultiplayer
                 try
                 {
                     if (m_HostPort != null) LoadForHost();
-                    else if (m_Join != null)
-                    {
-                        Out("joining " + m_Join);
-                        SRSingleton<NetworkClient>.Instance.Join(m_Join);
-                    }
+                    else if (m_Join != null) Join(m_Join);
                 }
                 catch (Exception e) { Out("menu action failed: " + e); }
             }
@@ -413,9 +421,17 @@ namespace SRMultiplayer
                     SRSingleton<NetworkClient>.Instance.SendDiscoverMessage();
                     Out("sent LAN discovery");
                     break;
-                case "join": // join IP[:PORT], as the menu's Connect button does
-                    SRSingleton<NetworkClient>.Instance.Join(a[1]);
-                    Out("joining " + a[1]);
+                case "join": // join IP[:PORT] [CODE], as the menu's Join button does
+                    if (a.Length > 2) HostCode = a[2];
+                    Join(a[1]);
+                    break;
+                case "stophosting": // the menu's Stop hosting button
+                    NetworkServer.Instance.StopHosting();
+                    Out("stopped hosting, actors with a network part: " + scene.GameModel.AllActors().Values.Count(x => x.transform != null && x.transform.GetComponent<NetworkActor>() != null));
+                    break;
+                case "host": // host PORT: the menu's Host this game button
+                    Out(NetworkServer.Instance.StartServer(int.Parse(a[1])) ? "hosting on " + NetworkServer.Instance.Port + " as player " + Globals.LocalID : "hosting failed");
+                    Out("doubled actors: " + scene.GameModel.AllActors().Values.Count(x => x.transform != null && x.transform.GetComponents<NetworkActor>().Length > 1));
                     break;
                 case "upnp":
                     Out($"upnp {NetworkServer.Instance.PortMapping} port={NetworkServer.Instance.Port} public={NetworkServer.Instance.PublicAddress} enabled={NetworkServer.UPnPEnabled}");

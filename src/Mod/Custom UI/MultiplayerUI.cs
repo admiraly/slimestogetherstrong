@@ -18,7 +18,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
     private ConnectError error;
     private string errorMessage;
 
-    private string username, ipaddress, joinPort, hostPort;
+    private string username, ipaddress, joinPort, joinCode, hostPort;
 
     public enum ConnectError
     {
@@ -40,6 +40,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         username = Globals.Username;
         ipaddress = Settings.JoinHost;
         joinPort = Settings.JoinPort.ToString(CultureInfo.InvariantCulture);
+        joinCode = JoinCode.Format(Settings.JoinCode);
         hostPort = Settings.HostPort.ToString(CultureInfo.InvariantCulture);
     }
 
@@ -76,10 +77,11 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         if (Globals.IsServer)
         {
             GUILayout.Label("Hosting on UDP port " + NetworkServer.Instance.Port);
+            GUILayout.Label("Join code: " + JoinCode.Format(Settings.HostCode));
             foreach (var ip in NativeMultiplayerMenu.LocalAddresses()) GUILayout.Label("  LAN: " + ip + ":" + NetworkServer.Instance.Port);
             if (NetworkServer.Instance.PublicAddress != null) GUILayout.Label("  Internet (UPnP): " + NetworkServer.Instance.PublicAddress + ":" + NetworkServer.Instance.Port);
             PlayersGUI(true);
-            if (GUILayout.Button("Stop hosting")) NetworkServer.Instance.Disconnect();
+            if (GUILayout.Button("Stop hosting")) NetworkServer.Instance.StopHosting();
         }
         else if (Globals.IsClient)
         {
@@ -96,16 +98,22 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
             GUILayout.Label("Port", GUILayout.Width(70));
             joinPort = GUILayout.TextField(joinPort ?? "", 5);
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Join code", GUILayout.Width(70));
+            joinCode = GUILayout.TextField(joinCode ?? "", 16);
+            GUILayout.EndHorizontal();
 
             var client = SRSingleton<NetworkClient>.Instance;
             if (client.IsJoining) GUILayout.Label("Joining...");
             else if (GUILayout.Button("Join"))
             {
-                if (Settings.TryParsePort(joinPort, out int port) && Settings.TryParseAddress(ipaddress, port, out string host, out port))
+                string code = JoinCode.Normalize(joinCode);
+                if (!JoinCode.IsValid(code)) ConnectResponse(ConnectError.Message, $"Type the host's {JoinCode.Length}-character join code.");
+                else if (Settings.TryParsePort(joinPort, out int port) && Settings.TryParseAddress(ipaddress, port, out string host, out port))
                 {
                     Settings.JoinHost = host;
                     Settings.JoinPort = port;
-                    client.Join(host, port);
+                    client.Join(host, port, code);
                 }
                 else ConnectResponse(ConnectError.Message, "Type the host's IP address and a port from 1 to 65535.");
             }

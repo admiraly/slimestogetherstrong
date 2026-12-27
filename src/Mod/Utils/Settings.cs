@@ -1,3 +1,4 @@
+using SRMultiplayer.Networking;
 using System;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -18,6 +19,8 @@ namespace SRMultiplayer
         private const string JoinHostKey = "SRMP_IP";
         private const string JoinPortKey = "SRMP_JoinPort";
         private const string HostPortKey = "SRMP_HostPort";
+        private const string HostCodeKey = "STS_HostCode";
+        private const string JoinCodeKey = "STS_JoinCode";
 
         /// <summary>
         /// Letters (any language), digits, spaces and _ - . ; starts with a letter, digit or _.
@@ -52,6 +55,33 @@ namespace SRMultiplayer
         {
             get { return ClampPort(PlayerPrefs.GetInt(HostPortKey, DefaultPort)); }
             set { PlayerPrefs.SetInt(HostPortKey, ClampPort(value)); }
+        }
+
+        /// <summary>The code guests need to join this player's games. Made on first use, then always the same.</summary>
+        public static string HostCode
+        {
+            get
+            {
+                if (s_HostCode == null)
+                {
+                    s_HostCode = AutoTest.HostCode ?? PlayerPrefs.GetString(HostCodeKey, "");
+                    if (!Networking.JoinCode.IsValid(s_HostCode))
+                    {
+                        s_HostCode = Networking.JoinCode.Create();
+                        PlayerPrefs.SetString(HostCodeKey, s_HostCode);
+                        PlayerPrefs.Save();
+                    }
+                }
+                return s_HostCode;
+            }
+        }
+        private static string s_HostCode;
+
+        /// <summary>The code this player last typed to join someone.</summary>
+        public static string JoinCode
+        {
+            get { return PlayerPrefs.GetString(JoinCodeKey, ""); }
+            set { PlayerPrefs.SetString(JoinCodeKey, value ?? ""); PlayerPrefs.Save(); }
         }
 
         /// <summary>Sets the username if it's valid; returns whether it was.</summary>

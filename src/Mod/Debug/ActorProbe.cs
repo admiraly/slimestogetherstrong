@@ -197,7 +197,7 @@ namespace SRMultiplayer.Debugging
 
         public static void NetStats()
         {
-            var connections = Globals.IsServer ? NetworkServer.Instance.m_Server.Connections : new List<NetConnection>(new[] { SRSingleton<NetworkClient>.Instance.Connection }.Where(c => c != null));
+            var connections = Globals.IsServer ? NetworkServer.Instance.Connections : new List<NetConnection>(new[] { SRSingleton<NetworkClient>.Instance.Connection }.Where(c => c != null));
             if (connections.Count == 0) AutoTest.Out("netstats: not connected");
             foreach (var c in connections)
             {

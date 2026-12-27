@@ -174,20 +174,20 @@ namespace SRMultiplayer
         private const string Key = "SRMP_RecentHosts";
         private const int Max = 5;
 
-        public struct Host { public string Name, Address; }
+        public struct Host { public string Name, Address, Code; }
 
         public static List<Host> All() =>
-            PlayerPrefs.GetString(Key, "").Split('\n').Select(l => l.Split('|')).Where(p => p.Length == 2)
-                .Select(p => new Host { Name = p[0], Address = p[1] }).ToList();
+            PlayerPrefs.GetString(Key, "").Split('\n').Select(l => l.Split('|')).Where(p => p.Length == 3)
+                .Select(p => new Host { Name = p[0], Address = p[1], Code = p[2] }).ToList();
 
-        public static void Remember(string name, string address)
+        public static void Remember(string name, string address, string code)
         {
             if (string.IsNullOrEmpty(address)) return;
             name = (name ?? address).Replace("|", "").Replace("\n", "");
             // One entry per host: the same game reached at another address replaces the old one.
             var list = All().Where(h => h.Address != address && h.Name != name).Take(Max - 1).ToList();
-            list.Insert(0, new Host { Name = name, Address = address });
-            PlayerPrefs.SetString(Key, string.Join("\n", list.Select(h => h.Name + "|" + h.Address)));
+            list.Insert(0, new Host { Name = name, Address = address, Code = code });
+            PlayerPrefs.SetString(Key, string.Join("\n", list.Select(h => h.Name + "|" + h.Address + "|" + h.Code)));
         }
     }
 
@@ -209,7 +209,7 @@ namespace SRMultiplayer
         private bool m_ShowAddress;
 
         // What's typed in each field. Kept here so a page rebuild doesn't lose it.
-        private string m_NameText, m_HostText, m_JoinPortText, m_HostPortText;
+        private string m_NameText, m_HostText, m_JoinPortText, m_CodeText, m_HostPortText;
         private TMP_Text m_NameHint, m_JoinHint, m_HostPortHint;
 
         public void Init(TMP_Text title, Transform column)
@@ -235,6 +235,7 @@ namespace SRMultiplayer
             m_NameText = Globals.Username;
             m_HostText = Settings.JoinHost;
             m_JoinPortText = Settings.JoinPort.ToString(CultureInfo.InvariantCulture);
+            m_CodeText = JoinCode.Format(Settings.JoinCode);
             m_HostPortText = Settings.HostPort.ToString(CultureInfo.InvariantCulture);
 
             if (Levels.isMainMenu()) SRSingleton<NetworkClient>.Instance.SendDiscoverMessage();
@@ -275,7 +276,7 @@ namespace SRMultiplayer
             var server = NetworkServer.Instance;
             bool home = m_Page == Page.Home && Levels.isMainMenu();
             return string.Join("|", m_Page, Globals.IsServer, Globals.IsClient, home ? client.LocalGames.Count : 0, client.IsJoining,
-                client.LookingForGameAt, string.Join(",", Globals.Players.Values.Select(p => p?.Username)), server.PortMapping, server.PublicAddress,
+                string.Join(",", Globals.Players.Values.Select(p => p?.Username)), server.PortMapping, server.PublicAddress,
                 server.Port, m_ShowAddress, NetworkServer.UPnPEnabled);
         }
 
@@ -334,7 +335,7 @@ namespace SRMultiplayer
         {
             UsernameField();
             Button("Host a game", () => Show(Page.Host));
-            Button("Join a game (IP and port)", () => Show(Page.Join));
+            Button("Join a game", () => Show(Page.Join));
 
             Text("Games on your network");
             var client = SRSingleton<NetworkClient>.Instance;
@@ -344,7 +345,7 @@ namespace SRMultiplayer
                 return;
             }
             foreach (var game in client.LocalGames.Take(4))
-                Button($"{game.Name} ({Settings.FormatAddress(game.IP, game.Port)})", () => { if (EnsureUsername()) client.JoinLocal(game); });
+                Button($"{game.Name} ({Settings.FormatAddress(game.IP, game.Port)})", () => JoinKnown(game.IP, game.Port, game.Name, RecentHosts.All().FirstOrDefault(h => h.Address == Settings.FormatAddress(game.IP, game.Port)).Code ?? Settings.JoinCode));
             if (client.LocalGames.Count == 0) Text("No games found on your network.");
             Button("Search again", client.SendDiscoverMessage);
 
@@ -361,7 +362,9 @@ namespace SRMultiplayer
             Field("SRMP_Address", m_HostText, "e.g. 192.168.1.20", s => m_HostText = s, InputField.ContentType.Standard, 255);
             Text("Port");
             Field("SRMP_Port", m_JoinPortText, Settings.DefaultPort.ToString(CultureInfo.InvariantCulture), s => m_JoinPortText = s, InputField.ContentType.IntegerNumber, 5);
-            if (client.IsJoining) Text(client.LookingForGameAt != null ? $"Looking for a game at {client.LookingForGameAt}..." : "Joining...");
+            Text("Join code (the host sees it on their Multiplayer screen)");
+            Field("SRMP_Code", m_CodeText, "ABCD-EFGH", s => m_CodeText = s, InputField.ContentType.Standard, 16);
+            if (client.IsJoining) Text("Joining...");
             else Button("Join", Join).name = "SRMP_Join";
             m_JoinHint = Text("");
             Button("Back", () => Show(Page.Home));
@@ -400,6 +403,7 @@ namespace SRMultiplayer
             var server = NetworkServer.Instance;
             string port = server.Port.ToString(CultureInfo.InvariantCulture);
             Text($"You're hosting as {Globals.Username} on UDP port {port}.");
+            Text($"Join code: {JoinCode.Format(Settings.HostCode)}");
 
             var lan = NativeMultiplayerMenu.LocalAddresses();
             if (lan.Count > 0)
@@ -410,10 +414,10 @@ namespace SRMultiplayer
 
             switch (server.PortMapping)
             {
-                case NetworkServer.PortMappingStatus.Trying:
+                case PortMapper.MappingStatus.Trying:
                     Text("Asking your router to open the port for the internet (UPnP)...");
                     break;
-                case NetworkServer.PortMappingStatus.Open:
+                case PortMapper.MappingStatus.Open:
                     Text("Your router opened the port: friends can join over the internet.");
                     if (server.PublicAddress != null)
                     {
@@ -422,7 +426,7 @@ namespace SRMultiplayer
                     }
                     break;
                 default:
-                    Text(server.PortMapping == NetworkServer.PortMappingStatus.Off
+                    Text(server.PortMapping == PortMapper.MappingStatus.Off
                         ? $"UPnP is off. For friends over the internet, forward UDP port {port} on your router to this PC, or use a VPN like Tailscale."
                         : $"Your router didn't open the port. For friends over the internet, forward UDP port {port} on your router to this PC, or use a VPN like Tailscale.");
                     Button("Playing over the internet (help)", () => Application.OpenURL(NativeMultiplayerMenu.InternetPlayHelp));
@@ -436,7 +440,7 @@ namespace SRMultiplayer
                 Button("Kick " + player.Username, () => NativeMultiplayerMenu.Confirm($"Kick {player.Username} from the game?",
                     () => player.Connection?.Disconnect("kicked")));
             Button("Stop hosting", () => NativeMultiplayerMenu.Confirm("Stop hosting? Everyone else goes back to the main menu.",
-                () => NetworkServer.Instance.Disconnect()));
+                () => NetworkServer.Instance.StopHosting()));
         }
 
         private void GuestPage()
@@ -520,16 +524,32 @@ namespace SRMultiplayer
                 if (m_JoinHint != null) m_JoinHint.text = "Type the host's IP address, for example 192.168.1.20.";
                 return;
             }
+            string code = JoinCode.Normalize(m_CodeText);
+            if (!JoinCode.IsValid(code))
+            {
+                if (m_JoinHint != null) m_JoinHint.text = $"Type the host's {JoinCode.Length}-character join code.";
+                return;
+            }
             Settings.JoinHost = host;
             Settings.JoinPort = port;
-            SRSingleton<NetworkClient>.Instance.Join(host, port);
+            SRSingleton<NetworkClient>.Instance.Join(host, port, code);
         }
 
         private void JoinRecent(RecentHosts.Host recent)
         {
-            if (!EnsureUsername()) return;
             if (Settings.TryParseAddress(recent.Address, Settings.DefaultPort, out string host, out int port))
-                SRSingleton<NetworkClient>.Instance.Join(host, port, recent.Name);
+                JoinKnown(host, port, recent.Name, recent.Code);
+        }
+
+        /// <summary>Joins right away if the code is known. Either way the Join page opens filled in, so a missing or changed code can be typed there.</summary>
+        private void JoinKnown(string host, int port, string name, string code)
+        {
+            if (!EnsureUsername()) return;
+            m_HostText = host;
+            m_JoinPortText = port.ToString(CultureInfo.InvariantCulture);
+            m_CodeText = JoinCode.Format(code ?? "");
+            Show(Page.Join);
+            if (JoinCode.IsValid(code)) SRSingleton<NetworkClient>.Instance.Join(host, port, code, name);
         }
 
         // ---------------------------------------------------------------- building blocks

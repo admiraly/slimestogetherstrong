@@ -5,8 +5,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Text.RegularExpressions;
-using System.Threading;
 using UnityEngine;
 
 namespace SRMultiplayer.Networking
@@ -14,23 +12,18 @@ namespace SRMultiplayer.Networking
     public class NetworkServer : MonoBehaviour
     {
         public static NetworkServer Instance { get; private set; }
-        public NetServer m_Server;
 
         public const int BasePort = 16500;
         public const int PortCount = 10;
-        public int Port;
+        private const int MaxGuests = 8;
 
-        public enum PortMappingStatus
-        {
-            Off,
-            Trying,
-            Open,
-            Failed
-        }
-        public volatile PortMappingStatus PortMapping;
-        public volatile string PublicAddress;
-        private Thread m_MappingThread;
-        private readonly ManualResetEvent m_StopMapping = new ManualResetEvent(false);
+        private NetServer m_Server;
+        private PortMapper m_PortMapper;
+
+        public int Port { get; private set; }
+        public PortMapper.MappingStatus PortMapping => m_PortMapper?.Status ?? PortMapper.MappingStatus.Off;
+        public string PublicAddress => m_PortMapper?.PublicAddress;
+        public List<NetConnection> Connections => m_Server.Connections;
 
         public static bool UPnPEnabled
         {
@@ -43,8 +36,7 @@ namespace SRMultiplayer.Networking
             Stopped,
             Running
         }
-        public ServerStatus Status;
-        public NetPeerStatistics Statistics { get { return m_Server.Statistics; } }
+        public ServerStatus Status { get; private set; }
 
         private void Awake()
         {
@@ -56,12 +48,19 @@ namespace SRMultiplayer.Networking
             Disconnect();
         }
 
+        private void OnApplicationQuit()
+        {
+            Disconnect();
+            m_PortMapper?.WaitUntilClosed(TimeSpan.FromSeconds(4)); // or the router keeps the port open for up to an hour
+        }
+
         /// <summary>
         /// Starts hosting on the given port, or on the first free port from BasePort when port is 0.
         /// Returns false if no port could be bound.
         /// </summary>
         public bool StartServer(int port = 0)
         {
+            if (Status == ServerStatus.Running) return true;
             m_Server = Bind(port);
             if (m_Server == null)
             {
@@ -71,69 +70,38 @@ namespace SRMultiplayer.Networking
             Port = m_Server.Port;
             Status = ServerStatus.Running;
             SRMP.Log("Hosting on port " + Port);
-
-            PublicAddress = null;
-            PortMapping = m_Server.UPnP != null ? PortMappingStatus.Trying : PortMappingStatus.Off;
-            if (m_Server.UPnP != null)
-            {
-                m_StopMapping.Reset();
-                m_MappingThread = new Thread(() => MapPort(m_Server.UPnP, Port)) { IsBackground = true, Name = "SRMP port mapping" };
-                m_MappingThread.Start();
-            }
+            m_PortMapper = m_Server.UPnP != null ? new PortMapper(m_Server.UPnP, Port, m_PortMapper) : null;
 
             Globals.DisableAchievements = true;
             Globals.PartyID = Guid.NewGuid();
-
-            byte id = 1;
-            while (id < 255 && Globals.Players.Values.Any(p => p.ID == id))
-                id++;
-
-            Globals.LocalID = id;
-            Globals.LocalPlayer = SRSingleton<SceneContext>.Instance.Player.AddComponent<NetworkPlayer>();
-            Globals.LocalPlayer.ID = id;
-            Globals.LocalPlayer.Username = Globals.Username;
-            Globals.LocalPlayer.HasLoaded = true;
-            Globals.LocalPlayer.Spawn();
-            Globals.Players.Add(id, Globals.LocalPlayer);
-            Globals.ClientLoaded = true;
-
-            Directory.CreateDirectory(Path.Combine(SRMP.ModDataPath, SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName()));
-
-            foreach(var netRegion in Globals.Regions.Values)
-            {
-                if(netRegion.Region.root.activeInHierarchy)
-                {
-                    netRegion.AddPlayer(Globals.LocalPlayer);
-                    netRegion.TakeOwnership();
-                }
-            }
-            foreach(var actor in SRSingleton<SceneContext>.Instance.GameModel.AllActors().Values)
-            {
-                if (actor.ident != Identifiable.Id.NONE && actor.ident != Identifiable.Id.PLAYER && !Identifiable.SCENE_OBJECTS.Contains(actor.ident))
-                {
-                    var netActor = actor.transform.gameObject.AddComponent<NetworkActor>();
-                    netActor.ID = Utils.GetRandomActorID();
-                    netActor.Ident = (ushort)actor.ident;
-                    netActor.RegionSet = (byte)actor.currRegionSetId;
-                    if (actor.transform.gameObject.activeInHierarchy)
-                    {
-                        netActor.Owner = Globals.LocalID;
-                    }
-
-                    Globals.Actors.Add(netActor.ID, netActor);
-                }
-            }
-            foreach(var landPlot in SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().Values)
-            {
-                var netLandPlot = landPlot.gameObj.GetComponent<NetworkLandplot>();
-                netLandPlot.Plot = landPlot.gameObj.GetComponentInChildren<LandPlot>(true);
-            }
-            foreach (TutorialDirector.Id tut in (TutorialDirector.Id[])Enum.GetValues(typeof(TutorialDirector.Id)))
-            {
-                SRSingleton<SceneContext>.Instance.TutorialDirector.tutModel.completedIds.Add(tut);
-            }
-
+            Directory.CreateDirectory(NetworkPlayer.SaveFolder);
+            ShareWorld();
             return true;
+        }
+
+        /// <summary>
+        /// Stops hosting for good: saves the guests, tells everyone and closes the port. For leaving the world.
+        /// </summary>
+        public void Disconnect()
+        {
+            if (Status == ServerStatus.Stopped) return;
+            foreach (var player in Globals.Players.Values)
+            {
+                if (player != null && !player.IsLocal && player.HasLoaded) player.Save();
+            }
+            Status = ServerStatus.Stopped;
+            m_PortMapper?.Stop();
+            m_Server.Shutdown("goodbye");
+            m_Server = null;
+        }
+
+        /// <summary>
+        /// Stops hosting but keeps playing: also turns the world back into an ordinary single-player one.
+        /// </summary>
+        public void StopHosting()
+        {
+            Disconnect();
+            UnshareWorld();
         }
 
         private static NetServer Bind(int port)
@@ -144,10 +112,9 @@ namespace SRMultiplayer.Networking
             {
                 NetPeerConfiguration config = new NetPeerConfiguration(Globals.NetworkAppId);
                 config.Port = p;
-                config.MaximumConnections = 250;
-                config.EnableUPnP = UPnPEnabled;
+                config.MaximumConnections = MaxGuests;
+                config.EnableUPnP = UPnPEnabled && !AutoTest.Active; // tests must never open a port on a real router
                 config.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
-                config.EnableMessageType(NetIncomingMessageType.NatIntroductionSuccess);
                 config.EnableMessageType(NetIncomingMessageType.DiscoveryRequest);
                 AutoTest.ApplyLag(config);
 
@@ -165,39 +132,96 @@ namespace SRMultiplayer.Networking
             return null;
         }
 
-        /// <summary>
-        /// Keeps a 1-hour UPnP mapping alive, renewing it every 30 minutes, and deletes it when hosting stops.
-        /// </summary>
-        private void MapPort(NetUPnP upnp, int port)
+        /// <summary>Gives every region and actor of the loaded world its network part, owned by the host where the host is.</summary>
+        private static void ShareWorld()
         {
-            // Lidgren gives the router 6 seconds to answer discovery.
-            for (int i = 0; i < 70 && upnp.Status == UPnPStatus.Discovering; i++)
-            {
-                if (m_StopMapping.WaitOne(100)) return;
-            }
+            Globals.LocalID = FreePlayerId();
+            Globals.LocalPlayer = SRSingleton<SceneContext>.Instance.Player.AddComponent<NetworkPlayer>();
+            Globals.LocalPlayer.ID = Globals.LocalID;
+            Globals.LocalPlayer.Username = Globals.Username;
+            Globals.LocalPlayer.HasLoaded = true;
+            Globals.LocalPlayer.Spawn();
+            Globals.Players.Add(Globals.LocalID, Globals.LocalPlayer);
+            Globals.ClientLoaded = true;
 
-            do
+            foreach (var netRegion in Globals.Regions.Values)
             {
-                bool open = upnp.ForwardPort(port, "Slime Rancher co-op", port, 3600);
-                if (open && PublicAddress == null)
-                    PublicAddress = upnp.GetExternalIP()?.ToString();
-                PortMapping = open ? PortMappingStatus.Open : PortMappingStatus.Failed;
-                SRMP.Log("UPnP port mapping " + (open ? "open, public address " + PublicAddress : "failed (" + upnp.Status + ")"));
+                if (netRegion.Region.root.activeInHierarchy)
+                {
+                    netRegion.AddPlayer(Globals.LocalPlayer);
+                    netRegion.TakeOwnership();
+                }
             }
-            while (!m_StopMapping.WaitOne(TimeSpan.FromMinutes(30)));
+            foreach (var actor in SRSingleton<SceneContext>.Instance.GameModel.AllActors().Values)
+            {
+                if (actor.ident != Identifiable.Id.NONE && actor.ident != Identifiable.Id.PLAYER && !Identifiable.SCENE_OBJECTS.Contains(actor.ident))
+                {
+                    var netActor = actor.transform.gameObject.AddComponent<NetworkActor>();
+                    netActor.ID = Utils.GetRandomActorID();
+                    netActor.Ident = (ushort)actor.ident;
+                    netActor.RegionSet = (byte)actor.currRegionSetId;
+                    if (actor.transform.gameObject.activeInHierarchy)
+                    {
+                        netActor.Owner = Globals.LocalID;
+                    }
 
-            if (PortMapping == PortMappingStatus.Open)
-                SRMP.Log("UPnP port mapping deleted: " + upnp.DeleteForwardingRule(port));
+                    Globals.Actors.Add(netActor.ID, netActor);
+                }
+            }
+            foreach (var landPlot in SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().Values)
+            {
+                var netLandPlot = landPlot.gameObj.GetComponent<NetworkLandplot>();
+                netLandPlot.Plot = landPlot.gameObj.GetComponentInChildren<LandPlot>(true);
+            }
+            foreach (TutorialDirector.Id tut in (TutorialDirector.Id[])Enum.GetValues(typeof(TutorialDirector.Id)))
+            {
+                SRSingleton<SceneContext>.Instance.TutorialDirector.tutModel.completedIds.Add(tut);
+            }
         }
 
-        public void Disconnect()
+        /// <summary>
+        /// Undoes <see cref="ShareWorld"/>, so actors other players owned come back to life and hosting again starts clean.
+        /// Removes components at once: a deferred removal would still be there if the player hosts again this frame.
+        /// </summary>
+        private static void UnshareWorld()
         {
-            Status = ServerStatus.Stopped;
-            m_StopMapping.Set();
-            m_MappingThread?.Join(4000);
-            m_MappingThread = null;
-            PortMapping = PortMappingStatus.Off;
-            m_Server?.Shutdown("goodbye");
+            foreach (var netRegion in Globals.Regions.Values)
+            {
+                netRegion.Players.Clear();
+                netRegion.Owner = 0;
+            }
+            foreach (var netActor in Globals.Actors.Values.ToList())
+            {
+                if (netActor == null) continue;
+                NetworkActorFX.ClearMoods(netActor);
+                DestroyImmediate(netActor);
+            }
+            Globals.Actors.Clear();
+            foreach (var player in Globals.Players.Values.ToList())
+            {
+                if (player == null) continue;
+                if (player.IsLocal)
+                {
+                    DestroyImmediate(player.PlayerObj);
+                    DestroyImmediate(player); // the component only: it sits on the game's own player
+                }
+                else
+                {
+                    DestroyImmediate(player.gameObject);
+                }
+            }
+            Globals.Players.Clear();
+            Globals.LocalPlayer = null;
+            Globals.LocalID = 0;
+            Globals.ClientLoaded = false;
+            Globals.DisableAchievements = false;
+        }
+
+        private static byte FreePlayerId()
+        {
+            byte id = 1;
+            while (Globals.Players.ContainsKey(id)) id++; // MaxGuests keeps this far below 255
+            return id;
         }
 
         private void Update()
@@ -207,208 +231,178 @@ namespace SRMultiplayer.Networking
             {
                 switch (im.MessageType)
                 {
-                    case NetIncomingMessageType.DebugMessage:
-                    case NetIncomingMessageType.ErrorMessage:
-                    case NetIncomingMessageType.WarningMessage:
-                    case NetIncomingMessageType.VerboseDebugMessage:
-                        {
-                            string text = im.ReadString();
-                            //SRMP.Log(text);
-                        }
-                        break;
                     case NetIncomingMessageType.DiscoveryRequest:
-                        {
-                            NetOutgoingMessage response = m_Server.CreateMessage();
-                            response.Write("Game of " + Globals.Username);
-                            response.Write(Port);
-                            m_Server.SendDiscoveryResponse(response, im.SenderEndPoint);
-                        }
-                        break;
-                    case NetIncomingMessageType.NatIntroductionSuccess:
-                        {
-                            string token = im.ReadString();
-                            SRMP.Log("[NetworkServer] Nat introduction success to " + im.SenderEndPoint + " token is: " + token);
-                        }
+                        OnDiscoveryRequest(im);
                         break;
                     case NetIncomingMessageType.ConnectionApproval:
-                        {
-                            int protocolNumber = im.ReadInt32();
-                            Guid uuid = new Guid(im.ReadBytes(16));
-                            string username = im.ReadString();
-
-                            SRMP.Log($"{username} ({uuid} {im.SenderConnection.RemoteEndPoint.Address.ToString()}) connects with protocol number {protocolNumber}");
-
-                            if (protocolNumber != Globals.ProtocolNumber)
-                            {
-                                im.SenderConnection.Deny($"Version mismatch: the host runs Slimes Together Strong {Globals.Version} (protocol {Globals.ProtocolNumber}), you run protocol {protocolNumber}. Install the same Slimes Together Strong release.");
-                                break;
-                            }
-                            if (!Settings.IsValidUsername(username))
-                            {
-                                im.SenderConnection.Deny("That username isn't allowed. " + Settings.UsernameRules);
-                                break;
-                            }
-                            if (Globals.Players.Values.Any(p => p != null && string.Equals(p.Username, username, StringComparison.OrdinalIgnoreCase)))
-                            {
-                                im.SenderConnection.Deny($"Someone called {username} is already in this game. Pick another username.");
-                                break;
-                            }
-                            if (!im.SenderConnection.RemoteEndPoint.Address.ToString().Equals("127.0.0.1") && Globals.Players.Values.Any(p => p.UUID == uuid))
-                            {
-                                im.SenderConnection.Deny("Someone with that UUID already online");
-                                break;
-                            }
-
-                            List<string> mods = new List<string>();
-                            int modsCount = im.ReadInt32();
-                            for (int i = 0; i < modsCount; i++)
-                            {
-                                mods.Add(im.ReadString());
-                            }
-                            // Both games must run the same SRML mods (id@version), apart from mods either side ignores.
-                            var ignored = Globals.UserData.IgnoredMods ?? new List<string>();
-                            var hostMods = Globals.Mods;
-                            var guestMods = mods.Where(m => !ignored.Contains(Globals.ModId(m))).ToList();
-                            var missingMods = hostMods.Except(guestMods).ToList();
-                            var clientMods = guestMods.Except(hostMods).ToList();
-                            if (missingMods.Count > 0 || clientMods.Count > 0)
-                            {
-                                string msg = "Mods mismatch. Everyone needs the same SRML mods.\n";
-                                if (missingMods.Count > 0) msg += "You're missing: " + String.Join(", ", missingMods.ToArray()) + "\n";
-                                if (clientMods.Count > 0) msg += "The host doesn't have: " + String.Join(", ", clientMods.ToArray()) + "\n";
-                                im.SenderConnection.Deny(msg);
-                                break;
-                            }
-
-                            List<DLCPackage.Id> dlcs = new List<DLCPackage.Id>();
-                            int dlcCount = im.ReadInt32();
-                            for(int i = 0; i < dlcCount; i++)
-                            {
-                                dlcs.Add((DLCPackage.Id)im.ReadByte());
-                            }
-                            if (Globals.UserData.CheckDLC)
-                            {
-                                if (SRSingleton<GameContext>.Instance.DLCDirector.Installed.Count() != dlcs.Count)
-                                {
-                                    im.SenderConnection.Deny("DLC mismatch. You need following DLCs: " + String.Join(", ", SRSingleton<GameContext>.Instance.DLCDirector.Installed) + "\nYou got: " + String.Join(", ", dlcs.ToArray()));
-                                    break;
-                                }
-                                bool successDLCs = true;
-                                int successDLCsCount = 0;
-                                foreach (var dlc in dlcs)
-                                {
-                                    if (!SRSingleton<GameContext>.Instance.DLCDirector.Installed.Contains(dlc))
-                                    {
-                                        successDLCs = false;
-                                        break;
-                                    }
-                                    else
-                                    {
-                                        successDLCsCount++;
-                                    }
-                                }
-                                if (!successDLCs || successDLCsCount != SRSingleton<GameContext>.Instance.DLCDirector.Installed.Count())
-                                {
-                                    im.SenderConnection.Deny("DLC mismatch. You need following DLCs: " + String.Join(", ", SRSingleton<GameContext>.Instance.DLCDirector.Installed) + "\nYou got: " + String.Join(", ", dlcs.ToArray()));
-                                    break;
-                                }
-                            }
-
-                            byte id = 1;
-                            while (id < 255 && Globals.Players.Values.Any(p => p.ID == id))
-                                id++;
-
-                            var playerObj = new GameObject(username + "(" + id + ")");
-                            var player = playerObj.AddComponent<NetworkPlayer>();
-
-                            player.Connection = im.SenderConnection;
-                            player.UUID = uuid;
-                            player.ID = id;
-                            player.Username = username;
-                            player.Mods = mods;
-                            player.DLCs = dlcs;
-
-                            Globals.Players.Add(player.ID, player);
-                            NetOutgoingMessage hail = CreateMessage();
-                            hail.Write(id);
-                            hail.Write(Globals.Players.Count);
-                            foreach (var p in Globals.Players.Values.ToList())
-                            {
-                                hail.Write(p.ID);
-                                hail.Write(p.Username);
-                                hail.Write(p.HasLoaded);
-                            }
-                            hail.Write(Globals.PartyID.ToByteArray());
-                            hail.Write((byte)SRSingleton<SceneContext>.Instance.GameModel.currGameMode);
-                            hail.Write(SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName());
-                            im.SenderConnection.Approve(hail);
-                        }
+                        OnConnectionApproval(im);
                         break;
                     case NetIncomingMessageType.StatusChanged:
-                        {
-                            NetConnectionStatus status = (NetConnectionStatus)im.ReadByte();
-                            string reason = im.ReadString();
-                            //SRMP.Log(NetUtility.ToHexString(im.SenderConnection.RemoteUniqueIdentifier) + " " + status + ": " + reason);
-
-                            var player = Globals.Players.Values.FirstOrDefault(p => p.Connection != null && p.Connection.RemoteUniqueIdentifier == im.SenderConnection.RemoteUniqueIdentifier);
-                            if (player != null)
-                            {
-                                if (status == NetConnectionStatus.Connected)
-                                {
-                                    SRMP.Log($"Player connected: {player} with following mods: {string.Join(", ", player.Mods)} and these DLCs: {String.Join(", ", player.DLCs)}");
-                                    new PacketPlayerJoined()
-                                    {
-                                        ID = player.ID,
-                                        Username = player.Username
-                                    }.SendToAllExcept(player);
-                                }
-                                else if (status == NetConnectionStatus.Disconnected)
-                                {
-                                    if (player.HasLoaded)
-                                    {
-                                        player.Save();
-                                    }
-                                    if (player.gameObject != null)
-                                    {
-                                        Destroy(player.gameObject);
-                                    }
-                                    Globals.Players.Remove(player.ID);
-
-                                    player.OnLeft();
-                                    SRMP.Log($"Player disconnected: {player}");
-                                    SendToAll(new PacketPlayerLeft()
-                                    {
-                                        ID = player.ID
-                                    });
-                                }
-                            }
-                        }
+                        OnStatusChanged(im);
                         break;
                     case NetIncomingMessageType.Data:
-                        {
-                            Globals.HandlePacket = true;
-                            PacketType type = (PacketType)im.ReadUInt16();
-
-                            var player = Globals.Players.Values.FirstOrDefault(p => p.Connection != null && p.Connection.RemoteUniqueIdentifier == im.SenderConnection.RemoteUniqueIdentifier);
-                            if (player != null)
-                            {
-                                try
-                                {
-                                    NetworkHandlerServer.HandlePacket(type, im, player);
-                                }
-                                catch (Exception ex)
-                                {
-                                    SRMP.Log($"[SERVER] Could not handle packet {type}\n{ex}");
-                                }
-                            }
-                            Globals.HandlePacket = false;
-                        }
+                        OnData(im);
                         break;
-                    default:
-                        SRMP.Log("Unhandled type: " + im.MessageType + " " + im.LengthBytes + " bytes " + im.DeliveryMethod + "|" + im.SequenceChannel);
+                    case NetIncomingMessageType.WarningMessage:
+                    case NetIncomingMessageType.ErrorMessage:
+                        SRMP.Log("[SERVER] " + im.ReadString());
                         break;
                 }
-                m_Server.Recycle(im);
+                m_Server?.Recycle(im);
+            }
+        }
+
+        /// <summary>Answers "is there a game here?" from the local network or a VPN. The internet gets no answer.</summary>
+        private void OnDiscoveryRequest(NetIncomingMessage im)
+        {
+            if (!PrivateNetwork.Contains(im.SenderEndPoint.Address)) return;
+            NetOutgoingMessage response = m_Server.CreateMessage();
+            response.Write("Game of " + Globals.Username);
+            response.Write(Port);
+            m_Server.SendDiscoveryResponse(response, im.SenderEndPoint);
+        }
+
+        /// <summary>Lets a guest in or tells them why not. A request that can't be read is refused too, so it never keeps a connection slot.</summary>
+        private void OnConnectionApproval(NetIncomingMessage im)
+        {
+            var connection = im.SenderConnection;
+            string refusal;
+            try
+            {
+                var request = JoinRequest.Read(im, Globals.ProtocolNumber, Settings.HostCode);
+                refusal = ReasonToRefuse(request);
+                if (refusal == null)
+                {
+                    Accept(connection, request);
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                SRMP.Log("[SERVER] Unreadable join request: " + e.Message);
+                refusal = "The host couldn't read your join request.";
+            }
+            connection.Deny(refusal);
+        }
+
+        /// <summary>Why this guest can't join, or null. Someone without the code learns nothing but that it's wrong.</summary>
+        private static string ReasonToRefuse(JoinRequest request)
+        {
+            if (request.Protocol != Globals.ProtocolNumber)
+                return $"Version mismatch: the host runs Slimes Together Strong {Globals.Version} (protocol {Globals.ProtocolNumber}), you run protocol {request.Protocol}. Install the same release.";
+            if (request.Code != Settings.HostCode)
+                return "That join code isn't right. The host finds it on their Multiplayer screen.";
+            if (!Settings.IsValidUsername(request.Username))
+                return "That username isn't allowed. " + Settings.UsernameRules;
+            if (request.PlayerId == Guid.Empty)
+                return "Your game sent no player ID.";
+            var players = Globals.Players.Values.Where(p => p != null).ToList();
+            if (players.Any(p => string.Equals(p.Username, request.Username, StringComparison.OrdinalIgnoreCase)))
+                return $"Someone called {request.Username} is already in this game. Pick another username.";
+            if (players.Any(p => p.UUID == request.PlayerId))
+                return "Someone with your player ID is already in this game.";
+
+            // Both games must run the same SRML mods (id@version), apart from mods either side ignores.
+            var ignored = Globals.UserData.IgnoredMods ?? new List<string>();
+            var guestMods = request.Mods.Where(m => !ignored.Contains(Globals.ModId(m))).ToList();
+            var missing = Globals.Mods.Except(guestMods).ToList();
+            var extra = guestMods.Except(Globals.Mods).ToList();
+            if (missing.Count > 0 || extra.Count > 0)
+            {
+                return "Mods mismatch. Everyone needs the same SRML mods.\n"
+                    + (missing.Count > 0 ? "You're missing: " + string.Join(", ", missing) + "\n" : "")
+                    + (extra.Count > 0 ? "The host doesn't have: " + string.Join(", ", extra) + "\n" : "");
+            }
+
+            if (Globals.UserData.CheckDLC)
+            {
+                var hostDlcs = SRSingleton<GameContext>.Instance.DLCDirector.Installed.ToList();
+                var guestDlcs = request.Dlcs.Select(d => (DLCPackage.Id)d).ToList();
+                if (!new HashSet<DLCPackage.Id>(hostDlcs).SetEquals(guestDlcs))
+                    return "DLC mismatch. The host has: " + ListOf(hostDlcs) + "\nYou have: " + ListOf(guestDlcs);
+            }
+            return null;
+        }
+
+        private static string ListOf(List<DLCPackage.Id> dlcs) => dlcs.Count == 0 ? "none" : string.Join(", ", dlcs);
+
+        private void Accept(NetConnection connection, JoinRequest request)
+        {
+            byte id = FreePlayerId();
+            var player = new GameObject(request.Username + "(" + id + ")").AddComponent<NetworkPlayer>();
+            player.Connection = connection;
+            player.UUID = request.PlayerId;
+            player.ID = id;
+            player.Username = request.Username;
+            player.Mods = request.Mods;
+            player.DLCs = request.Dlcs.Select(d => (DLCPackage.Id)d).ToList();
+            connection.Tag = player;
+            Globals.Players.Add(id, player);
+
+            NetOutgoingMessage hail = CreateMessage();
+            hail.Write(id);
+            hail.Write(Globals.Players.Count);
+            foreach (var p in Globals.Players.Values)
+            {
+                hail.Write(p.ID);
+                hail.Write(p.Username);
+                hail.Write(p.HasLoaded);
+            }
+            hail.Write(Globals.PartyID.ToByteArray());
+            hail.Write((byte)SRSingleton<SceneContext>.Instance.GameModel.currGameMode);
+            hail.Write(SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName());
+            connection.Approve(hail);
+        }
+
+        private void OnStatusChanged(NetIncomingMessage im)
+        {
+            var status = (NetConnectionStatus)im.ReadByte();
+            var player = im.SenderConnection.Tag as NetworkPlayer;
+            if (player is null) return; // refused, or already gone
+
+            if (status == NetConnectionStatus.Connected)
+            {
+                SRMP.Log($"Player connected: {player} with mods [{string.Join(", ", player.Mods)}] and DLCs [{string.Join(", ", player.DLCs)}]");
+                new PacketPlayerJoined()
+                {
+                    ID = player.ID,
+                    Username = player.Username
+                }.SendToAllExcept(player);
+            }
+            else if (status == NetConnectionStatus.Disconnected)
+            {
+                im.SenderConnection.Tag = null;
+                if (player.HasLoaded) player.Save();
+                Globals.Players.Remove(player.ID);
+                player.OnLeft();
+                SRMP.Log($"Player disconnected: {player}");
+                Destroy(player.gameObject);
+                SendToAll(new PacketPlayerLeft()
+                {
+                    ID = player.ID
+                });
+            }
+        }
+
+        private void OnData(NetIncomingMessage im)
+        {
+            var player = im.SenderConnection.Tag as NetworkPlayer;
+            if (player is null) return;
+
+            var type = PacketType.Unknown;
+            Globals.HandlePacket = true;
+            try
+            {
+                type = (PacketType)im.ReadUInt16();
+                NetworkHandlerServer.HandlePacket(type, im, player);
+            }
+            catch (Exception ex)
+            {
+                SRMP.Log($"[SERVER] Could not handle packet {type} from {player}\n{ex}");
+            }
+            finally
+            {
+                Globals.HandlePacket = false;
             }
         }
 
@@ -467,11 +461,6 @@ namespace SRMultiplayer.Networking
             packet.Serialize(om);
 
             connection.SendMessage(om, method, sequence);
-        }
-
-        public void SendUnconnected(NetOutgoingMessage om, IPEndPoint endPoint)
-        {
-            m_Server?.SendUnconnectedMessage(om, endPoint);
         }
 
         public NetOutgoingMessage CreateMessage()

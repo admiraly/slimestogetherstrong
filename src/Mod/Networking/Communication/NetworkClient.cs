@@ -38,7 +38,6 @@ namespace SRMultiplayer.Networking
         private void Start()
         {
             NetPeerConfiguration config = new NetPeerConfiguration(Globals.NetworkAppId);
-            config.EnableMessageType(NetIncomingMessageType.NatIntroductionSuccess);
             config.EnableMessageType(NetIncomingMessageType.DiscoveryResponse);
 
             AutoTest.ApplyLag(config);
@@ -53,140 +52,60 @@ namespace SRMultiplayer.Networking
                 m_Client.DiscoverLocalPeers(port);
         }
 
-        private string m_ProbeHost;
-        private IPAddress m_ProbeAddress;
-        private float m_ProbeUntil;
-        public string LookingForGameAt => m_ProbeAddress != null ? m_ProbeHost : null;
-        public bool IsJoining => Status != ConnectionStatus.Disconnected || m_ProbeAddress != null;
+        public bool IsJoining => Status != ConnectionStatus.Disconnected;
 
         // What the player picked to join, remembered as a recent host once the connection succeeds.
-        private string m_JoinName, m_JoinAddress;
-
-        public void JoinLocal(LocalGame game)
-        {
-            if (IsJoining) return;
-            m_JoinName = game.Name;
-            m_JoinAddress = Settings.FormatAddress(game.IP, game.Port);
-            Connect(game.IP, game.Port, Globals.Username);
-        }
+        private string m_JoinName, m_JoinAddress, m_JoinCode;
 
         /// <summary>
-        /// Joins the game at host (an IP address or a name) and port, as the Join page and the launcher do.
+        /// Joins the game at host (an IP address or a name) and port with the host's join code.
         /// </summary>
-        public void Join(string host, int port, string name = null)
+        public void Join(string host, int port, string code, string name = null)
         {
             if (IsJoining) return;
             host = host?.Trim();
             if (string.IsNullOrEmpty(host))
             {
-                MultiplayerUI.Instance.ConnectResponse(MultiplayerUI.ConnectError.Message, "Type the host's IP address.");
+                Fail("Type the host's IP address.");
                 return;
             }
-            m_JoinName = name;
-            m_JoinAddress = Settings.FormatAddress(host, port);
-            SRMP.Log("Joining " + m_JoinAddress);
-            Connect(host, port, Globals.Username);
-        }
-
-        /// <summary>
-        /// Joins "ip:port" directly. For an address without a port, asks each hosting port
-        /// on that address whether a game is running and joins the first that answers.
-        /// </summary>
-        public void Join(string address, string name = null)
-        {
-            if (IsJoining) return;
-            address = address.Trim();
-            m_JoinName = name;
-            m_JoinAddress = address;
-            int colon = address.LastIndexOf(':');
-            if (colon > 0 && address.IndexOf(':') == colon && int.TryParse(address.Substring(colon + 1), out int port))
-            {
-                Connect(address.Substring(0, colon), port, Globals.Username);
-                return;
-            }
-
-            IPAddress ip = null;
-            try { ip = NetUtility.Resolve(address); } catch (Exception) { }
-            if (ip == null)
-            {
-                MultiplayerUI.Instance.ConnectResponse(MultiplayerUI.ConnectError.Message, $"Couldn't find {address}. Check the address.");
-                return;
-            }
-            if (IPAddress.IPv6Loopback.Equals(ip)) ip = IPAddress.Loopback;
-
-            m_ProbeHost = address;
-            m_ProbeAddress = ip;
-            m_ProbeUntil = Time.realtimeSinceStartup + 5f;
-            for (int p = NetworkServer.BasePort; p < NetworkServer.BasePort + NetworkServer.PortCount; p++)
-                m_Client.DiscoverKnownPeer(new IPEndPoint(ip, p));
-        }
-
-        public void Connect(string ip, int port, string username)
-        {
             IPAddress address = null;
-            try { address = NetUtility.Resolve(ip); } catch (Exception e) { SRMP.Log($"Couldn't resolve {ip}: {e.Message}"); }
+            try { address = NetUtility.Resolve(host); } catch (Exception e) { SRMP.Log($"Couldn't resolve {host}: {e.Message}"); }
             if (address == null)
             {
-                MultiplayerUI.Instance.ConnectResponse(MultiplayerUI.ConnectError.Message, $"Couldn't find {ip}. Check the address.");
+                Fail($"Couldn't find {host}. Check the address.");
                 return;
             }
             if (IPAddress.IPv6Loopback.Equals(address)) address = IPAddress.Loopback;
 
+            m_JoinName = name;
+            m_JoinAddress = Settings.FormatAddress(host, port);
+            m_JoinCode = code;
+            SRMP.Log("Joining " + m_JoinAddress);
             Status = ConnectionStatus.Connecting;
-
-            NetOutgoingMessage hail = CreateMessage();
-            hail.Write(Globals.ProtocolNumber);
-            hail.Write(Globals.UserData.UUID.ToByteArray());
-            hail.Write(username);
-            hail.Write(Globals.Mods.Count);
-            foreach (var mod in Globals.Mods)
-            {
-                hail.Write(mod);
-            }
-            var dlcs = SRSingleton<GameContext>.Instance.DLCDirector.Installed;
-            hail.Write(dlcs.Count());
-            foreach (var dlc in dlcs)
-            {
-                hail.Write((byte)dlc);
-            }
             try
             {
+                var hail = CreateMessage();
+                new JoinRequest
+                {
+                    Protocol = Globals.ProtocolNumber,
+                    Code = code,
+                    PlayerId = Globals.UserData.UUID,
+                    Username = Globals.Username,
+                    Mods = Globals.Mods,
+                    Dlcs = SRSingleton<GameContext>.Instance.DLCDirector.Installed.Select(dlc => (byte)dlc).ToList()
+                }.Write(hail);
                 m_Client.Connect(new IPEndPoint(address, port), hail);
             }
             catch (Exception e)
             {
                 Status = ConnectionStatus.Disconnected;
-                SRMP.Log($"Couldn't connect to {ip}:{port}: {e}");
-                MultiplayerUI.Instance.ConnectResponse(MultiplayerUI.ConnectError.Message, $"Couldn't connect to {ip}:{port}. {e.Message}");
+                SRMP.Log($"Couldn't connect to {m_JoinAddress}: {e}");
+                Fail($"Couldn't connect to {m_JoinAddress}. {e.Message}");
             }
         }
 
-        public void Connect(IPEndPoint ip, string username)
-        {
-            SRMP.Log("Connect " + ip.ToString());
-            if (Status != ConnectionStatus.Disconnected)
-            {
-                SRMP.Log("Already connecting... abort");
-                return;
-            }
-
-            NetOutgoingMessage hail = CreateMessage();
-            hail.Write(Globals.ProtocolNumber);
-            hail.Write(Globals.UserData.UUID.ToByteArray());
-            hail.Write(username);
-            hail.Write(Globals.Mods.Count);
-            foreach (var mod in Globals.Mods)
-            {
-                hail.Write(mod);
-            }
-            var dlcs = SRSingleton<GameContext>.Instance.DLCDirector.Installed;
-            hail.Write(dlcs.Count());
-            foreach(var dlc in dlcs)
-            {
-                hail.Write((byte)dlc);
-            }
-            m_Client.Connect(ip, hail);
-        }
+        private static void Fail(string message) => MultiplayerUI.Instance.ConnectResponse(MultiplayerUI.ConnectError.Message, message);
 
         private void Update()
         {
@@ -204,16 +123,6 @@ namespace SRMultiplayer.Networking
                             SRMP.Log("[NetworkClient] " + text);
                         }
                         break;
-                    case NetIncomingMessageType.NatIntroductionSuccess:
-                        {
-                            string token = im.ReadString();
-                            SRMP.Log("[NetworkClient] Nat introduction success to " + im.SenderEndPoint + " token is: " + token);
-
-                            MultiplayerUI.Instance.ConnectResponse(MultiplayerUI.ConnectError.None);
-
-                            Connect(im.SenderEndPoint, Globals.Username);
-                        }
-                        break;
                     case NetIncomingMessageType.DiscoveryResponse:
                         {
                             var game = new LocalGame()
@@ -222,18 +131,8 @@ namespace SRMultiplayer.Networking
                                 Port = im.ReadInt32(),
                                 IP = im.SenderEndPoint.Address.ToString()
                             };
-                            if (m_ProbeAddress != null && m_ProbeAddress.Equals(im.SenderEndPoint.Address))
-                            {
-                                m_ProbeAddress = null;
-                                m_JoinName = m_JoinName ?? game.Name;
-                                m_JoinAddress = Settings.FormatAddress(game.IP, game.Port);
-                                SRMP.Log($"Found {game.Name} at {game.IP}:{game.Port}");
-                                Connect(game.IP, game.Port, Globals.Username);
-                                break;
-                            }
                             if (LocalGames.Any(g => g.IP == game.IP && g.Port == game.Port)) break;
                             LocalGames.Add(game);
-                            Console.WriteLine("Found server at " + im.SenderEndPoint + " name: " + game.Name);
                         }
                         break;
                     case NetIncomingMessageType.StatusChanged:
@@ -245,42 +144,18 @@ namespace SRMultiplayer.Networking
                             if (status == NetConnectionStatus.Connected)
                             {
                                 Status = ConnectionStatus.Connected;
-                                RecentHosts.Remember(m_JoinName, m_JoinAddress);
-                                m_JoinName = m_JoinAddress = null;
-                                NetIncomingMessage hail = im.SenderConnection.RemoteHailMessage;
-                                Globals.LocalID = hail.ReadByte();
-
-                                int playerCount = hail.ReadInt32();
-                                for (int i = 0; i < playerCount; i++)
+                                Settings.JoinCode = m_JoinCode;
+                                RecentHosts.Remember(m_JoinName, m_JoinAddress, m_JoinCode);
+                                try
                                 {
-                                    byte id = hail.ReadByte();
-                                    string username = hail.ReadString();
-                                    bool hasloaded = hail.ReadBoolean();
-
-                                    var playerObject = new GameObject($"{username} ({id})");
-                                    var player = playerObject.AddComponent<NetworkPlayer>();
-                                    DontDestroyOnLoad(playerObject);
-
-                                    player.ID = id;
-                                    player.Username = username;
-                                    player.HasLoaded = hasloaded;
-                                    Globals.Players.Add(id, player);
-
-                                    if (id == Globals.LocalID)
-                                    {
-                                        Globals.LocalPlayer = player;
-                                    }
+                                    EnterHostsWorld(im.SenderConnection.RemoteHailMessage);
                                 }
-                                Globals.PartyID = new Guid(hail.ReadBytes(16));
-                                var gameMode = (PlayerState.GameMode)hail.ReadByte();
-                                Globals.HostSaveName = hail.ReadString();
-
-                                SRSingleton<GameContext>.Instance.AutoSaveDirector.LoadNewGame(Patches.AutoSaveDirector_SaveGame.GuestWorldName, Identifiable.Id.GOLD_SLIME, gameMode, () =>
+                                catch (Exception e)
                                 {
-                                    Disconnect("Error loading save");
-
-                                    SceneManager.LoadScene(2);
-                                });
+                                    SRMP.Log("Couldn't enter the host's world: " + e);
+                                    Disconnect("Error while joining");
+                                    Fail("Couldn't enter the host's world. The log has the details.");
+                                }
                             }
                             else if (status == NetConnectionStatus.Disconnected)
                             {
@@ -305,18 +180,21 @@ namespace SRMultiplayer.Networking
                         break;
                     case NetIncomingMessageType.Data:
                         {
-                            PacketType type = (PacketType)im.ReadUInt16();
-
+                            var type = PacketType.Unknown;
                             Globals.HandlePacket = true;
                             try
                             {
+                                type = (PacketType)im.ReadUInt16();
                                 NetworkHandlerClient.HandlePacket(type, im);
                             }
                             catch (Exception ex)
                             {
                                 SRMP.Log($"[NetworkClient] Could not handle packet {type}\n{ex}");
                             }
-                            Globals.HandlePacket = false;
+                            finally
+                            {
+                                Globals.HandlePacket = false;
+                            }
                         }
                         break;
                     default:
@@ -326,13 +204,43 @@ namespace SRMultiplayer.Networking
                 m_Client.Recycle(im);
             }
 
-            // Checked after reading messages, so a long frame can't time out a reply that already arrived.
-            if (m_ProbeAddress != null && Time.realtimeSinceStartup > m_ProbeUntil)
+        }
+
+        /// <summary>Reads who is in the host's game, then loads a fresh world for the host's one to be copied into.</summary>
+        private void EnterHostsWorld(NetIncomingMessage hail)
+        {
+            Globals.LocalID = hail.ReadByte();
+            int playerCount = hail.ReadCount();
+            for (int i = 0; i < playerCount; i++)
             {
-                m_ProbeAddress = null;
-                SRMP.Log("No game found at " + m_ProbeHost);
-                MultiplayerUI.Instance.ConnectResponse(MultiplayerUI.ConnectError.Message, $"No game found at {m_ProbeHost}. Check the address and make sure the host has started hosting.");
+                byte id = hail.ReadByte();
+                string username = hail.ReadString();
+                bool hasLoaded = hail.ReadBoolean();
+
+                var playerObject = new GameObject($"{username} ({id})");
+                var player = playerObject.AddComponent<NetworkPlayer>();
+                DontDestroyOnLoad(playerObject);
+
+                player.ID = id;
+                player.Username = username;
+                player.HasLoaded = hasLoaded;
+                Globals.Players.Add(id, player);
+
+                if (id == Globals.LocalID)
+                {
+                    Globals.LocalPlayer = player;
+                }
             }
+            Globals.PartyID = new Guid(hail.ReadBytes(16));
+            var gameMode = (PlayerState.GameMode)hail.ReadByte();
+            Globals.HostSaveName = hail.ReadString();
+
+            SRSingleton<GameContext>.Instance.AutoSaveDirector.LoadNewGame(Patches.AutoSaveDirector_SaveGame.GuestWorldName, Identifiable.Id.GOLD_SLIME, gameMode, () =>
+            {
+                Disconnect("Error loading save");
+
+                SceneManager.LoadScene(2);
+            });
         }
 
         public void Disconnect(string message = "goodbye")
@@ -356,13 +264,6 @@ namespace SRMultiplayer.Networking
             if (m_Client == null || m_Client.ConnectionStatus != NetConnectionStatus.Connected) return;
 
             m_Client?.SendMessage(om, method, sequence);
-        }
-
-        public void SendUnconnected(NetOutgoingMessage om, IPEndPoint endPoint)
-        {
-            if (m_Client == null) return;
-
-            m_Client?.SendUnconnectedMessage(om, endPoint);
         }
 
         public NetOutgoingMessage CreateMessage()

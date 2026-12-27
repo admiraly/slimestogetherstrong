@@ -195,6 +195,14 @@ namespace SRMultiplayer
         /// </summary>
         private void OnGameLoaded()
         {
+            if (!Globals.IsClient && Patches.AutoSaveDirector_SaveGame.IsGuestWorld(SRSingleton<GameContext>.Instance.AutoSaveDirector))
+            {
+                // The connection dropped during the loading screen. This empty world is never saved, so don't let anyone play in it.
+                SRMP.Log("Lost the host while loading: back to the main menu");
+                SceneManager.LoadScene(2);
+                return;
+            }
+
             System.Diagnostics.Stopwatch stopwatch = new System.Diagnostics.Stopwatch();
             stopwatch.Start();
 
@@ -246,29 +254,31 @@ namespace SRMultiplayer
             SRMP.Log($"Loaded the game in {stopwatch.ElapsedMilliseconds}ms");
         }
 
-        private static FileStream m_LogFileStream;
-        private static StreamWriter m_LogWriter;
+        private static readonly object s_LogLock = new object();
+        private static StreamWriter s_LogWriter;
+
         /// <summary>
-        /// Custom message logging of a given message
+        /// Writes a line to the game's log and the mod's own log file. Safe to call from any thread.
         /// </summary>
         /// <param name="msg">Main message to be logged</param>
-        /// <param name="prefix">Prefix to be displayed before the message. Prefix will be after time marker and before the message
-        /// It will also be incapsulated in []</param>
+        /// <param name="prefix">Shown in [] between the time and the message</param>
         public static void Log(string msg, string prefix = null)
         {
-            if(m_LogFileStream == null)
+            var now = DateTime.Now;
+            string line = $"[{now:HH:mm:ss}]{(prefix != null ? "[" + prefix + "]" : "")} {msg}";
+            Debug.Log("[SRMP]" + line);
+            lock (s_LogLock)
             {
-                // The process id keeps two copies of the game started in the same second from sharing a file.
-                string n = string.Format("log-{0:yyyy-MM-dd_HH-mm-ss}-{1}.txt", DateTime.Now, System.Diagnostics.Process.GetCurrentProcess().Id);
-                Directory.CreateDirectory(Path.Combine(ModDataPath, "Logs"));
-                m_LogFileStream = File.Create(Path.Combine(ModDataPath, "Logs", n));
-                m_LogWriter = new StreamWriter(m_LogFileStream);
+                if (s_LogWriter == null)
+                {
+                    // The process id keeps two copies of the game started in the same second from sharing a file.
+                    var folder = Path.Combine(ModDataPath, "Logs");
+                    Directory.CreateDirectory(folder);
+                    s_LogWriter = new StreamWriter(Path.Combine(folder, $"log-{now:yyyy-MM-dd_HH-mm-ss}-{System.Diagnostics.Process.GetCurrentProcess().Id}.txt"));
+                }
+                s_LogWriter.WriteLine(line);
+                s_LogWriter.Flush();
             }
-
-            string txt = $"[{DateTime.Now.ToString("HH:mm:ss")}]{(prefix != null ? "[" + prefix + "]" : "")} {msg}";
-            Debug.Log("[SRMP]" + txt);
-            m_LogWriter.WriteLine(txt);
-            m_LogWriter.Flush();
         }
     }
 }
