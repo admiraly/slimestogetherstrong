@@ -42,6 +42,7 @@ namespace SRMultiplayer.Patches
         static bool Prefix(DroneSubbehaviourPlexer __instance)
         {
             if (!DroneAuthority.IsOwnedHere(__instance)) return false;
+            if (!AutoTest.Active) return true;
             var id = __instance.GetInstanceID();
             Ticks.TryGetValue(id, out var n);
             Ticks[id] = n + 1;
@@ -73,19 +74,14 @@ namespace SRMultiplayer.Patches
 
         private void Awake() => m_Drone = GetComponent<Drone>();
 
+        /// <summary>The animation the drone is waiting for the end of, or null. Runs every physics step.</summary>
         private static string WaitState(DroneSubbehaviour b)
         {
             if (b is DroneProgram p)
             {
-                var s = p.state.ToString();
-                return s == "ACTION_PRE" || s == "ACTION_POST" ? s : null;
+                return p.state == DroneProgram.State.ACTION_PRE ? "ACTION_PRE" : p.state == DroneProgram.State.ACTION_POST ? "ACTION_POST" : null;
             }
-            if (b is DroneSubbehaviourDumpAmmo d)
-            {
-                var s = d.state.ToString();
-                return s == "ANIMATE" ? s : null;
-            }
-            return null;
+            return b is DroneSubbehaviourDumpAmmo d && d.state == DroneSubbehaviourDumpAmmo.State.ANIMATE ? "ANIMATE" : null;
         }
 
         /// <summary>
@@ -97,7 +93,7 @@ namespace SRMultiplayer.Patches
         private void CheckPathing(DroneSubbehaviour behaviour)
         {
             var p = behaviour as DroneProgram;
-            var pathing = p != null && p.state.ToString() == "PATHING";
+            var pathing = p != null && p.state == DroneProgram.State.PATHING;
             if (!pathing) { m_PathCheckSince = Time.time; m_PathCheckPos = transform.position; return; }
 
             var rb = m_Drone.movement.rigidbody;
