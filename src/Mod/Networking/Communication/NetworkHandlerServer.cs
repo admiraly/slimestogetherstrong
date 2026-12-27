@@ -2067,6 +2067,8 @@ namespace SRMultiplayer.Networking
                 Count = SRSingleton<SceneContext>.Instance.AchievementsDirector.GetGameIntStat(AchievementsDirector.GameIntStat.FABRICATED_GADGETS)
             }.Send(player));
 
+            Try("send the firestorm", player, () => new PacketFireStormMode() { Mode = (byte)SRSingleton<SceneContext>.Instance.GameModel.world.currFirestormMode }.Send(player));
+
             Try("send Viktor's storages", player, () =>
             {
                 foreach (var storage in SRSingleton<SceneContext>.Instance.GameModel.Glitch.storage.StaticInstances)

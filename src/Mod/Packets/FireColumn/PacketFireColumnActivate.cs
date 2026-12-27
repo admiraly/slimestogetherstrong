@@ -11,6 +11,7 @@ namespace SRMultiplayer.Packets
     public class PacketFireColumnActivate : Packet
     {
         public int ID;
+        public double EndTime; // when it goes out
 
         public PacketFireColumnActivate() { }
         public PacketFireColumnActivate(NetIncomingMessage im) { Deserialize(im); }

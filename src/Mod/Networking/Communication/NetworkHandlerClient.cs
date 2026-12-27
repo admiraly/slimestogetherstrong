@@ -334,7 +334,7 @@ namespace SRMultiplayer.Networking
         {
             if (Globals.FireColumns.TryGetValue(packet.ID, out NetworkFireColumn netColumn))
             {
-                netColumn.Column.ActivateFire();
+                netColumn.Burn(packet.EndTime);
             }
         }
         #endregion

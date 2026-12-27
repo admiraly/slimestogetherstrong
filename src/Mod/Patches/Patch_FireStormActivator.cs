@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
 using System.Collections.Generic;
@@ -66,17 +67,21 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("MaybeTriggerNearbyColumns")]
     class FirestormActivator_MaybeTriggerNearbyColumns
     {
-        static void Prefix(FirestormActivator __instance)
+        static void Prefix(FirestormActivator __instance, out bool __state)
         {
-            if (!Globals.IsMultiplayer) return;
-
-            if (__instance.timeDir.HasReached(__instance.worldModel.nextFirecolumnTime) && !__instance.timeDir.HasReached(__instance.worldModel.endFirecolumnsTime))
+            __state = Globals.IsMultiplayer && __instance.timeDir.HasReached(__instance.worldModel.nextFirecolumnTime) && !__instance.timeDir.HasReached(__instance.worldModel.endFirecolumnsTime);
+            if (__state)
             {
                 new PacketFireStormMode()
                 {
                     Mode = (byte)FirestormActivator.Mode.ACTIVE
                 }.Send();
             }
+        }
+
+        static void Postfix(FirestormActivator __instance, bool __state)
+        {
+            if (__state) NetworkFireColumn.BurnNearGuests(__instance);
         }
     }
 }
