@@ -48,8 +48,8 @@ namespace SRMultiplayer.Debugging
                         Out("runs " + (flee.Count == 0 ? "gone" : flee.Contains(true).ToString()));
                         return true;
                     }
-                case "tidy": // tidy TYPE...: all of them are gone
-                    foreach (var x in Globals.Actors.Values.Where(x => x != null && a.Skip(1).Any(i => x.Ident == (ushort)Id(i))).ToList()) Destroyer.DestroyActor(x.gameObject, "tidy");
+                case "tidy": // tidy TYPE|slimes...: all of them are gone
+                    foreach (var x in Globals.Actors.Values.Where(x => x != null && a.Skip(1).Any(i => i == "slimes" ? Identifiable.IsSlime((Identifiable.Id)x.Ident) : x.Ident == (ushort)Id(i))).ToList()) Destroyer.DestroyActor(x.gameObject, "tidy");
                     return true;
                 case "visit": // visit TYPE: stand next to the nearest one
                     Scene.Player.transform.position = Awake(i => i == Id(a[1])).First().transform.position + new Vector3(1f, 1f, 1f);

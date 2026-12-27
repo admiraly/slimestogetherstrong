@@ -65,7 +65,7 @@ send guest 'visit GOLD_SLIME'; runs 'one the guest comes near'; send host 'tidy 
 money=$(ask host currency | cut -d' ' -f1)
 send host "spawn LUCKY_SLIME 1 $OPEN"; settle 4 # it can't bite right away
 send guest 'throw STONY_HEN LUCKY_SLIME'; runs 'a lucky slime the guest hit'; settle 2
-says 'money for that' currency; less 'money before' "$money" "$(ask host currency | cut -d' ' -f1)"; send host 'tidy LUCKY_SLIME'
+says 'money for that' currency; less 'money before' "$money" "$(ask host currency | cut -d' ' -f1)"; send host 'tidy LUCKY_SLIME STONY_HEN' # the tangle slime below would eat it and calm down
 
 echo '== Tarrs'
 send guest 'tp 72 16 -123'; settle 2; hunted host guest

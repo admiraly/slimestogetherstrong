@@ -1,5 +1,6 @@
 #if DEBUG
 using MonomiPark.SlimeRancher.DataModel;
+using MonomiPark.SlimeRancher.Regions;
 using SRMultiplayer.Networking;
 using System;
 using System.Collections;
@@ -218,12 +219,18 @@ namespace SRMultiplayer.Debugging
                     SRBehaviour.InstantiateActor(SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab(Id(a[1])), Scene.GameModel.player.currRegionSetId, LemonTree.PickRipeResourceJoint().transform.position, Quaternion.identity);
                     Out("phase " + a[1]);
                     return true;
-                case "index": // index: how often the cells list each actor, for slimes looking for food, drones and the limit on slimes in a cell
+                case "index": // index: how well the cells list the actors, for slimes looking for food, drones and the limit on slimes in a cell. wrong: not listed where they are, or listed where they aren't
                     {
-                        var cells = CellDirector.allCellDirectors.Select(c => c.identifiableIndex.GetAllRegistered().ToList()).ToList();
-                        Out($"index twice={cells.Sum(c => c.Count - c.Distinct().Count())} destroyed={cells.Sum(c => c.Count(e => e.GameObject == null))}");
+                        var cells = CellDirector.allCellDirectors.ToDictionary(c => c, c => c.identifiableIndex.GetAllRegistered().ToList());
+                        int wrong = cells.Sum(c => c.Value.Count(e => e.GameObject != null && !e.GameObject.GetComponent<RegionMember>().regions.Any(r => r.cellDir == c.Key))) +
+                            Globals.Actors.Values.Where(x => x != null).Select(x => x.GetComponent<Identifiable>()).Where(i => i.model != null)
+                            .Sum(i => i.member.regions.Count(r => !r.cellDir.identifiableIndex.IsRegistered(i.id, i.gameObject, i.model)));
+                        Out($"index twice={cells.Values.Sum(c => c.Count - c.Distinct().Count())} destroyed={cells.Values.Sum(c => c.Count(e => e.GameObject == null))} wrong={wrong}");
                         return true;
                     }
+                case "carry": // carry TYPE X Y Z: the one this game simulates is there now, as after walking there with it in front of the vacpack
+                    Globals.Actors.Values.First(x => x != null && x.isActiveAndEnabled && x.IsLocal && x.Ident == (ushort)Id(a[1])).transform.position = new Vector3(float.Parse(a[2], CultureInfo.InvariantCulture), float.Parse(a[3], CultureInfo.InvariantCulture), float.Parse(a[4], CultureInfo.InvariantCulture));
+                    return true;
                 case "sky": // sky HOURS: move the clock forward
                     Scene.TimeDirector.FastForwardTo(Scene.TimeDirector.WorldTime() + double.Parse(a[1], CultureInfo.InvariantCulture) * 3600);
                     return true;

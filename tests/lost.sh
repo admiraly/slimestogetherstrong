@@ -34,10 +34,10 @@ new() { # the lag makes the world take seconds to arrive
 }
 
 silo() {
-  start_both $CODE -srmp-lag 250; local guest=${pids[-1]} before after
+  start_both $CODE -srmp-lag 700; local guest=${pids[-1]} before after
   pogos() { send host 'tally POGO_FRUIT'; sleep 1; last host '\] tally POGO_FRUIT ' | grep -oE '(shared|stored)=[0-9]+' | cut -d= -f2 | xargs; } # in the world and storage together, in storage
   join; sleep 4
-  before=$(pogos); send guest "take $SILO 4"; sleep 0.8; kill -9 "$guest" # the request has arrived, the item is on its way
+  before=$(pogos); send guest "take $SILO 4"; await guest '\] take ' 10; sleep 0.9; kill -9 "$guest" # the request has arrived, the item is on its way
   await host 'Player disconnected' 40; sleep 2; after=$(pogos)
   same 'pogo fruit there are' "${before% *}" "${after% *}"
   same 'pogo fruit in storage, one less' "$((${before#* } - 1))" "${after#* }"

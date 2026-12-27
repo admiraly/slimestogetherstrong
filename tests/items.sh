@@ -50,7 +50,7 @@ echo "== a garden and a wild patch when the guest arrives"
 agree "crops" "garden $GROWN"
 near "next crops" "nextcrops $GROWN" 0.5 # a watered garden grows faster, which only its owner's game keeps count of
 agree "next crops of a patch" "nextcrops -1053390666"
-agree "actors listed twice or after they are gone" index "twice=0 destroyed=0"
+agree "actors the cells list wrong" index "twice=0 destroyed=0 wrong=0"
 
 echo "== both at the same moment"
 tell host "tp 90 16 -140"; tell guest "tp 92 16 -138"
@@ -113,21 +113,21 @@ agree "plort collector" "slots $CORRAL"
 (($(tabby) >= stored + 6)) || fail "plort collector: $(tabby) tabby plorts instead of the $stored from before and 6 new ones"
 
 echo "== a drone"
-both "tp 70 14 -122"; sleep 3
+both "tp 70 14 -122"; tell host "tidy slimes"; sleep 3
 carries() { # regex: waits up to 2 minutes until the drone carries that; it is slow on a bad connection
   for i in $(seq 240); do tell host cargo; ran; [[ $(last host '\] cargo ') =~ $1 ]] && return; done; fail "the drone never carried $1"
 }
-agree "money before" currency; money=$(last host '\] currency '); from_now PUDDLE_PLORT # no slime around here makes these, and none eats them
-tell host "placedrone $SITE"; tell guest "spawn PUDDLE_PLORT 6 72 13.5 -118"; sleep 1
+agree "money before" currency; money=$(last host '\] currency '); from_now HUNTER_PLORT # no slime around here makes these, and any would eat them
+tell host "placedrone $SITE"; tell guest "spawn HUNTER_PLORT 6 72 13.5 -118"; sleep 1
 tell host "dronewater
-droneprog $SITE m.drone.target.identifiable.puddle_plort m.drone.source.name.free_range m.drone.destination.name.plort_market"
-carries 'PUDDLE_PLORTx[2-6]'; agree "drone's cargo" cargo
+droneprog $SITE m.drone.target.identifiable.hunter_plort m.drone.source.name.free_range m.drone.destination.name.plort_market"
+carries 'HUNTER_PLORTx[2-6]'; agree "drone's cargo" cargo
 carries '^empty$'; agree "drone's cargo after selling" cargo; agree "money the drone made" currency
 (($(last host '\] currency ') > money)) || fail "the drone sold nothing"
-tell guest "spawn PUDDLE_PLORT 3 72 13.5 -118"; carries PUDDLE_PLORT
+tell guest "spawn HUNTER_PLORT 3 72 13.5 -118"; carries HUNTER_PLORT
 tell guest "undrone $SITE"; agree "drones after taking it down" cargo "no drones"
-agree "money after taking it down" currency; tell host "price PUDDLE_PLORT"; ran
-gained PUDDLE_PLORT $((9 - ($(last host '\] currency ') - money) / $(last host '\] price ')))
+agree "money after taking it down" currency; tell host "price HUNTER_PLORT"; ran
+gained HUNTER_PLORT $((9 - ($(last host '\] currency ') - money) / $(last host '\] price ')))
 
 echo "== a treasure pod"
 from_now DEEP_BRINE_CRAFT LAVA_DUST_CRAFT
@@ -163,7 +163,16 @@ agree "actors and regions nobody simulates" unowned "actors=0 regions=0"
 both mine; ran
 shared=$(LC_ALL=C comm -12 <(last host '\] mine ' | tr ' ' '\n' | LC_ALL=C sort) <(last guest '\] mine ' | tr ' ' '\n' | LC_ALL=C sort) | tr '\n' ' ')
 same "actors both simulate" none "${shared:-none}"
-agree "actors listed twice or after they are gone" index "twice=0 destroyed=0"
+agree "actors the cells list wrong" index "twice=0 destroyed=0 wrong=0"
+
+echo "== an item one player brings home, where the other is"
+tell host "tp $AT_PATCH"; sleep 6
+tell host "spawn STRANGE_DIAMOND_CRAFT 3 $AT_PATCH"; sleep 2
+tell host "carry STRANGE_DIAMOND_CRAFT 90 17 -138
+tp 91 16 -139"; sleep 4
+agree "actors the cells list wrong" index "twice=0 destroyed=0 wrong=0"
+tell guest "grab STRANGE_DIAMOND_CRAFT"; sleep 5
+agree "after the other one took it" index "twice=0 destroyed=0 wrong=0"
 
 echo "== an item the guest's game can't show an effect for"
 EXPECTED='^System.ArgumentNullException: Value cannot be null' # the missing effect
