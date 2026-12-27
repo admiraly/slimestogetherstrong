@@ -1622,7 +1622,8 @@ namespace SRMultiplayer.Networking
             }
 
             packet.Total = SRSingleton<SceneContext>.Instance.PlayerState.model.currency;
-            packet.SendToAllExcept(player);
+            packet.Player = player.ID;
+            packet.SendToAll();
         }
 
         private static void OnPlayerFX(PacketPlayerFX packet, NetworkPlayer player)

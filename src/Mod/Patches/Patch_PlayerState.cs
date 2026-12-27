@@ -76,10 +76,12 @@ namespace SRMultiplayer.Patches
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
 
+            NetworkHandlerClient.UnconfirmedCurrency -= adjust;
             new PacketPlayerCurrency()
             {
                 Total = Math.Max(0, __instance.GetCurrency()),
-                Adjust = -adjust
+                Adjust = -adjust,
+                Player = Globals.LocalID
             }.Send();
         }
     }
@@ -92,11 +94,13 @@ namespace SRMultiplayer.Patches
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
 
+            NetworkHandlerClient.UnconfirmedCurrency += adjust;
             new PacketPlayerCurrency()
             {
                 Total = Math.Max(0, __instance.GetCurrency()),
                 Adjust = adjust,
-                Type = (byte)coinsType
+                Type = (byte)coinsType,
+                Player = Globals.LocalID
             }.Send();
         }
     }

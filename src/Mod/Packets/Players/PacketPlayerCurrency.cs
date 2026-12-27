@@ -13,6 +13,7 @@ namespace SRMultiplayer.Packets
         public int Total;
         public int Adjust;
         public short Type;
+        public byte Player;
 
         public PacketPlayerCurrency() { }
         public PacketPlayerCurrency(NetIncomingMessage im) { Deserialize(im); }

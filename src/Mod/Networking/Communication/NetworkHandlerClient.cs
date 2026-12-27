@@ -15,6 +15,9 @@ namespace SRMultiplayer.Networking
 {
     public static class NetworkHandlerClient
     {
+        /// <summary>What this guest has earned and paid without having heard the host's total for it yet.</summary>
+        internal static int UnconfirmedCurrency;
+
         public static void HandlePacket(PacketType type, NetIncomingMessage im)
         {
 #if DEBUG
@@ -1182,6 +1185,7 @@ namespace SRMultiplayer.Networking
         {
             SRSingleton<SceneContext>.Instance.GameModel.player.SetKeys(packet.Keys);
             SRSingleton<SceneContext>.Instance.GameModel.player.SetCurrency(packet.Currency);
+            UnconfirmedCurrency = 0;
             SRSingleton<SceneContext>.Instance.TimeDirector.worldModel.worldTime = packet.WorldTime;
             SRSingleton<SceneContext>.Instance.GameModel.player.SetUnlockedZoneMaps(packet.MapUnlocks.Select(m => (ZoneDirector.Zone)m).ToList());
             ApplyEach(packet.Progress, p => "progress " + p.Key, progress =>
@@ -1862,8 +1866,15 @@ namespace SRMultiplayer.Networking
 
         private static void OnPlayerCurrency(PacketPlayerCurrency packet)
         {
-            SRSingleton<SceneContext>.Instance.PlayerState.model.currency = packet.Total;
-            SRSingleton<PopupElementsUI>.Instance.CreateCoinsPopup(packet.Adjust, (PlayerState.CoinsType)packet.Type);
+            if (packet.Player == Globals.LocalID)
+            {
+                UnconfirmedCurrency -= packet.Adjust;
+            }
+            else
+            {
+                SRSingleton<PopupElementsUI>.Instance.CreateCoinsPopup(packet.Adjust, (PlayerState.CoinsType)packet.Type);
+            }
+            SRSingleton<SceneContext>.Instance.PlayerState.model.currency = Math.Max(0, packet.Total + UnconfirmedCurrency);
         }
 
         private static void OnPlayerFX(PacketPlayerFX packet)
