@@ -11,6 +11,7 @@ namespace SRMultiplayer.Packets
     public class PacketDroneAmmoRemove : Packet
     {
         public string ID;
+        public int Count;
 
         public PacketDroneAmmoRemove() { }
         public PacketDroneAmmoRemove(NetIncomingMessage im) { Deserialize(im); }

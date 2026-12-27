@@ -56,6 +56,26 @@ namespace SRMultiplayer.Patches
         static bool Prefix(Drone __instance) => Globals.HandlePacket || DroneAuthority.IsOwnedHere(__instance);
     }
 
+    /// <summary>Only the owner's drone drops what it carries when it is taken down; the others' copies go with the gadget.</summary>
+    [HarmonyPatch(typeof(Drone), "OnGadgetDestroyed")]
+    static class Drone_OnGadgetDestroyed
+    {
+        static bool Prefix(Drone __instance) => DroneAuthority.IsOwnedHere(__instance);
+    }
+
+    /// <summary>A drone that lost its station goes on dropping its cargo when it is made to re-think; the game would look for the station.</summary>
+    [HarmonyPatch(typeof(DroneSubbehaviourPlexer), "PickNextBehaviour")]
+    static class DroneSubbehaviourPlexer_PickNextBehaviour
+    {
+        static bool Prefix(DroneSubbehaviourPlexer __instance, ref DroneSubbehaviour __result)
+        {
+            if (__instance.gadget != null) return true;
+
+            __result = __instance.subbehaviourDumpAmmo;
+            return false;
+        }
+    }
+
     /// <summary>
     /// Owner-side safety net: if a drone program or dump sits in an animation-wait state for too long,
     /// make it re-think (keeps its cargo). If that keeps happening, send it home to its station.

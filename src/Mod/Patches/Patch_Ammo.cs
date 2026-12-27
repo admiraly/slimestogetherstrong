@@ -82,7 +82,8 @@ namespace SRMultiplayer.Patches
             {
                 new PacketDroneAmmoRemove()
                 {
-                    ID = ((NetworkDroneAmmo)__instance).Drone.droneModel.siteId
+                    ID = ((NetworkDroneAmmo)__instance).Drone.droneModel.siteId,
+                    Count = count
                 }.Send();
             }
         }

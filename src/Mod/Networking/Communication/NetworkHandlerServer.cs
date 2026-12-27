@@ -487,11 +487,12 @@ namespace SRMultiplayer.Networking
 
         private static void OnDroneAmmoRemove(PacketDroneAmmoRemove packet, NetworkPlayer player)
         {
+            Require.Between(packet.Count, 0, Require.MaxItems);
             if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel model))
             {
                 if (model.HasAttached())
                 {
-                    model.attached.transform.GetComponent<DroneGadget>().drone.ammo.Decrement(0, 1);
+                    model.attached.transform.GetComponent<DroneGadget>().drone.ammo.Decrement(0, packet.Count);
                 }
             }
             packet.SendToAllExcept(player);

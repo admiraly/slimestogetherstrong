@@ -577,7 +577,7 @@ namespace SRMultiplayer.Networking
             {
                 if (model.HasAttached())
                 {
-                    model.attached.transform.GetComponent<DroneGadget>().drone.ammo.Decrement(0, 1);
+                    model.attached.transform.GetComponent<DroneGadget>().drone.ammo.Decrement(0, packet.Count);
                 }
             }
         }

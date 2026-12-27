@@ -20,11 +20,14 @@ namespace SRMultiplayer.Patches
             var netDrone = __instance.GetComponentInParent<NetworkDrone>();
             if (netDrone != null && netDrone.IsLocal)
             {
-                new PacketDroneAnimation()
+                if (netDrone.Drone.droneModel != null) // a new drone starts idle in every game, before it has its model
                 {
-                    ID = netDrone.Drone.droneModel.siteId,
-                    Anim = (byte)id
-                }.Send();
+                    new PacketDroneAnimation()
+                    {
+                        ID = netDrone.Drone.droneModel.siteId,
+                        Anim = (byte)id
+                    }.Send();
+                }
                 return true;
             }
             return false;

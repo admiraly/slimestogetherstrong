@@ -14,7 +14,8 @@ namespace SRMultiplayer.Networking
         public Drone Drone;
         public NetworkRegion Region;
 
-        public bool IsLocal { get { return Region.IsLocal; } }
+        /// <summary>A drone without its gadget is only left with the player who has it drop its cargo.</summary>
+        public bool IsLocal { get { return Region.IsLocal || Drone.gadget == null; } }
 
         private RegionMember m_RegionMember;
         private float m_MovementUpdateTimer;
