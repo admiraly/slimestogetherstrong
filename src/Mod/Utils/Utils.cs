@@ -53,7 +53,8 @@ namespace SRMultiplayer
             return Mathf.Abs(value1 - value2) <= acceptableDifference;
         }
 
-        private static System.Random m_Random = new System.Random();
+        // Not seeded by the clock, as it is by default: two games started in the same millisecond would give all their actors the same IDs
+        private static readonly System.Random m_Random = new System.Random(Guid.NewGuid().GetHashCode());
 
         /// <summary>
         /// Gets a new random actor id for netowork actors 
