@@ -66,6 +66,7 @@ namespace SRMultiplayer.Networking
                 SRMP.Log(port > 0 ? $"Port {port} is in use" : $"Ports {BasePort}-{BasePort + PortCount - 1} are all in use");
                 return false;
             }
+            SaveBackup.Backup("host-start", force: true);
             Port = m_Server.Port;
             Status = ServerStatus.Running;
             SRMP.Log("Hosting on port " + Port);

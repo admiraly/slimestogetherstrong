@@ -179,3 +179,92 @@ public class UserDataFileTests : FolderTests
     /// <summary>Logs get shared, and the ID is all it takes to play as someone.</summary>
     private static bool ShowsId(string line) => line.Contains(Id[..8]) || line.Contains(Id[^12..]);
 }
+
+public class BackupFolderTests : FolderTests
+{
+    private static readonly DateTime s_Start = new(2026, 12, 1, 20, 0, 0);
+    private BackupFolder Backups => new(At("backups"));
+
+    private string[] Names() => new DirectoryInfo(At("backups")).GetDirectories().Select(d => d.Name).Order(StringComparer.Ordinal).ToArray();
+
+    /// <summary>Backs up one small file.</summary>
+    private string Add(DateTime when)
+    {
+        File.WriteAllText(At("world.sav"), when.ToString("O"));
+        return Path.GetFileName(Backups.Add(when, "autosave", new Dictionary<string, string> { ["saves/world.sav"] = At("world.sav") }));
+    }
+
+    [Fact]
+    public void Everything_is_copied_into_its_folder()
+    {
+        File.WriteAllText(At("a"), "world");
+        File.WriteAllText(At("b"), "guest");
+        var backup = Backups.Add(s_Start, "host-start", new Dictionary<string, string> { ["saves/w_1.sav"] = At("a"), ["guests/g.json"] = At("b") });
+        Assert.Equal("2026-12-01_20-00-00_host-start", Path.GetFileName(backup));
+        Assert.Equal("world", File.ReadAllText(Path.Combine(backup, "saves", "w_1.sav")));
+        Assert.Equal("guest", File.ReadAllText(Path.Combine(backup, "guests", "g.json")));
+    }
+
+    [Fact]
+    public void One_that_fails_halfway_leaves_nothing_and_removes_nothing()
+    {
+        for (int i = 0; i < BackupFolder.KeepNewest; i++) Add(s_Start.AddMinutes(i));
+        var before = Names();
+        var files = new[] { KeyValuePair.Create("saves/world.sav", At("world.sav")), KeyValuePair.Create("saves/gone.sav", At("gone.sav")) };
+        for (int i = 0; i < 40; i++) Assert.ThrowsAny<IOException>(() => Backups.Add(s_Start.AddDays(1).AddMinutes(i), "autosave", files));
+        Assert.Equal(before, Names());
+    }
+
+    [Fact]
+    public void One_that_a_crash_cut_short_never_counts_and_goes_with_the_next()
+    {
+        var good = Add(s_Start);
+        for (int i = 0; i < 40; i++) Directory.CreateDirectory(Path.Combine(At("backups"), $"2026-12-02_20-00-{i:00}_autosave.unfinished"));
+        var next = Add(s_Start.AddDays(2));
+        Assert.Equal([good, next], Names());
+    }
+
+    /// <summary>Hosting again and again in one evening, or damage nobody notices for weeks: the end of every earlier day stays.</summary>
+    [Fact]
+    public void Many_on_one_day_never_push_out_the_other_days()
+    {
+        var lastOfDays = new List<string>();
+        for (int day = 0; day < 20; day++)
+        {
+            string last = "";
+            for (int i = 0; i < 40; i++) last = Add(s_Start.AddDays(day).AddMinutes(i));
+            lastOfDays.Add(last);
+        }
+        var names = Names();
+        Assert.Subset(names.ToHashSet(), lastOfDays.ToHashSet());
+        Assert.Equal(BackupFolder.KeepNewest + 19, names.Length);
+    }
+
+    [Fact]
+    public void Old_days_go_in_the_end()
+    {
+        for (int day = 0; day < 100; day++) Add(s_Start.AddDays(day));
+        Assert.Equal(BackupFolder.KeepDays, Names().Length);
+    }
+
+    [Fact]
+    public void With_the_clock_set_back_the_newest_stays_and_no_other_day_is_lost()
+    {
+        for (int i = 0; i < 40; i++) Add(s_Start.AddYears(50).AddMinutes(i));
+        var before = Names();
+        var now = Add(s_Start);
+        Assert.Equal(before.Append(now).Order(StringComparer.Ordinal), Names());
+    }
+
+    [Fact]
+    public void What_the_player_put_there_stays()
+    {
+        Add(s_Start);
+        var renamed = "2026-12-01_20-00-00_autosave before the boss";
+        Directory.Move(Path.Combine(At("backups"), "2026-12-01_20-00-00_autosave"), Path.Combine(At("backups"), renamed));
+        Directory.CreateDirectory(Path.Combine(At("backups"), "mine"));
+        for (int day = 1; day < 70; day++) Add(s_Start.AddDays(day));
+        Assert.Contains(renamed, Names());
+        Assert.Contains("mine", Names());
+    }
+}

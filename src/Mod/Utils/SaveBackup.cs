@@ -1,6 +1,6 @@
-using HarmonyLib;
 using SRMultiplayer.Networking;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -8,68 +8,51 @@ using UnityEngine;
 namespace SRMultiplayer
 {
     /// <summary>
-    /// calm-coop addition: the host's save is the shared world, so back it up automatically.
-    /// Copies every save file of the current game to  SlimesTogetherStrong/Backups/&lt;game&gt;/&lt;time&gt;/  (next to the game's executable)
-    /// when hosting starts and at most every 10 minutes while hosting (after an autosave).
-    /// Restore by copying the files back into ~/.config/unity3d/Monomi Park/Slime Rancher (Linux)
-    /// with the game closed.
+    /// calm-coop addition: the host's save is the shared world, so back it up automatically, when hosting starts and at most
+    /// every 10 minutes while hosting (after an autosave). A backup is a folder in
+    /// SlimesTogetherStrong/Backups/&lt;game&gt; (next to the game's executable) and holds all that belongs to that moment:
+    ///   saves/   the game's .sav files and the .mod files SRML keeps beside them for other mods
+    ///   guests/  the guests' positions and vacpacks
+    /// The readme says how to go back to one.
     /// </summary>
     public static class SaveBackup
     {
-        private const int Keep = 30;
-        private static readonly TimeSpan MinInterval = TimeSpan.FromMinutes(10);
-        private static DateTime s_Last = DateTime.MinValue;
-
-        public static string Root => Path.Combine(SRMP.ModDataPath, "Backups");
-
-        private static string SaveFolder()
-        {
-            if (Patches.FileStorageProvider_SavePath.Dir != null) return Patches.FileStorageProvider_SavePath.Dir; // test runs
-            string path = Application.persistentDataPath;
-            const string flat = "unity.Monomi Park.Slime Rancher";
-            if (path.EndsWith(flat)) path = path.Replace(flat, Path.Combine("Monomi Park", "Slime Rancher"));
-            return path;
-        }
+        private const float MinInterval = 10 * 60;
+        private static float s_Last = float.NegativeInfinity;
 
         public static void Backup(string reason, bool force)
         {
             try
             {
-                if (!force && DateTime.Now - s_Last < MinInterval) return;
-                var gameId = SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame?.GetName(); // e.g. 20261211170851_Game1
-                if (string.IsNullOrEmpty(gameId)) { SRMP.Log("Save backup skipped: no current game"); return; }
-                var files = Directory.GetFiles(SaveFolder(), gameId + "_*.sav");
-                if (files.Length == 0) { SRMP.Log("Save backup skipped: no files for " + gameId + " in " + SaveFolder()); return; }
+                if (!force && Time.realtimeSinceStartup - s_Last < MinInterval) return;
+                var director = SRSingleton<GameContext>.Instance.AutoSaveDirector;
+                var game = director.SavedGame?.GetName(); // e.g. 20261211170851_Game1
+                if (string.IsNullOrEmpty(game)) { SRMP.Log("Save backup skipped: no current game"); return; }
 
-                var dest = Path.Combine(Root, gameId, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + "_" + reason);
-                Directory.CreateDirectory(dest);
-                foreach (var f in files) File.Copy(f, Path.Combine(dest, Path.GetFileName(f)), true);
-                s_Last = DateTime.Now;
-                SRMP.Log($"Backed up {files.Length} save file(s) of {gameId} to {dest}");
+                var saveFolder = ((FileStorageProvider)director.StorageProvider).SavePath();
+                var saves = Directory.GetFiles(saveFolder).Where(f => IsSaveOf(game, f)).ToList();
+                if (!saves.Any(f => f.EndsWith(".sav"))) { SRMP.Log($"Save backup skipped: no files for {game} in {saveFolder}"); return; }
+                var guests = Directory.Exists(NetworkPlayer.SaveFolder)
+                    ? Directory.GetFiles(NetworkPlayer.SaveFolder).Where(f => f.EndsWith(".json") || f.EndsWith(SafeFile.BackupOf(".json"))).ToList()
+                    : new List<string>();
 
-                var old = new DirectoryInfo(Path.Combine(Root, gameId)).GetDirectories()
-                    .OrderByDescending(d => d.Name).Skip(Keep);
-                foreach (var d in old) d.Delete(true);
+                var files = saves.ToDictionary(f => Path.Combine("saves", Path.GetFileName(f)))
+                    .Concat(guests.ToDictionary(f => Path.Combine("guests", Path.GetFileName(f))));
+                var path = new BackupFolder(Path.Combine(SRMP.ModDataPath, "Backups", game)).Add(DateTime.Now, reason, files);
+                s_Last = Time.realtimeSinceStartup;
+                SRMP.Log($"Backed up {saves.Count} file(s) from {saveFolder} and {guests.Count} from {NetworkPlayer.SaveFolder} to {path}");
             }
             catch (Exception e)
             {
                 SRMP.Log("Save backup failed: " + e.Message);
             }
         }
-    }
 
-    [HarmonyPatch(typeof(NetworkServer), nameof(NetworkServer.StartServer))]
-    static class SaveBackup_OnHost
-    {
-        static void Prefix() => SaveBackup.Backup("host-start", force: true);
-    }
-
-    [HarmonyPatch(typeof(AutoSaveDirector), "SaveGame")]
-    static class SaveBackup_OnAutosave
-    {
-        static void Postfix()
+        // The game numbers its saves (<game>_0.sav and up); a world last saved by a very old version is a single <game>.sav.
+        private static bool IsSaveOf(string game, string file)
         {
-            if (Globals.IsServer) SaveBackup.Backup("autosave", force: false);
+            var name = Path.GetFileNameWithoutExtension(file);
+            return (name == game || name.StartsWith(game + "_", StringComparison.Ordinal)) && (file.EndsWith(".sav") || file.EndsWith(".mod"));
         }
     }
 }

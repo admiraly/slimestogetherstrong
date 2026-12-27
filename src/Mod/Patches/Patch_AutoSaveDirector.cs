@@ -35,6 +35,7 @@ namespace SRMultiplayer.Patches
         {
             if (!__state) return;
             NetworkPlayer.SaveAll();
+            if (Globals.IsServer) SaveBackup.Backup("autosave", force: false);
         }
     }
 }

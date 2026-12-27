@@ -26,6 +26,25 @@ The join code keeps strangers out: without it the host refuses the connection. I
 host instead. Otherwise put both PCs in one private network with [Tailscale](https://tailscale.com) or WireGuard and
 join with the host's address there.
 
+## Backups
+
+While you host, the mod backs up your world: every time you start hosting, and after the game's own autosave when the
+last backup is at least 10 minutes old. A backup holds the world's save files, SRML's data for them, and the guests'
+positions and vacpacks. The newest 30 stay, and so does the last one of each of the last 30 days you played.
+
+They are in `SlimesTogetherStrong/Backups` in the game's folder: a folder for each world, and in it one for each backup,
+named after its date and time. Renaming a backup or moving it somewhere else keeps it for good.
+
+To go back to one:
+
+1. Close the game. If Steam Cloud is on for Slime Rancher, switch it off first, or Steam may bring the newer saves back.
+2. Open `~/.config/unity3d/Monomi Park/Slime Rancher`, where the game keeps its saves. Move every file whose name starts
+   with the world's name, for example `20261226131328_MyRanch`, to another folder. All of them, because the game always
+   continues with the newest it finds.
+3. Copy everything from the backup's `saves` folder there.
+4. In the game's folder, move the world's folder in `SlimesTogetherStrong` (not the one in `Backups`) somewhere else, and
+   copy the backup's `guests` folder there under the world's name. If the backup has no `guests` folder, nobody had joined yet.
+
 ## Layout
 
 | Folder | What it is |
