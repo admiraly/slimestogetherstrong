@@ -130,5 +130,11 @@
         WorldHolidays,
         WorldInstrument,
         EchoNoteGordo,
+        Slimulation,
+        SlimulationEnter,
+        SlimulationCell,
+        SlimulationDisguise,
+        SlimulationStation,
+        ActorGlitch,
     }
 }

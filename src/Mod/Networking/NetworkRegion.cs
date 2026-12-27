@@ -13,6 +13,7 @@ namespace SRMultiplayer.Networking
     {
         public Region Region;
         public RanchCellFastForwarder FastForwarder;
+        public GlitchImpostoDirector Disguises; // only parts of the Slimulation have them
 
         public int ID;
         public byte Owner;
@@ -28,6 +29,7 @@ namespace SRMultiplayer.Networking
             {
                 SRSingleton<GameContext>.Instance.StartCoroutine(FastForwarder.OnFastForward());
             }
+            if (Players.Count == 0 && Disguises != null) Slimulation.OnHibernationChanged(Disguises, false);
             Players.Add(player);
             player.Regions.Add(this);
             if (player.Connection != null)
@@ -70,6 +72,7 @@ namespace SRMultiplayer.Networking
                 {
                     FastForwarder.model.hibernationTime = new double?(SRSingleton<SceneContext>.Instance.TimeDirector.WorldTime());
                 }
+                if (Players.Count == 0 && Disguises != null) Slimulation.OnHibernationChanged(Disguises, true);
             }
         }
 

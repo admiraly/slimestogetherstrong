@@ -66,6 +66,7 @@ namespace SRMultiplayer.Patches
             netRegion.ID = __instance.gameObject.GetGameObjectPath().GetHashCode();
             netRegion.Region = __instance;
             netRegion.FastForwarder = __instance.gameObject.GetComponent<RanchCellFastForwarder>();
+            netRegion.Disguises = __instance.gameObject.GetComponent<GlitchImpostoDirector>();
 
             Globals.Regions.Add(netRegion.ID, netRegion);
 

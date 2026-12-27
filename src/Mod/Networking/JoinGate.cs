@@ -12,7 +12,10 @@ namespace SRMultiplayer.Networking
         public static bool IsAboutPlayers(PacketType type) =>
             type == PacketType.PlayerJoined || type == PacketType.PlayerLeft || type == PacketType.PlayerLoaded || type == PacketType.PlayerChat;
 
-        /// <summary>What a guest without the host's world may send. The regions it stands in tell the host which actors to send.</summary>
-        public static bool GuestMaySend(PacketType type) => IsAboutPlayers(type) || type == PacketType.RegionChange;
+        /// <summary>
+        /// What a guest without the host's world may send. The regions it stands in tell the host which actors to send. One who left inside
+        /// the Slimulation is put back there just before everything has arrived.
+        /// </summary>
+        public static bool GuestMaySend(PacketType type) => IsAboutPlayers(type) || type == PacketType.RegionChange || type == PacketType.SlimulationEnter;
     }
 }

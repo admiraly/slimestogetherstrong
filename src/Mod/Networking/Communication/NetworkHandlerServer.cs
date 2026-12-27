@@ -49,6 +49,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.ActorReproduceTime: OnActorReproduceTime(new PacketActorReproduceTime(im), player); break;
                 case PacketType.ActorEmotions: OnActorEmotions(new PacketActorEmotions(im), player); break;
                 case PacketType.ActorFeral: OnActorFeral(new PacketActorFeral(im), player); break;
+                case PacketType.ActorGlitch: OnActorGlitch(new PacketActorGlitch(im), player); break;
                 case PacketType.ActorFX: OnActorFX(new PacketActorFX(im), player); break;
                 //Region
                 case PacketType.RegionOwner: OnRegionOwner(new PacketRegionOwner(im), player); break;
@@ -139,6 +140,10 @@ namespace SRMultiplayer.Networking
                 case PacketType.EchoNoteGordo: OnEchoNoteGordo(new PacketEchoNoteGordo(im), player); break;
                 //Oasis
                 case PacketType.OasisLive: OnOasisLive(new PacketOasisLive(im), player); break;
+                //Slimulation
+                case PacketType.SlimulationEnter: Slimulation.OnEntered(player, new PacketSlimulationEnter(im).Entrance); break;
+                case PacketType.SlimulationDisguise: OnSlimulationDisguise(new PacketSlimulationDisguise(im)); break;
+                case PacketType.SlimulationStation: OnSlimulationStation(new PacketSlimulationStation(im)); break;
                 //Others
                 case PacketType.GingerAction: OnGingerAction(new PacketGingerAction(im), player); break;
                 case PacketType.KookadobaAction: OnKookadobaAction(new PacketKookadobaAction(im), player); break;
@@ -244,6 +249,25 @@ namespace SRMultiplayer.Networking
                 }
             }
             packet.SendToAllExcept(player);
+        }
+        #endregion
+
+        #region Slimulation
+        // Both also go back to the sender, for whom the place can have changed in the meantime.
+        private static void OnSlimulationDisguise(PacketSlimulationDisguise packet)
+        {
+            var disguise = Slimulation.FindDisguise(packet.ID);
+            Require.That(disguise != null, "no disguise " + packet.ID);
+            Slimulation.EndDisguise(disguise, packet.Sprayed);
+            packet.SendToAll();
+        }
+
+        private static void OnSlimulationStation(PacketSlimulationStation packet)
+        {
+            var station = Slimulation.FindStation(packet.ID);
+            Require.That(station != null, "no spray station " + packet.ID);
+            Slimulation.Empty(station);
+            packet.SendToAll();
         }
         #endregion
 
@@ -1499,6 +1523,17 @@ namespace SRMultiplayer.Networking
             if (NetworkActorFX.OwnerOnly((PacketActorFX.FXType)packet.Type) && !(known && netActor.Owner == player.ID)) return;
             if (known && !NetworkActorFX.InReach(netActor, packet)) return;
             if (known) NetworkActorFX.Apply(netActor, packet);
+            packet.SendToAllExcept(player);
+        }
+
+        private static void OnActorGlitch(PacketActorGlitch packet, NetworkPlayer player)
+        {
+            if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
+            {
+                var disguise = netActor.GetComponent<GlitchSlime>();
+                Require.That(disguise != null, $"{(Identifiable.Id)netActor.Ident} can't be a disguise");
+                disguise.enabled = true;
+            }
             packet.SendToAllExcept(player);
         }
 

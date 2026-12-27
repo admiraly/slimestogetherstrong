@@ -59,6 +59,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.ActorReproduceTime: OnActorReproduceTime(new PacketActorReproduceTime(im)); break;
                 case PacketType.ActorEmotions: OnActorEmotions(new PacketActorEmotions(im)); break;
                 case PacketType.ActorFeral: OnActorFeral(new PacketActorFeral(im)); break;
+                case PacketType.ActorGlitch: OnActorGlitch(new PacketActorGlitch(im)); break;
                 case PacketType.ActorFX: OnActorFX(new PacketActorFX(im)); break;
                 //LandPlots
                 case PacketType.LandPlots: OnLandPlots(new PacketLandplots(im)); break;
@@ -90,6 +91,19 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldDecorizer: OnWorldDecorizer(new PacketWorldDecorizer(im)); break;
                 case PacketType.WorldDecorizerSetting: OnWorldDecorizerSetting(new PacketWorldDecorizerSetting(im)); break;
                 case PacketType.WorldMarketPrices: OnWorldMarketPrices(new PacketWorldMarketPrices(im)); break;
+                case PacketType.WorldMarketSold: OnWorldMarketSold(new PacketWorldMarketSold(im)); break;
+                case PacketType.WorldEndTime: OnWorldEndTime(new PacketWorldEndTime(im)); break;
+                case PacketType.WorldHolidays: OnWorldHolidays(new PacketWorldHolidays(im)); break;
+                case PacketType.WorldInstrument: OnWorldInstrument(new PacketWorldInstrument(im)); break;
+                case PacketType.EchoNoteGordo: OnEchoNoteGordo(new PacketEchoNoteGordo(im)); break;
+                //Slimulation
+                case PacketType.Slimulation: Slimulation.Show(new PacketSlimulation(im)); break;
+                case PacketType.SlimulationCell: Slimulation.Show(new PacketSlimulationCell(im)); break;
+                case PacketType.SlimulationDisguise:
+                    var disguise = new PacketSlimulationDisguise(im);
+                    Slimulation.EndDisguise(Slimulation.FindDisguise(disguise.ID), disguise.Sprayed);
+                    break;
+                case PacketType.SlimulationStation: Slimulation.Empty(Slimulation.FindStation(new PacketSlimulationStation(im).ID)); break;
                 case PacketType.WorldCredits: OnWorldCredits(new PacketWorldCredits(im)); break;
                 case PacketType.WorldMailSend: OnWorldMailSend(new PacketWorldMailSend(im)); break;
                 case PacketType.WorldMailRead: OnWorldMailRead(new PacketWorldMailRead(im)); break;
@@ -1651,6 +1665,11 @@ namespace SRMultiplayer.Networking
         private static void OnActorFX(PacketActorFX packet)
         {
             if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor)) NetworkActorFX.Apply(netActor, packet);
+        }
+
+        private static void OnActorGlitch(PacketActorGlitch packet)
+        {
+            if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor)) netActor.GetComponent<GlitchSlime>().enabled = true;
         }
 
         private static void OnActorFeral(PacketActorFeral packet)
