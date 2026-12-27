@@ -144,5 +144,6 @@
         WorldViktorStorage,
         TreasurePodPrize,
         GadgetsFabricated,
+        GadgetPickUp,
     }
 }

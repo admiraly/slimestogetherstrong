@@ -118,6 +118,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.GadgetAddBlueprint: OnGadgetAddBlueprint(new PacketGadgetAddBlueprint(im), player); break;
                 case PacketType.GadgetSpend: OnGadgetSpend(new PacketGadgetSpend(im), player); break;
                 case PacketType.GadgetSpawn: OnGadgetSpawn(new PacketGadgetSpawn(im), player); break;
+                case PacketType.GadgetPickUp: OnGadgetPickUp(new PacketGadgetPickUp(im)); break;
                 case PacketType.GadgetExtractorUpdate: OnGadgetExtractorUpdate(new PacketGadgetExtractorUpdate(im), player); break;
                 case PacketType.GadgetTurrets: OnGadgetTurrets(new PacketGadgetTurrets(im), player); break;
                 case PacketType.GadgetSnareAttach: OnGadgetSnareAttach(new PacketGadgetSnareAttach(im), player); break;
@@ -632,18 +633,42 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgetSpawn(PacketGadgetSpawn packet, NetworkPlayer player)
         {
-            if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel model))
+            var id = (Gadget.Id)packet.Ident;
+            Require.Known(id);
+            Require.Finite(packet.Rotation);
+            var director = SRSingleton<SceneContext>.Instance.GadgetDirector;
+            if (!SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel model) || model.HasAttached() ||
+                director.GetGadgetCount(id) < 1 || !director.CanPlaceGadget(model.transform.GetComponent<GadgetSite>(), id))
             {
-                Require.Finite(packet.Rotation);
-                GameObject prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition((Gadget.Id)packet.Ident).prefab;
-                Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite);
-                NetworkRegion.WhileAwake(netSite?.Region, () =>
-                {
-                    var gadgetObj = SRSingleton<SceneContext>.Instance.GameModel.InstantiateGadget(prefab, model);
-                    gadgetObj.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
-                });
+                return; // another player was faster
             }
-            packet.SendToAllExcept(player);
+
+            GameObject prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition(id).prefab;
+            Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite);
+            NetworkRegion.WhileAwake(netSite?.Region, () =>
+            {
+                var gadgetObj = SRSingleton<SceneContext>.Instance.GameModel.InstantiateGadget(prefab, model);
+                gadgetObj.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
+            });
+            packet.SendToAll();
+            Globals.Announce(() => director.SpendGadget(id));
+            GameObject.FindObjectOfType<PlaceGadgetUI>()?.RebuildUI();
+        }
+
+        private static void OnGadgetPickUp(PacketGadgetPickUp packet)
+        {
+            if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel model) &&
+                model.HasAttached() && model.attached.ident == (Gadget.Id)packet.Ident)
+            {
+                var site = model.transform.GetComponent<GadgetSite>();
+                if (GordoSnare.HasSnaredGordo(site)) return; // came just now, and would be gone
+                Globals.Announce(() =>
+                {
+                    site.DestroyAttached();
+                    SRSingleton<SceneContext>.Instance.GadgetDirector.AddGadget((Gadget.Id)packet.Ident);
+                });
+                GameObject.FindObjectOfType<PlaceGadgetUI>()?.RebuildUI();
+            }
         }
 
         private static void OnGadgetSpend(PacketGadgetSpend packet, NetworkPlayer player)
@@ -724,9 +749,10 @@ namespace SRMultiplayer.Networking
                 if (model.HasAttached())
                 {
                     model.transform.GetComponent<GadgetSite>().DestroyAttached();
+                    GameObject.FindObjectOfType<PlaceGadgetUI>()?.RebuildUI();
                 }
             }
-            packet.SendToAllExcept(player);
+            packet.SendToAll(); // also to this player, who may have got another gadget there in the meantime
         }
         #endregion
 

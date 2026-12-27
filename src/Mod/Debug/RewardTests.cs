@@ -143,12 +143,11 @@ namespace SRMultiplayer.Debugging
                 case "gordofavorites": // the food each gordo in the world likes best
                     AutoTest.Out("gordofavorites " + string.Join(" | ", Globals.Gordos.Values.Select(g => $"{g.ID} {g.Gordo.name} {g.Gordo.slimeDefinition.Diet.EatMap.Select(e => e.eats).FirstOrDefault()} at {g.transform.position:F0} {g.Region?.Region.setId} gives={(g.Gordo.rewards.activeRewards == null ? "unset" : string.Join(",", g.Gordo.rewards.activeRewards.Select(r => r.name)))}")));
                     break;
-                case "place": // place SITE GADGET: put the gadget on the site and announce it, as a player does
+                case "place": // place SITE GADGET: put a new gadget on the site, in the site's window
                     {
-                        var site = Scene.GameModel.AllGadgetSites()[a[1]];
-                        var gadget = Parse<Gadget.Id>(a[2]);
-                        Scene.GameModel.InstantiateGadget(SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition(gadget).prefab, site);
-                        new PacketGadgetSpawn() { ID = a[1], Ident = (ushort)gadget, Rotation = site.attached.transform.eulerAngles.y }.Send();
+                        Scene.GadgetDirector.AddGadget(Parse<Gadget.Id>(a[2]));
+                        Scene.GameModel.AllGadgetSites()[a[1]].transform.GetComponent<GadgetSite>().Activate();
+                        UnityEngine.Object.FindObjectOfType<PlaceGadgetUI>().Place(Parse<Gadget.Id>(a[2]));
                         break;
                     }
                 case "bait": // bait SITE FOOD
