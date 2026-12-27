@@ -33,14 +33,15 @@ same_worlds() { # two names, parts to leave out: compares their worlds as they a
 ranch() { last host "ranch $1 " | grep -oE "$2=[^ ]*" | cut -d= -f2; } # cell, players|owner|asleep
 
 rm -f "$GAME"/SlimesTogetherStrong/*/"$GUEST2_ID".json*
-start guest2 -srmp-code $CODE -srmp-uuid $GUEST2_ID $LAG
-start_both $CODE $LAG
+start guest2 -srmp-code $CODE -srmp-uuid $GUEST2_ID -srmp-date 2026-07-03 $LAG # another day than for the host: other gordos would come
+start_both $CODE -srmp-date 2026-12-20 $LAG
 await guest2 'scene .* -> 2 ' 30 || exit 1
 
 # The host has a turret at the docks and is far away, so the ranch sleeps. One part of its world can't be sent and one plot can't be applied.
-send host "placeturret $DOCKS"$'\nsilomood\nbreak on\ntp -253.9 5 163.5'
+send host "placeturret $DOCKS"$'\nsilomood\nsecondlook PINK_SLIME\nsecondlook ROCK_SLIME\nslimelook PINK_SLIME 1\nslimelook ROCK_SLIME 1\nslimelook ROCK_SLIME 0\nbreak on\ntp -253.9 5 163.5'
 await host 'break on' 10
 sleep 1
+for n in guest guest2; do send $n $'secondlook PINK_SLIME\nsecondlook ROCK_SLIME'; done
 send guest $'version 9.9.9\njoin 127.0.0.1:'"$PORT $CODE"
 await guest 'Disconnected: Version mismatch: the host runs .*, you run 9.9.9' 15
 version=$(last guest 'version was ')
@@ -65,6 +66,7 @@ refused=(
   'GadgetRefineryAdd {"ID":60000,"Count":1}' 'GadgetRefineryAdd {"ID":4,"Count":-50}' 'GadgetFabricate {"ID":60000}' 'SpawnResourceWater {"PlotID":"","Amount":"NaN"}' "GadgetRotation {\"ID\":\"$DOCKS\",\"Rotation\":\"NaN\"}"
   'PediaUnlock {"IDs":[60000]}' 'WorldMapUnlock {"Zone":200}' 'WorldSelectPalette {"Type":0,"Pal":60000}' 'WorldSelectPalette {"Type":200,"Pal":0}'
   'WorldProgress {"Type":60000,"Amount":5}' 'WorldMailSend {"Type":200,"Key":"x"}' 'WorldFastForward {"FastForwardTill":1e300}' 'WorldFastForward {"FastForwardTill":"NaN"}'
+  'WorldSlimeLook {"Slime":60000,"Look":1}' 'WorldSlimeLook {"Slime":4,"Look":2}' 'WorldSlimeLook {"Slime":4,"Look":200}'
   'WorldSwitchActivate {"ID":"switch0397448800","State":200}' 'AccessDoorOpen {"ID":"door0093257359","State":200}' 'WorldDecorizerSetting {"ID":"decorizer0082177968","Selected":60000}'
   "LandPlotSiloSlot {\"ID\":\"$SILO\",\"ActivatorID\":0,\"Slot\":77}" "LandPlotUpgrade {\"ID\":\"$SILO\",\"Upgrade\":200}" "LandPlotSiloAmmoAdd {\"ID\":\"$SILO\",\"Count\":-5}"
   'LandPlotFeederSpeed {"ID":"plot1924356083","Speed":200}' 'PlayerPosition {"RegionSet":200}' 'PlayerTeleport {"ID":1,"RegionSet":200}' 'PlayerCurrency {"Adjust":1000,"Type":99}'

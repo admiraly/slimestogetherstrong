@@ -17,6 +17,7 @@ namespace SRMultiplayer.Packets
         public int Keys;
         public int Currency;
         public double WorldTime;
+        public double EndTime; // rush mode only, otherwise 0
         public Dictionary<ushort, int> Progress { get; set; }
         public GadgetsModel GadgetsModel { get; set; }
         public List<byte> MapUnlocks { get; set; }
@@ -26,6 +27,7 @@ namespace SRMultiplayer.Packets
         public List<ushort> PediaUnlocks { get; set; }
         public List<MailDirector.Mail> Mails { get; set; }
         public List<string> LemonTrees { get; set; }
+        public Dictionary<ushort, int> PlortsSold { get; set; } // they make up the bonus in rush mode
 
         public PacketWorldData() { }
         public PacketWorldData(NetIncomingMessage im) { Deserialize(im); }
@@ -149,6 +151,13 @@ namespace SRMultiplayer.Packets
             foreach(var tree in LemonTrees)
             {
                 om.Write(tree);
+            }
+
+            om.Write(PlortsSold.Count);
+            foreach (var plort in PlortsSold)
+            {
+                om.Write(plort.Key);
+                om.Write(plort.Value);
             }
         }
 
@@ -279,6 +288,13 @@ namespace SRMultiplayer.Packets
             for(int i = 0; i < count; i++)
             {
                 LemonTrees.Add(im.ReadString());
+            }
+
+            PlortsSold = new Dictionary<ushort, int>();
+            count = im.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                PlortsSold.Add(im.ReadUInt16(), im.ReadInt32());
             }
         }
     }

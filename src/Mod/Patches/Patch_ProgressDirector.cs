@@ -15,6 +15,7 @@ namespace SRMultiplayer.Patches
         static void Postfix(ProgressDirector __instance, ProgressDirector.ProgressType type)
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
+            if (Globals.IsClient && type.ToString().StartsWith("EXCHANGE_")) return; // how often a rancher's offer was picked: the host counts it when it takes the offer
 
             int progress = SRSingleton<SceneContext>.Instance.ProgressDirector.GetProgress(type);
 

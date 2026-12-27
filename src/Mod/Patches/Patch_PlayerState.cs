@@ -123,6 +123,20 @@ namespace SRMultiplayer.Patches
     }
 
     [HarmonyPatch(typeof(PlayerState))]
+    [HarmonyPatch("SetEndGameTime")]
+    class PlayerState_SetEndGameTime
+    {
+        static void Prefix(PlayerState __instance, out double __state) => __state = __instance.GetEndGameTime() ?? 0;
+
+        static void Postfix(double time, double __state)
+        {
+            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
+
+            new PacketWorldEndTime() { Added = time - __state }.Send();
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerState))]
     [HarmonyPatch("AddUpgrade")]
     class PlayerModel_AddUpgrade
     {

@@ -85,9 +85,12 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldMapUnlock: OnWorldMapUnlock(new PacketWorldMapUnlock(im), player); break;
                 case PacketType.WorldSwitchActivate: OnWorldSwitchActivate(new PacketWorldSwitchActivate(im), player); break;
                 case PacketType.WorldSelectPalette: OnWorldSelectPalette(new PacketWorldSelectPalette(im), player); break;
+                case PacketType.WorldSlimeLook: OnWorldSlimeLook(new PacketWorldSlimeLook(im)); break;
                 case PacketType.WorldDecorizerCleanup: OnWorldDecorizerCleanup(new PacketWorldDecorizerCleanup(im)); break;
                 case PacketType.WorldDecorizerSetting: OnWorldDecorizerSetting(new PacketWorldDecorizerSetting(im), player); break;
                 case PacketType.WorldMarketSold: OnWorldMarketSold(new PacketWorldMarketSold(im), player); break;
+                case PacketType.WorldEndTime: OnWorldEndTime(new PacketWorldEndTime(im), player); break;
+                case PacketType.WorldInstrument: OnWorldInstrument(new PacketWorldInstrument(im)); break;
                 case PacketType.WorldCredits: OnWorldCredits(new PacketWorldCredits(im), player); break;
                 case PacketType.WorldMailRead: OnWorldMailRead(new PacketWorldMailRead(im), player); break;
                 case PacketType.WorldMailSend: OnWorldMailSend(new PacketWorldMailSend(im), player); break;
@@ -133,6 +136,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.ExchangeTryAccept: OnExchangeTryAccept(new PacketExchangeTryAccept(im), player); break;
                 //Gordos
                 case PacketType.GordoEat: OnGordoEat(new PacketGordoEat(im), player); break;
+                case PacketType.EchoNoteGordo: OnEchoNoteGordo(new PacketEchoNoteGordo(im), player); break;
                 //Oasis
                 case PacketType.OasisLive: OnOasisLive(new PacketOasisLive(im), player); break;
                 //Others
@@ -299,6 +303,19 @@ namespace SRMultiplayer.Networking
                 packet.SendToAllExcept(player);
             }
         }
+
+        private static void OnEchoNoteGordo(PacketEchoNoteGordo packet, NetworkPlayer player)
+        {
+            var gordo = EchoNoteGordos.Find(packet.ID);
+            Require.That(gordo != null, $"no echo note gordo {packet.ID} today");
+            if (packet.Burst)
+            {
+                EchoNoteGordos.Give(gordo);
+                return;
+            }
+            EchoNoteGordos.Start(gordo);
+            packet.SendToAllExcept(player);
+        }
         #endregion
 
         #region Exchanges
@@ -339,16 +356,21 @@ namespace SRMultiplayer.Networking
         {
             Require.Known((ExchangeDirector.OfferType)packet.Type);
             foreach (var item in packet.Offer.requests.Concat(packet.Offer.rewards)) Require.Known(item.id);
+            bool daily = (ExchangeDirector.OfferType)packet.Type == ExchangeDirector.OfferType.GENERAL;
+            var picked = daily ? ProgressDirector.GetRancherProgressType(packet.Offer.rancherId) : default; // throws if there is no such rancher
+            var progress = SRSingleton<SceneContext>.Instance.ProgressDirector;
             if (SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers.TryGetValue((ExchangeDirector.OfferType)packet.Type, out var offer))
             {
                 packet.Offer = offer; // another player started one first: that one counts for everyone
                 packet.Send(player);
+                if (daily) new PacketWorldProgress() { Type = (ushort)picked, Amount = progress.GetProgress(picked) }.Send(player); // their game already counted the pick
                 return;
             }
 
-            if ((ExchangeDirector.OfferType)packet.Type == ExchangeDirector.OfferType.GENERAL)
+            if (daily)
             {
                 SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.pendingOfferRancherIds.Clear();
+                Globals.Announce(() => progress.AddProgress(picked));
             }
 
             SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers[(ExchangeDirector.OfferType)packet.Type] = packet.Offer;
@@ -834,7 +856,29 @@ namespace SRMultiplayer.Networking
         private static void OnWorldMarketSold(PacketWorldMarketSold packet, NetworkPlayer player)
         {
             Require.Between(packet.Count, 0, Require.MaxItems);
+            Require.Known((Identifiable.Id)packet.Ident);
             SRSingleton<SceneContext>.Instance.EconomyDirector.RegisterSold((Identifiable.Id)packet.Ident, packet.Count);
+            SRSingleton<SceneContext>.Instance.AchievementsDirector.AddToStat(AchievementsDirector.GameIdDictStat.PLORT_TYPES_SOLD, (Identifiable.Id)packet.Ident, packet.Count);
+            packet.SendToAllExcept(player);
+        }
+
+        private static void OnWorldEndTime(PacketWorldEndTime packet, NetworkPlayer player)
+        {
+            var state = SRSingleton<SceneContext>.Instance.PlayerState;
+            Require.That(state.GetEndGameTime().HasValue, "this world has no end");
+            Require.Between(packet.Added, 0, TimeDirector.SECS_PER_DAY); // the game gives half a day at a time
+            state.SetEndGameTime(state.GetEndGameTime().Value + packet.Added);
+            packet.SendToAllExcept(player);
+        }
+
+        private static void OnWorldInstrument(PacketWorldInstrument packet)
+        {
+            var director = SRSingleton<SceneContext>.Instance.InstrumentDirector;
+            var instrument = (InstrumentModel.Instrument)packet.Instrument;
+            Require.That(director.IsUnlocked(instrument), $"the party doesn't have the instrument {instrument}");
+            director.SelectInstrument(instrument);
+            packet.New = false;
+            packet.SendToAll(); // also to the one who chose, so that the last choice here counts for everyone
         }
 
         private static void OnWorldDecorizerSetting(PacketWorldDecorizerSetting packet, NetworkPlayer player)
@@ -864,7 +908,18 @@ namespace SRMultiplayer.Networking
             Require.Known((RanchDirector.PaletteType)packet.Type);
             Require.That(SRSingleton<SceneContext>.Instance.RanchDirector.paletteDict.ContainsKey((RanchDirector.Palette)packet.Pal), "no palette " + packet.Pal);
             SRSingleton<SceneContext>.Instance.GameModel.GetRanchModel().SelectPalette((RanchDirector.PaletteType)packet.Type, (RanchDirector.Palette)packet.Pal);
-            packet.SendToAllExcept(player);
+            packet.SendToAll(); // also to who sent it: when two choose at once, the last one here counts for everyone
+        }
+
+        private static void OnWorldSlimeLook(PacketWorldSlimeLook packet)
+        {
+            var director = SRSingleton<SceneContext>.Instance.SlimeAppearanceDirector;
+            var slime = director.SlimeDefinitions.GetSlimeByIdentifiableId((Identifiable.Id)packet.Slime);
+            var look = slime?.GetAppearanceForSet((SlimeAppearance.AppearanceSaveSet)packet.Look);
+            Require.That(look != null && director.IsAppearanceUnlocked(slime, look), $"no look {packet.Look} for {packet.Slime}");
+            director.UpdateChosenSlimeAppearance(slime, look);
+            packet.Chosen = true;
+            packet.SendToAll(); // as above
         }
 
         private static void OnWorldSwitchActivate(PacketWorldSwitchActivate packet, NetworkPlayer player)
@@ -1847,8 +1902,35 @@ namespace SRMultiplayer.Networking
                 GadgetsModel = SRSingleton<SceneContext>.Instance.GadgetDirector.model,
                 PediaUnlocks = SRSingleton<SceneContext>.Instance.PediaDirector.pediaModel.unlocked.Select(u => (ushort)u).ToList(),
                 Mails = SRSingleton<SceneContext>.Instance.MailDirector.model.allMail,
-                LemonTrees = Globals.LemonTrees
+                LemonTrees = Globals.LemonTrees,
+                EndTime = SRSingleton<SceneContext>.Instance.PlayerState.GetEndGameTime() ?? 0,
+                PlortsSold = SRSingleton<SceneContext>.Instance.AchievementsDirector.GetGameIdDictStat(AchievementsDirector.GameIdDictStat.PLORT_TYPES_SOLD).ToDictionary(p => (ushort)p.Key, p => p.Value)
             }.Send(player, NetDeliveryMethod.ReliableOrdered));
+
+            Try("send the holidays", player, () => // before the gordos, which it brings in
+            {
+                var world = SRSingleton<SceneContext>.Instance.GameModel;
+                new PacketWorldHolidays()
+                {
+                    PartyGordos = world.GetHolidayModel().eventGordos.Select(e => e.id).ToList(),
+                    EchoNoteGordos = world.GetHolidayModel().eventEchoNoteGordos.Select(e => e.id).ToList(),
+                    BurstEchoNoteGordos = world.AllEchoNoteGordos().Where(g => g.Value.state == EchoNoteGordoModel.State.POPPED).Select(g => g.Key).ToList(),
+                    Instruments = world.GetInstrumentModel().GetUnlockedInstruments().Select(i => i.ToString()).ToList(),
+                    Instrument = (short)world.GetInstrumentModel().GetCurrentlySelectedInstrument()
+                }.Send(player);
+            });
+
+            Try("send the slimes' looks", player, () =>
+            {
+                var looks = SRSingleton<SceneContext>.Instance.GameModel.GetAppearancesModel();
+                foreach (var slime in looks.unlocks)
+                {
+                    foreach (var look in slime.Value.Where(l => l != SlimeAppearance.AppearanceSaveSet.CLASSIC)) // what the guest's own world has
+                    {
+                        new PacketWorldSlimeLook() { Slime = (ushort)slime.Key, Look = (byte)look, Chosen = looks.selections[slime.Key] == look }.Send(player);
+                    }
+                }
+            });
 
             Try("send the decorizer", player, () => new PacketWorldDecorizer()
             {

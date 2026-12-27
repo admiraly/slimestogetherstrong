@@ -30,6 +30,7 @@ namespace SRMultiplayer.Debugging
             Part("offeredUpgrades", World.player.availUpgrades.Select(u => $"{u}"));
             Part("maps", World.player.unlockedZoneMaps.Select(z => $"{z}"));
             Part("palettes", World.ranch.selectedPalettes.Select(p => $"{p.Key}={p.Value}"));
+            Part("looks", World.GetAppearancesModel().unlocks.Select(l => $"{l.Key}={World.GetAppearancesModel().selections[l.Key]}/{string.Join("+", l.Value.OrderBy(s => s))}"));
             Part("blueprints", gadgets.blueprints.Select(g => $"{g}"));
             Part("gadgets", gadgets.gadgets.Select(g => $"{g.Key}={g.Value}"));
             Part("refinery", gadgets.craftMatCounts.Select(g => $"{g.Key}={g.Value}"));
@@ -38,6 +39,9 @@ namespace SRMultiplayer.Debugging
             Part("plots", World.AllLandPlots().Select(p => $"{p.Key}={Describe(p.Value)}"));
             Part("sites", World.AllGadgetSites().Where(s => s.Value.HasAttached()).Select(s => $"{s.Key}={Describe(s.Value.attached)}"));
             Part("gordos", World.AllGordos().Where(g => g.Value.HasPopped() || g.Value.gameObj.activeSelf).Select(g => $"{g.Key}={g.Value.gordoEatenCount}/{string.Join("+", g.Value.fashions)}"));
+            Part("holidays", World.GetHolidayModel().eventGordos.Select(e => e.id).Concat(World.GetHolidayModel().eventEchoNoteGordos.Select(e => e.id)).Concat(World.AllEchoNoteGordos().Where(g => g.Value.gameObject.activeSelf).Select(g => $"{g.Key}={g.Value.state}")));
+            Part("instruments", World.GetInstrumentModel().GetUnlockedInstruments().Select(i => $"{i}").Concat(new[] { "chosen=" + World.GetInstrumentModel().GetCurrentlySelectedInstrument() }));
+            Part("sold", scene.AchievementsDirector.GetGameIdDictStat(AchievementsDirector.GameIdDictStat.PLORT_TYPES_SOLD).Select(p => $"{p.Key}={p.Value}"));
             Part("doors", World.AllDoors().Select(d => $"{d.Key}={d.Value.state}"));
             Part("puzzles", World.AllSlots().Select(p => $"{p.Key}={p.Value.filled}"));
             Part("switches", World.AllSwitches().Select(s => $"{s.Key}={s.Value.state}"));

@@ -125,5 +125,10 @@
         WorldDecorizerCleanup,
         WorldKeyPickup,
         WorldSlimeGateOpen,
+        WorldSlimeLook,
+        WorldEndTime,
+        WorldHolidays,
+        WorldInstrument,
+        EchoNoteGordo,
     }
 }

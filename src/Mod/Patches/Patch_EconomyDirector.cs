@@ -17,14 +17,11 @@ namespace SRMultiplayer.Patches
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
 
-            if (Globals.IsClient)
+            new PacketWorldMarketSold()
             {
-                new PacketWorldMarketSold()
-                {
-                    Ident = (ushort)id,
-                    Count = count
-                }.Send();
-            }
+                Ident = (ushort)id,
+                Count = count
+            }.Send();
         }
     }
 

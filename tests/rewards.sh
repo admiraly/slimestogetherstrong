@@ -171,6 +171,57 @@ race() { # the guest races and the host isn't at the start (nor is the guest: th
   expect 'and that it ended' "$(ask host 'generator qseg1697547952')" 'qseg1697547952 COOLDOWN'
 }
 
+looks() { # belongs to the world, like the ranch's colours: whoever chooses, the slimes look the same for both
+  send host 'secondlook PINK_SLIME'; send guest 'secondlook PINK_SLIME'
+  send host 'slimelook PINK_SLIME 1'; settle 0.5
+  expect_both 'after the host chose a look' 'slimelook PINK_SLIME' 'PINK_SLIME SECRET_STYLE of CLASSIC,SECRET_STYLE, exist 2'
+  send guest 'slimelook PINK_SLIME 0'; settle 0.5
+  expect_both 'after the guest chose the old one' 'slimelook PINK_SLIME' 'PINK_SLIME CLASSIC of CLASSIC,SECRET_STYLE, exist 2'
+  at_once 'slimelook PINK_SLIME 1' 'slimelook PINK_SLIME 1'; at_once 'slimelook PINK_SLIME 0' 'slimelook PINK_SLIME 1'; settle 0.5
+  same 'after both chose at once' "$(ask host 'slimelook PINK_SLIME')" "$(ask guest 'slimelook PINK_SLIME')"
+}
+
+notes() { # the gordos of late December that burst when a player comes near (join.sh has PCs with different dates)
+  local at before instruments
+  expect_both "the gordo of the host's day" 'notes gordoEchoNote6' 'gordoEchoNote6 NOT_POPPED there=True body=True way=False notes=0 instruments='
+  expect_both "the gordo of another day" 'notes gordoEchoNote2' 'gordoEchoNote2 NOT_POPPED there=False'
+  at=$(ask host 'notesat gordoEchoNote6')
+  go host "$RANCH"; go guest "$at"; sleep 15; settle 1
+  before=$(ask host 'notes gordoEchoNote6')
+  [[ $before =~ POPPED\ there=True\ .*\ notes=([1-9][0-9]*)\ instruments=[A-Z] && $before != *NOT_POPPED* ]] && echo "ok   it burst: $before" || fail "it burst: $before"
+  local notes=${BASH_REMATCH[1]:-0}
+  expect 'the same for the guest, who sees the way back to the ranch' "$(ask guest 'notes gordoEchoNote6')" "$(sed 's/body=[A-Za-z]* way=[A-Za-z]*/body=False way=True/' <<<"$before")"
+
+  # Both come near at once.
+  send host 'notesday gordoEchoNote8'; send guest 'notesday gordoEchoNote8'; settle 0
+  at=$(ask host 'notesat gordoEchoNote8')
+  at_once "tp $at" "tp $at"; sleep 15; settle 1
+  before=$(ask host 'notes gordoEchoNote8'); echo "     $before"
+  expect 'the same for the guest' "$(ask guest 'notes gordoEchoNote8')" "$before"
+  instruments=$(grep -o '[^=]*$' <<<"$before" | tr ',' '\n' | wc -l)
+  expect 'both came near at once: instruments' "$instruments" 2
+  same 'errors about the gordos' "$(grep -c 'Could not handle packet \(EchoNote\|WorldInstr\)' "$RUN/host/player.log")" 0
+
+  send guest 'instrument next'; settle 0.5
+  same 'the instrument the guest chose' "$(ask host instrument)" "$(ask guest instrument)"
+}
+
+rush() { # rush mode's extra time comes to both, whoever opens the crate, and only one pick of an offer counts
+  local before
+  go host "$RANCH"; go guest "$RANCH"; settle 1
+  ask host 'timeleft 900' >/dev/null; ask guest 'timeleft 900' >/dev/null
+  send host 'offer GENERAL DEEP_BRINE_CRAFT 1 TIME_EXTENSION_12H 1'; settle 0.5
+  send guest "handin $EXCHANGE DEEP_BRINE_CRAFT"; settle 2
+  expect_both 'seconds more until the end' timeleft 43200
+
+  before=$(ask host 'progress EXCHANGE_THORA') before=${before#* }
+  at_once 'pick thora' 'pick thora'; settle 0.5
+  expect_both 'both picked an offer of the same rancher' 'progress EXCHANGE_THORA' "EXCHANGE_THORA $((before + 1))"
+  send guest 'offerclear GENERAL'; send host 'offerdrop'; settle 0.5
+  send guest 'pick thora'; settle 0.5
+  expect_both 'the guest picked the next one' 'progress EXCHANGE_THORA' "EXCHANGE_THORA $((before + 2))"
+}
+
 nutcracker() {
   go host "$NUTS"; go guest "$NUTS"; settle 3
   look "$NUTS" KOOKADOBA_FRUIT
@@ -219,8 +270,8 @@ solo() { # single player: the host stops hosting and does it all alone
   alone 'fruit from a nut' "new $NEAR $ITEM" 5
 }
 
-start_both ABCDEFGH "$@"
+start_both ABCDEFGH -srmp-date 2026-12-20 "$@"
 join
 settle 2
-for part in ${STS_PARTS:-exchange ogden gordos keys snares echonet decorizer race nutcracker solo}; do echo "--- $part"; $part; done
+for part in ${STS_PARTS:-exchange ogden gordos keys snares echonet decorizer looks notes rush race nutcracker solo}; do echo "--- $part"; $part; done
 finish

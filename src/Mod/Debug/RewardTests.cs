@@ -55,11 +55,43 @@ namespace SRMultiplayer.Debugging
                         new PacketExchangeOffer() { Type = (byte)type, Offer = offer }.Send();
                         break;
                     }
+                case "pick": // pick RANCHER: choose this one's daily offer on the exchange's screen
+                    Exchange.SelectDailyOffer(a[1], false);
+                    break;
+                case "offerdrop": // the host's daily offer runs out
+                    Exchange.ClearOffer(ExchangeDirector.OfferType.GENERAL);
+                    break;
                 case "handin": // handin ACCEPTOR ITEM [COUNT]: shoot new items into the acceptor's trigger
                     {
                         var acceptor = Globals.ExchangeAcceptors[int.Parse(a[1])];
                         for (int i = 0; i < (a.Length > 3 ? int.Parse(a[3]) : 1); i++)
                             acceptor.Acceptor.OnTriggerEnter(Spawn(a[2], acceptor.transform.position + Vector3.up * 5f));
+                        break;
+                    }
+                case "secondlook": // secondlook SLIME: a copy of its look takes the place of the one from the DLC, which test games don't have; also in the menu
+                    {
+                        var slime = SRSingleton<GameContext>.Instance.SlimeDefinitions.GetSlimeByIdentifiableId(Parse<Identifiable.Id>(a[1]));
+                        var copy = UnityEngine.Object.Instantiate(slime.Appearances.First());
+                        copy.SaveSet = SlimeAppearance.AppearanceSaveSet.SECRET_STYLE;
+                        slime.AppearancesDynamic.Add(copy);
+                        if (Globals.GameLoaded) Scene.SlimeAppearanceDirector.RegisterDependentAppearances(slime, copy);
+                        break;
+                    }
+                case "slimelook": // slimelook SLIME [NUMBER]: unlock this look and choose it, as on the Slimepedia's page for looks; prints the looks it has
+                    {
+                        var looks = Scene.SlimeAppearanceDirector;
+                        var slime = looks.SlimeDefinitions.GetSlimeByIdentifiableId(Parse<Identifiable.Id>(a[1]));
+                        if (a.Length > 2)
+                        {
+                            looks.UnlockAppearance(slime, slime.Appearances.ElementAt(int.Parse(a[2])));
+                            var page = UnityEngine.Object.Instantiate(Resources.FindObjectsOfTypeAll<SlimeAppearanceUI>().First().slimeAppearanceCarouselPrefab);
+                            var carousel = page.GetComponentInChildren<SlimeAppearanceCarousel>();
+                            carousel.onSlimeAppearanceConfirmed += looks.UpdateChosenSlimeAppearance;
+                            carousel.ShowSlime(slime);
+                            carousel.ConfirmSlimeAppearance(int.Parse(a[2]));
+                            UnityEngine.Object.Destroy(page);
+                        }
+                        AutoTest.Out($"slimelook {a[1]} {looks.GetChosenSlimeAppearance(slime).SaveSet} of {string.Join(",", looks.GetUnlockedAppearances(slime).Select(l => l.SaveSet).OrderBy(l => l))}, exist {slime.Appearances.Count()}");
                         break;
                     }
                 case "watch": // start counting what appears in the world
@@ -191,6 +223,28 @@ namespace SRMultiplayer.Debugging
                         else AutoTest.Out($"gate {a[1]} {gate.gateDoor.CurrState}");
                         break;
                     }
+                case "notes": // notes GORDO: whether this echo note gordo has burst, what is shown of it, the notes in the world and the instruments the party has
+                    {
+                        var gordo = Scene.GameModel.GetEchoNoteGordoModel(a[1]).gameObject.GetComponent<EchoNoteGordo>();
+                        AutoTest.Out($"notes {gordo.id} {gordo.model.state} there={gordo.gameObject.activeSelf}" + (!gordo.gameObject.activeSelf ? "" : $" body={gordo.gordo.activeSelf} way={gordo.ring.activeSelf} notes={Scene.GameModel.AllActors().Values.Count(m => Identifiable.IsEchoNote(m.ident))} instruments={string.Join(",", Scene.InstrumentDirector.GetUnlockedInstruments().OrderBy(i => i))}"));
+                        break;
+                    }
+                case "notesat": // notesat GORDO: where it is
+                    AutoTest.Out($"notesat {Num(Scene.GameModel.GetEchoNoteGordoModel(a[1]).gameObject.GetComponent<EchoNoteGordo>().gordo.transform.position)}");
+                    break;
+                case "notesday": // notesday GORDO: this gordo is there today, too; not announced
+                    Scene.GameModel.GetHolidayModel().eventEchoNoteGordos.Add(HolidayModel.EventEchoNoteGordo.INSTANCES.First(e => e.objectId == a[1]));
+                    Scene.GameModel.GetEchoNoteGordoModel(a[1]).Activate(true);
+                    break;
+                case "instrument": // instrument [next]: the one the echo notes sound like; next: press the ranch's button for it
+                    if (a.Length > 1) Scene.InstrumentDirector.SelectNextInstrument();
+                    AutoTest.Out($"instrument {Scene.GameModel.GetInstrumentModel().GetCurrentlySelectedInstrument()}");
+                    break;
+                case "timeleft": // timeleft [HOURS]: until a rush mode world ends; with a number, make this world end then, not announced
+                    if (a.Length > 1) Scene.PlayerState.model.endGameTime = Math.Round(Scene.TimeDirector.HoursFromNow(float.Parse(a[1])));
+                    AutoTest.Out($"timeleft {Scene.PlayerState.GetEndGameTime() - s_End:0}");
+                    s_End = Scene.PlayerState.GetEndGameTime() ?? 0;
+                    break;
                 case "progress":
                     AutoTest.Out($"progress {a[1]} {Scene.ProgressDirector.GetProgress(Parse<ProgressDirector.ProgressType>(a[1]))}");
                     break;
@@ -199,6 +253,10 @@ namespace SRMultiplayer.Debugging
             }
             return true;
         }
+
+        private static double s_End;
+
+        private static string Num(Vector3 v) => FormattableString.Invariant($"{v.x:0.0} {v.y:0.0} {v.z:0.0}");
 
         private static IEnumerator AwaitMark(string text)
         {

@@ -85,6 +85,8 @@ namespace SRMultiplayer
             var protocol = Arg(args, "-srmp-protocol");
             if (protocol != null) Globals.ProtocolNumber = int.Parse(protocol);
             UPnP = args.Contains("-srmp-upnp");
+            var date = Arg(args, "-srmp-date"); // YYYY-MM-DD: the day the game takes for today, for the gordos that only come on some days
+            if (date != null) SceneManager.activeSceneChanged += (from, to) => SRSingleton<SystemContext>.Instance.DateProvider = new DebugDateProvider(DateTime.Parse(date, System.Globalization.CultureInfo.InvariantCulture));
 #endif
             m_HostPort = Arg(args, "-srmp-host");
             m_Save = Arg(args, "-srmp-save");

@@ -1,4 +1,5 @@
 using DG.Tweening;
+using HarmonyLib;
 using Lidgren.Network;
 using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Regions;
@@ -84,6 +85,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldMapUnlock: OnWorldMapUnlock(new PacketWorldMapUnlock(im)); break;
                 case PacketType.WorldSwitchActivate: OnWorldSwitchActivate(new PacketWorldSwitchActivate(im)); break;
                 case PacketType.WorldSelectPalette: OnWorldSelectPalette(new PacketWorldSelectPalette(im)); break;
+                case PacketType.WorldSlimeLook: OnWorldSlimeLook(new PacketWorldSlimeLook(im)); break;
                 case PacketType.WorldSwitches: OnWorldSwitches(new PacketWorldSwitches(im)); break;
                 case PacketType.WorldDecorizer: OnWorldDecorizer(new PacketWorldDecorizer(im)); break;
                 case PacketType.WorldDecorizerSetting: OnWorldDecorizerSetting(new PacketWorldDecorizerSetting(im)); break;
@@ -963,8 +965,16 @@ namespace SRMultiplayer.Networking
 
                     model.Init();
                     model.NotifyParticipants();
+                    if (model.HasPopped()) model.SetGameObjectActive(false); // a party gordo only looks when its area loads
                 }
             });
+        }
+
+        private static void OnEchoNoteGordo(PacketEchoNoteGordo packet)
+        {
+            var gordo = EchoNoteGordos.Find(packet.ID);
+            if (gordo == null) return;
+            if (packet.Burst) EchoNoteGordos.Finish(gordo); else EchoNoteGordos.Start(gordo);
         }
         #endregion
 
@@ -1138,6 +1148,16 @@ namespace SRMultiplayer.Networking
             SRSingleton<SceneContext>.Instance.GameModel.GetRanchModel().SelectPalette((RanchDirector.PaletteType)packet.Type, (RanchDirector.Palette)packet.Pal);
         }
 
+        private static void OnWorldSlimeLook(PacketWorldSlimeLook packet)
+        {
+            var director = SRSingleton<SceneContext>.Instance.SlimeAppearanceDirector;
+            var slime = director.SlimeDefinitions.GetSlimeByIdentifiableId((Identifiable.Id)packet.Slime);
+            var look = slime?.GetAppearanceForSet((SlimeAppearance.AppearanceSaveSet)packet.Look);
+            if (look == null) return; // from a mod or DLC this player doesn't have
+            director.UnlockAppearance(slime, look);
+            if (packet.Chosen) director.UpdateChosenSlimeAppearance(slime, look);
+        }
+
         private static void OnWorldSwitchActivate(PacketWorldSwitchActivate packet)
         {
             if (SRSingleton<SceneContext>.Instance.GameModel.AllSwitches().TryGetValue(packet.ID, out MasterSwitchModel model))
@@ -1193,8 +1213,64 @@ namespace SRMultiplayer.Networking
             SRSingleton<SceneContext>.Instance.TimeDirector.worldModel.worldTime = packet.Time;
         }
 
+        private static void OnWorldMarketSold(PacketWorldMarketSold packet)
+        {
+            SRSingleton<SceneContext>.Instance.AchievementsDirector.AddToStat(AchievementsDirector.GameIdDictStat.PLORT_TYPES_SOLD, (Identifiable.Id)packet.Ident, packet.Count);
+        }
+
+        private static void OnWorldEndTime(PacketWorldEndTime packet)
+        {
+            var state = SRSingleton<SceneContext>.Instance.PlayerState;
+            state.SetEndGameTime(state.GetEndGameTime().Value + packet.Added);
+        }
+
+        private static void OnWorldInstrument(PacketWorldInstrument packet)
+        {
+            var director = SRSingleton<SceneContext>.Instance.InstrumentDirector;
+            if (packet.New) director.UnlockInstrument((InstrumentModel.Instrument)packet.Instrument);
+            else director.SelectInstrument((InstrumentModel.Instrument)packet.Instrument);
+        }
+
+        /// <summary>The game picks these by this PC's date when the world loads. The host's may have loaded yesterday, or be in another time zone.</summary>
+        private static void OnWorldHolidays(PacketWorldHolidays packet)
+        {
+            var world = SRSingleton<SceneContext>.Instance.GameModel;
+            var holidays = world.GetHolidayModel();
+            foreach (var gordo in holidays.eventGordos.Where(e => !packet.PartyGordos.Contains(e.id)).ToList())
+            {
+                holidays.eventGordos.Remove(gordo);
+                world.GetGordoModel(gordo.objectId)?.SetGameObjectActive(false);
+            }
+            ApplyEach(HolidayModel.EventGordo.INSTANCES.Where(e => packet.PartyGordos.Contains(e.id) && holidays.eventGordos.Add(e)), e => "party gordo " + e.id, gordo =>
+            {
+                world.GetGordoModel(gordo.objectId)?.EventGordoActivate(true);
+            });
+
+            holidays.eventEchoNoteGordos.Clear();
+            holidays.eventEchoNoteGordos.UnionWith(HolidayModel.EventEchoNoteGordo.INSTANCES.Where(e => packet.EchoNoteGordos.Contains(e.id)));
+            ApplyEach(world.AllEchoNoteGordos(), g => "echo note gordo " + g.Key, gordo =>
+            {
+                gordo.Value.state = packet.BurstEchoNoteGordos.Contains(gordo.Key) ? EchoNoteGordoModel.State.POPPED : EchoNoteGordoModel.State.NOT_POPPED;
+                gordo.Value.gameObject.SetActive(false);
+                gordo.Value.gameObject.SetActive(EchoNoteGordos.Find(gordo.Key) != null);
+            });
+
+            Apply("instruments", () =>
+            {
+                var director = SRSingleton<SceneContext>.Instance.InstrumentDirector;
+                foreach (var instrument in packet.Instruments) director.model.UnlockInstrument((InstrumentModel.Instrument)Enum.Parse(typeof(InstrumentModel.Instrument), instrument));
+                if (packet.Instrument >= 0) director.SelectInstrument((InstrumentModel.Instrument)packet.Instrument);
+                ((InstrumentDirector.OnInstrumentUnlockedDelegate)AccessTools.Field(typeof(InstrumentDirector), "onInstrumentUnlocked").GetValue(director)).Invoke(); // shows the ranch's instrument changer
+            });
+        }
+
         private static void OnWorldData(PacketWorldData packet)
         {
+            if (packet.EndTime != 0) Apply("the time left", () => SRSingleton<SceneContext>.Instance.PlayerState.SetEndGameTime(packet.EndTime));
+            foreach (var plort in packet.PlortsSold)
+            {
+                SRSingleton<SceneContext>.Instance.AchievementsDirector.AddToStat(AchievementsDirector.GameIdDictStat.PLORT_TYPES_SOLD, (Identifiable.Id)plort.Key, plort.Value);
+            }
             SRSingleton<SceneContext>.Instance.GameModel.player.SetKeys(packet.Keys);
             SRSingleton<SceneContext>.Instance.GameModel.player.SetCurrency(packet.Currency);
             UnconfirmedCurrency = 0;
