@@ -8,6 +8,9 @@ using SRMultiplayer.Packets;
 
 public class ChatUI : SRSingleton<ChatUI>
 {
+    public const int MaxInputLength = 200;
+    private const int MaxLineLength = Settings.MaxUsernameLength + 2 + MaxInputLength; // "name: message"
+
     private bool openChat;
     private string message;
     private List<ChatMessage> messages = new List<ChatMessage>();
@@ -78,7 +81,7 @@ public class ChatUI : SRSingleton<ChatUI>
 
             //add display for text input area
             GUI.SetNextControlName("ChatInput");
-            message = GUILayout.TextField(message);
+            message = GUILayout.TextField(message, MaxInputLength);
             GUILayout.EndArea();
 
             //focus the input
@@ -145,10 +148,13 @@ public class ChatUI : SRSingleton<ChatUI>
     /// <param name="message">Message to display</param>
     public void AddChatMessage(string message)
     {
-        messages.Add(new ChatMessage(wrapString(message, maxWidth)));
+        messages.Add(new ChatMessage(Shorten(message, MaxLineLength)));
         if (messages.Count > MaxMessages) messages.RemoveAt(0);
         chatScroll = new Vector2(0, 100000);
     }
+
+    public static string Shorten(string text, int maxLength) => text.Length <= maxLength ? text : text.Substring(0, maxLength);
+
     /// <summary>
     /// Trigger a full clear of the chat
     /// </summary>
@@ -168,61 +174,7 @@ public class ChatUI : SRSingleton<ChatUI>
         GUI.FocusControl("ChatInput");
     }
 
-    /// <summary>
-    /// Create the wrapped string to display in the chat box
-    /// </summary>
-    /// <param name="msg">Message to display</param>
-    /// <param name="width">Width of the chat box</param>
-    /// <returns></returns>
-    string wrapString(string msg, int width)
-    {
-        string[] words = msg.Split(" "[0]);
-        string retVal = ""; //returning string 
-        string NLstr = "";  //leftover string on new line
-        for (int index = 0; index < words.Length; index++)
-        {
-            string word = words[index].Trim();
-            //if word exceeds width
-            if (words[index].Length >= width + 2)
-            {
-                string[] temp = new string[5];
-                int i = 0;
-                while (words[index].Length > width)
-                { //word exceeds width, cut it at widrh
-                    temp[i] = words[index].Substring(0, width) + "\n"; //cut the word at width
-                    words[index] = words[index].Substring(width);     //keep remaining word
-                    i++;
-                    if (words[index].Length <= width)
-                    { //the balance is smaller than width
-                        temp[i] = words[index];
-                        NLstr = temp[i];
-                    }
-                }
-                retVal += "\n";
-                for (int x = 0; x < i + 1; x++)
-                { //loops through temp array
-                    retVal = retVal + temp[x];
-                }
-            }
-            else if (index == 0)
-            {
-                retVal = words[0];
-                NLstr = retVal;
-            }
-            else if (index > 0)
-            {
-                if (NLstr.Length + words[index].Length <= width)
-                {
-                    retVal = retVal + " " + words[index];
-                    NLstr = NLstr + " " + words[index]; //add the current line length
-                }
-                else if (NLstr.Length + words[index].Length > width)
-                {
-                    retVal = retVal + "\n" + words[index];
-                    NLstr = words[index]; //reset the line length
-                }
-            }
-        }
-        return retVal;
-    }
+#if DEBUG
+    internal string LastMessageForTests() => messages[messages.Count - 1].Text;
+#endif
 }

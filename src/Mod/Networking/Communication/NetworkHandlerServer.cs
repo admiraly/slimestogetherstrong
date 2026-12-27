@@ -1575,7 +1575,7 @@ namespace SRMultiplayer.Networking
         #region Players
         private static void OnPlayerChat(PacketPlayerChat packet, NetworkPlayer player)
         {
-            packet.message = player.Username + ": " + packet.message;
+            packet.message = player.Username + ": " + ChatUI.Shorten(packet.message, ChatUI.MaxInputLength);
             packet.SendToAll();
 
             ChatUI.Instance.AddChatMessage(packet.message);
