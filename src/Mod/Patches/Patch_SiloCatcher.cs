@@ -46,7 +46,7 @@ namespace SRMultiplayer.Patches
                 plotid = instance.storageDecorizer.id;
             else if (instance.type == SiloCatcher.Type.VIKTOR_STORAGE)
                 plotid = instance.storageGlitch.id;
-            else if (instance.type == SiloCatcher.Type.SILO_OUTPUT_ONLY || instance.type == SiloCatcher.Type.SILO_DEFAULT)
+            else // the storage and the refinery announce it themselves
             {
                 return;
             }

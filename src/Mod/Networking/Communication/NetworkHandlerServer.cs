@@ -101,7 +101,8 @@ namespace SRMultiplayer.Networking
                 //gadgets
                 case PacketType.GadgetRemove: OnGadgetRemove(new PacketGadgetRemove(im), player); break;
                 case PacketType.GadgetRotation: OnGadgetRotation(new PacketGadgetRotation(im), player); break;
-                case PacketType.GadgetRefinerySpend: OnGadgetRefinerySpend(new PacketGadgetRefinerySpend(im), player); break;
+                case PacketType.GadgetRefineryAdd: OnGadgetRefineryAdd(new PacketGadgetRefineryAdd(im), player); break;
+                case PacketType.GadgetFabricate: OnGadgetFabricate(new PacketGadgetFabricate(im), player); break;
                 case PacketType.GadgetAdd: OnGadgetAdd(new PacketGadgetAdd(im), player); break;
                 case PacketType.GadgetAddBlueprint: OnGadgetAddBlueprint(new PacketGadgetAddBlueprint(im), player); break;
                 case PacketType.GadgetSpend: OnGadgetSpend(new PacketGadgetSpend(im), player); break;
@@ -641,21 +642,34 @@ namespace SRMultiplayer.Networking
             packet.SendToAllExcept(player);
         }
 
-        private static void OnGadgetRefinerySpend(PacketGadgetRefinerySpend packet, NetworkPlayer player)
+        private static void OnGadgetRefineryAdd(PacketGadgetRefineryAdd packet, NetworkPlayer player)
         {
-            foreach (var data in packet.Amounts)
-            {
-                Require.Known((Identifiable.Id)data.Key);
-                Require.Between(data.Value, 0, Require.MaxItems);
-            }
-            foreach (var data in packet.Amounts)
-            {
-                var id = (Identifiable.Id)data.Key;
-                var gadgets = SRSingleton<SceneContext>.Instance.GadgetDirector;
-                gadgets.model.craftMatCounts[id] = Math.Max(0, gadgets.GetRefineryCount(id) - data.Value);
-            }
+            Require.Known((Identifiable.Id)packet.ID);
+            Require.Between(packet.Count, 0, Require.MaxItems);
+            SRSingleton<SceneContext>.Instance.GadgetDirector.AddToRefinery((Identifiable.Id)packet.ID, packet.Count, true);
             GameObject.FindObjectOfType<RefineryUI>()?.Rebuild();
             packet.SendToAllExcept(player);
+        }
+
+        private static void OnGadgetFabricate(PacketGadgetFabricate packet, NetworkPlayer player)
+        {
+            Require.Known((Gadget.Id)packet.ID);
+            var director = SRSingleton<SceneContext>.Instance.GadgetDirector;
+            var definition = SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition((Gadget.Id)packet.ID);
+            Globals.Announce(() =>
+            {
+                packet.Made = director.CanAddGadget(definition) && director.TryToSpendFromRefinery(definition.craftCosts);
+                if (packet.Made)
+                {
+                    director.AddGadget(definition.id);
+                    if (definition.buyInPairs)
+                    {
+                        director.AddGadget(definition.id);
+                    }
+                }
+            });
+            GameObject.FindObjectOfType<RefineryUI>()?.Rebuild();
+            packet.Send(player);
         }
 
         private static void OnGadgetRotation(PacketGadgetRotation packet, NetworkPlayer player)
@@ -1310,10 +1324,6 @@ namespace SRMultiplayer.Networking
             var id = (Identifiable.Id)packet.Ident;
             switch (type)
             {
-                case SiloCatcher.Type.REFINERY:
-                    SRSingleton<SceneContext>.Instance.GadgetDirector.AddToRefinery(id);
-                    GameObject.FindObjectOfType<RefineryUI>()?.Rebuild();
-                    break;
                 case SiloCatcher.Type.DECORIZER:
                     SRSingleton<SceneContext>.Instance.GameModel.decorizer.Add(id);
                     break;

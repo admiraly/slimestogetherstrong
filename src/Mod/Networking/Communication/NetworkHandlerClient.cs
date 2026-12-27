@@ -113,6 +113,8 @@ namespace SRMultiplayer.Networking
                 case PacketType.GadgetRemove: OnGadgetRemove(new PacketGadgetRemove(im)); break;
                 case PacketType.GadgetRotation: OnGadgetRotation(new PacketGadgetRotation(im)); break;
                 case PacketType.GadgetRefinerySpend: OnGadgetRefinerySpend(new PacketGadgetRefinerySpend(im)); break;
+                case PacketType.GadgetRefineryAdd: OnGadgetRefineryAdd(new PacketGadgetRefineryAdd(im)); break;
+                case PacketType.GadgetFabricate: OnGadgetFabricate(new PacketGadgetFabricate(im)); break;
                 case PacketType.GadgetAdd: OnGadgetAdd(new PacketGadgetAdd(im)); break;
                 case PacketType.GadgetAddBlueprint: OnGadgetAddBlueprint(new PacketGadgetAddBlueprint(im)); break;
                 case PacketType.GadgetSpend: OnGadgetSpend(new PacketGadgetSpend(im)); break;
@@ -783,6 +785,38 @@ namespace SRMultiplayer.Networking
                 }
             }
             GameObject.FindObjectOfType<RefineryUI>()?.Rebuild();
+        }
+
+        private static void OnGadgetRefineryAdd(PacketGadgetRefineryAdd packet)
+        {
+            SRSingleton<SceneContext>.Instance.GadgetDirector.AddToRefinery((Identifiable.Id)packet.ID, packet.Count, true);
+            GameObject.FindObjectOfType<RefineryUI>()?.Rebuild();
+        }
+
+        private static void OnGadgetFabricate(PacketGadgetFabricate packet)
+        {
+            if (packet.Made)
+            {
+                SRSingleton<SceneContext>.Instance.AchievementsDirector.AddToStat(AchievementsDirector.GameIntStat.FABRICATED_GADGETS, 1);
+            }
+            var ui = GameObject.FindObjectOfType<FabricateGadgetUI>();
+            if (ui == null)
+            {
+                return;
+            }
+            if (packet.Made)
+            {
+                ui.ClearStatus();
+                ui.PlayPurchaseCue();
+                ui.purchaseUI.PlayPurchaseFX();
+                ui.purchaseUI.Rebuild(false);
+            }
+            else // another player was faster
+            {
+                var definition = SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition((Gadget.Id)packet.ID);
+                ui.PlayErrorCue();
+                ui.Error(SRSingleton<SceneContext>.Instance.GadgetDirector.CanAddGadget(definition) ? FabricateGadgetUI.ERR_INSUF_CRAFT_RESOURCES : FabricateGadgetUI.ERR_CANNOT_ADD_GADGET);
+            }
         }
 
         private static void OnGadgetRotation(PacketGadgetRotation packet)
@@ -1508,10 +1542,6 @@ namespace SRMultiplayer.Networking
             var id = (Identifiable.Id)packet.Ident;
             switch (type)
             {
-                case SiloCatcher.Type.REFINERY:
-                    SRSingleton<SceneContext>.Instance.GadgetDirector.AddToRefinery(id);
-                    GameObject.FindObjectOfType<RefineryUI>()?.Rebuild();
-                    break;
                 case SiloCatcher.Type.DECORIZER:
                     SRSingleton<SceneContext>.Instance.GameModel.decorizer.Add(id);
                     break;

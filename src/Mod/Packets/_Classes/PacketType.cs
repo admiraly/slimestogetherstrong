@@ -117,6 +117,8 @@
         PlayerVacpack,
         PlayerTeleport,
         LandPlotSiloTake,
+        GadgetRefineryAdd,
+        GadgetFabricate,
         SpawnResources,
         SpawnResourceWater,
     }

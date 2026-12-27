@@ -58,6 +58,43 @@ namespace SRMultiplayer.Patches
     }
 
     [HarmonyPatch(typeof(GadgetDirector))]
+    [HarmonyPatch("AddToRefinery", new Type[] { typeof(Identifiable.Id), typeof(int), typeof(bool) })]
+    class GadgetDirector_AddToRefinery
+    {
+        static void Postfix(Identifiable.Id id, int __result)
+        {
+            if (!Globals.IsMultiplayer || Globals.HandlePacket || __result <= 0) return;
+
+            new PacketGadgetRefineryAdd()
+            {
+                ID = (ushort)id,
+                Count = __result
+            }.Send();
+        }
+    }
+
+    /// <summary>A guest asks the host to fabricate: another player may be spending the same materials at the same moment.</summary>
+    [HarmonyPatch(typeof(FabricateGadgetUI))]
+    [HarmonyPatch("Fabricate")]
+    class FabricateGadgetUI_Fabricate
+    {
+        static bool Prefix(Gadget.Id id)
+        {
+            if (!Globals.IsClient || Globals.HandlePacket) return true;
+
+            var director = SRSingleton<SceneContext>.Instance.GadgetDirector;
+            var definition = SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition(id);
+            if (!director.CanAddGadget(definition) || !director.HasInRefinery(definition.craftCosts)) return true; // the game says why not
+
+            new PacketGadgetFabricate()
+            {
+                ID = (ushort)id
+            }.Send();
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(GadgetDirector))]
     [HarmonyPatch("TryToSpendFromRefinery")]
     class GadgetDirector_TryToSpendFromRefinery
     {
