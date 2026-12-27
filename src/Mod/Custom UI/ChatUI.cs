@@ -10,10 +10,10 @@ public class ChatUI : SRSingleton<ChatUI>
 {
     private bool openChat;
     private string message;
-    private float fadeTime;
     private List<ChatMessage> messages = new List<ChatMessage>();
     private Vector2 chatScroll;
     int maxWidth = 290;
+    private const int MaxMessages = 100;
 
     /// <summary>
     /// create a chat message to be displayed
@@ -41,6 +41,7 @@ public class ChatUI : SRSingleton<ChatUI>
         {
             openChat = false;
             message = "";
+            useGUILayout = false;
             return;
         }
         //if enter is pressed start chat typing mode
@@ -48,6 +49,8 @@ public class ChatUI : SRSingleton<ChatUI>
         {
             StartCoroutine(FocusChat());
         }
+        //laying out costs time in every frame, so only while there is something to show
+        useGUILayout = openChat || messages.Exists(m => m.FadeTime > 0f);
     }
     /// <summary>
     /// Crreate the Chat gui
@@ -55,7 +58,7 @@ public class ChatUI : SRSingleton<ChatUI>
     private void OnGUI()
     {
         //only mess with the gui in multiplayer mode
-        if (!Globals.IsMultiplayer) return;
+        if (!Globals.IsMultiplayer || !useGUILayout) return;
 
         if (openChat)
         {
@@ -69,7 +72,7 @@ public class ChatUI : SRSingleton<ChatUI>
             //add each mesage into the chat box scroller
             foreach (var msg in messages)
             {
-                GUILayout.Label(wrapString(msg.Text, maxWidth), skin, GUILayout.MaxWidth(maxWidth));
+                GUILayout.Label(msg.Text, skin, GUILayout.MaxWidth(maxWidth));
             }
             GUILayout.EndScrollView();
 
@@ -129,7 +132,7 @@ public class ChatUI : SRSingleton<ChatUI>
                     var c = GUI.color;
                     c.a = (msg.FadeTime / 5f);
                     GUI.color = c;
-                    GUILayout.Label(wrapString(msg.Text, maxWidth), skin, GUILayout.MaxWidth(maxWidth));
+                    GUILayout.Label(msg.Text, skin, GUILayout.MaxWidth(maxWidth));
                 }
             }
             GUILayout.EndScrollView();
@@ -142,8 +145,8 @@ public class ChatUI : SRSingleton<ChatUI>
     /// <param name="message">Message to display</param>
     public void AddChatMessage(string message)
     {
-        fadeTime = 10f;
-        messages.Add(new ChatMessage(message));
+        messages.Add(new ChatMessage(wrapString(message, maxWidth)));
+        if (messages.Count > MaxMessages) messages.RemoveAt(0);
         chatScroll = new Vector2(0, 100000);
     }
     /// <summary>
@@ -217,7 +220,6 @@ public class ChatUI : SRSingleton<ChatUI>
                 {
                     retVal = retVal + "\n" + words[index];
                     NLstr = words[index]; //reset the line length
-                    print("newline! at word " + words[index]);
                 }
             }
         }
