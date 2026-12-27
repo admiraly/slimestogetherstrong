@@ -103,7 +103,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Gadgets = new List<GadgetSiteData>();
-            int gadgetCount = im.ReadInt32();
+            int gadgetCount = im.ReadCount();
             for(int i = 0; i < gadgetCount; i++)
             {
                 var gadgetData = new GadgetSiteData()
@@ -126,7 +126,7 @@ namespace SRMultiplayer.Packets
                 {
                     var model = new WarpDepotModel(gadgetData.gadgetId, gadgetData.ID, null);
                     model.isPrimary = im.ReadBoolean();
-                    int slotCount = im.ReadInt32();
+                    int slotCount = im.ReadCount(1);
                     model.ammo = new AmmoModel();
                     model.ammo.slots = new Ammo.Slot[slotCount];
                     for(int j = 0; j < slotCount; j++)
@@ -142,10 +142,10 @@ namespace SRMultiplayer.Packets
                     model.gordoTypeId = (Identifiable.Id)im.ReadUInt16();
                     model.gordoEatenCount = im.ReadInt32();
                     model.fashions = new List<Identifiable.Id>();
-                    int fashionCount = im.ReadInt32();
+                    int fashionCount = im.ReadCount();
                     for(int j = 0; j < fashionCount; j++)
                     {
-                        model.fashions.Add((Identifiable.Id)im.ReadInt16());
+                        model.fashions.Add((Identifiable.Id)im.ReadUInt16());
                     }
                     gadgetData.Model = model;
                 }
@@ -160,7 +160,7 @@ namespace SRMultiplayer.Packets
                     var model = new DroneModel(gadgetData.gadgetId, gadgetData.ID, null);
                     model.position = im.ReadVector3();
                     model.rotation = im.ReadQuaternion();
-                    int slotCount = im.ReadInt32();
+                    int slotCount = im.ReadCount(1);
                     model.ammo = new AmmoModel();
                     model.ammo.slots = new Ammo.Slot[slotCount];
                     for (int j = 0; j < slotCount; j++)
@@ -168,14 +168,14 @@ namespace SRMultiplayer.Packets
                         model.ammo.slots[j] = im.ReadAmmoSlot();
                     }
                     model.fashions = new List<Identifiable.Id>();
-                    int fashionCount = im.ReadInt32();
+                    int fashionCount = im.ReadCount();
                     for (int j = 0; j < fashionCount; j++)
                     {
-                        model.fashions.Add((Identifiable.Id)im.ReadInt16());
+                        model.fashions.Add((Identifiable.Id)im.ReadUInt16());
                     }
                     model.noClip = im.ReadBoolean();
                     model.batteryDepleteTime = im.ReadDouble();
-                    int programCount = im.ReadInt32();
+                    int programCount = im.ReadCount();
                     model.programs = new DroneModel.ProgramData[programCount];
                     for(int j = 0; j < programCount; j++)
                     {

@@ -32,7 +32,7 @@ namespace SRMultiplayer.Packets
 
             pendingOfferRancherIds = new List<string>();
 
-            int pendingCount = im.ReadInt32();
+            int pendingCount = im.ReadCount();
             for (int i = 0; i < pendingCount; i++)
             {
                 pendingOfferRancherIds.Add(im.ReadString());

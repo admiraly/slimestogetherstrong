@@ -32,7 +32,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Amounts = new Dictionary<ushort, int>();
-            int dataCount = im.ReadInt32();
+            int dataCount = im.ReadCount();
             for(int i = 0; i < dataCount; i++)
             {
                 Amounts.Add(im.ReadUInt16(), im.ReadInt32());

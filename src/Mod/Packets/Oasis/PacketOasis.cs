@@ -38,7 +38,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Oasis = new List<OasisData>();
-            int oasisCount = im.ReadInt32();
+            int oasisCount = im.ReadCount();
             for (int i = 0; i < oasisCount; i++)
             {
                 var oasisData = new OasisData()

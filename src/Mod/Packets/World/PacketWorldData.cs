@@ -157,7 +157,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Progress = new Dictionary<ushort, int>();
-            int progressCount = im.ReadInt32();
+            int progressCount = im.ReadCount();
             for (int i = 0; i < progressCount; i++)
             {
                 Progress.Add(im.ReadUInt16(), im.ReadInt32());
@@ -165,13 +165,13 @@ namespace SRMultiplayer.Packets
 
             int count = 0;
             GadgetsModel = new GadgetsModel();
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 GadgetsModel.blueprints.Add((Gadget.Id)im.ReadUInt16());
             }
 
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 var key = im.ReadUInt16();
@@ -183,87 +183,87 @@ namespace SRMultiplayer.Packets
                 GadgetsModel.blueprintLockData.Add((Gadget.Id)key, data);
             }
 
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 GadgetsModel.availBlueprints.Add((Gadget.Id)im.ReadUInt16());
             }
 
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 GadgetsModel.registeredBlueprints.Add((Gadget.Id)im.ReadUInt16());
             }
 
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 GadgetsModel.gadgets.Add((Gadget.Id)im.ReadUInt16(), im.ReadInt32());
             }
 
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 GadgetsModel.craftMatCounts.Add((Identifiable.Id)im.ReadUInt16(), im.ReadInt32());
             }
 
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 GadgetsModel.placedGadgetCounts.Add((Gadget.Id)im.ReadUInt16(), im.ReadInt32());
             }
 
             MapUnlocks = new List<byte>();
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 MapUnlocks.Add(im.ReadByte());
             }
 
             Palette = new Dictionary<byte, ushort>();
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 Palette.Add(im.ReadByte(), im.ReadUInt16());
             }
 
             AvailUpgrades = new List<byte>();
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 AvailUpgrades.Add(im.ReadByte());
             }
 
             Upgrades = new List<byte>();
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 Upgrades.Add(im.ReadByte());
             }
 
             PediaUnlocks = new List<ushort>();
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 PediaUnlocks.Add(im.ReadUInt16());
             }
 
             Prices = new Dictionary<ushort, EconomyDirector.CurrValueEntry>();
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 Prices.Add(im.ReadUInt16(), new EconomyDirector.CurrValueEntry(0, im.ReadFloat(), im.ReadFloat(), 0));
             }
 
             Saturation = new Dictionary<ushort, float>();
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 Saturation.Add(im.ReadUInt16(), im.ReadFloat());
             }
 
             Mails = new List<MailDirector.Mail>();
-            int mailCount = im.ReadInt32();
+            int mailCount = im.ReadCount();
             for (int i = 0; i < mailCount; i++)
             {
                 Mails.Add(new MailDirector.Mail()
@@ -275,7 +275,7 @@ namespace SRMultiplayer.Packets
             }
 
             LemonTrees = new List<string>();
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for(int i = 0; i < count; i++)
             {
                 LemonTrees.Add(im.ReadString());

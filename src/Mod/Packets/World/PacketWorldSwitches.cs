@@ -38,7 +38,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Switches = new List<WorldSwitchData>();
-            int switchCount = im.ReadInt32();
+            int switchCount = im.ReadCount();
             for(int i = 0; i < switchCount; i++)
             {
                 Switches.Add(new WorldSwitchData()

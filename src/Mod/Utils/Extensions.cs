@@ -72,7 +72,7 @@ namespace SRMultiplayer
                 var slot = new Ammo.Slot((Identifiable.Id)im.ReadUInt16(), im.ReadInt32());
                 if (im.ReadBoolean())
                 {
-                    int emotionCount = im.ReadInt32();
+                    int emotionCount = im.ReadCount();
                     slot.emotions = new SlimeEmotionData();
                     for (int l = 0; l < emotionCount; l++)
                     {

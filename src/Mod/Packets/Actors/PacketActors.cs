@@ -92,7 +92,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Actors = new List<ActorData>();
-            int actorCount = im.ReadInt32();
+            int actorCount = im.ReadCount();
             for(int i = 0; i < actorCount; i++)
             {
                 var actorData = new ActorData()
@@ -114,7 +114,7 @@ namespace SRMultiplayer.Packets
                     actorData.SlimeModel.isFeral = im.ReadBoolean();
                     actorData.SlimeModel.isGlitch = im.ReadBoolean();
                     actorData.SlimeModel.fashions = new List<Identifiable.Id>();
-                    int fashionCount = im.ReadInt32();
+                    int fashionCount = im.ReadCount();
                     for(int j = 0; j < fashionCount; j++)
                     {
                         actorData.SlimeModel.fashions.Add((Identifiable.Id)im.ReadUInt16());
@@ -132,7 +132,7 @@ namespace SRMultiplayer.Packets
                     actorData.AnimalModel.nextReproduceTime = im.ReadDouble();
                     actorData.AnimalModel.transformTime = im.ReadDouble();
                     actorData.AnimalModel.fashions = new List<Identifiable.Id>();
-                    int fashionCount = im.ReadInt32();
+                    int fashionCount = im.ReadCount();
                     for (int j = 0; j < fashionCount; j++)
                     {
                         actorData.AnimalModel.fashions.Add((Identifiable.Id)im.ReadUInt16());

@@ -38,7 +38,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             TreasurePods = new List<TreasurePodData>();
-            int podCount = im.ReadInt32();
+            int podCount = im.ReadCount();
             for(int i = 0; i < podCount; i++)
             {
                 TreasurePods.Add(new TreasurePodData()

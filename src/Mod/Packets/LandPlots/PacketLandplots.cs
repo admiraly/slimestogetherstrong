@@ -87,7 +87,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             LandPlots = new List<LandPlotData>();
-            int plotCount = im.ReadInt32();
+            int plotCount = im.ReadCount();
             for (int i = 0; i < plotCount; i++)
             {
                 var plotData = new LandPlotData();
@@ -104,27 +104,27 @@ namespace SRMultiplayer.Packets
                 plotData.Model.attachedResourceId = (Identifiable.Id)im.ReadUInt16();
                 plotData.Model.ashUnits = im.ReadFloat();
 
-                int upgradeCount = im.ReadInt32();
+                int upgradeCount = im.ReadCount();
                 for (int j = 0; j < upgradeCount; j++)
                 {
                     plotData.Model.upgrades.Add((LandPlot.Upgrade)im.ReadByte());
                 }
 
-                int indicesCount = im.ReadInt32();
+                int indicesCount = im.ReadCount(32);
                 plotData.Model.siloStorageIndices = new int[indicesCount];
                 for (int j = 0; j < indicesCount; j++)
                 {
                     plotData.Model.siloStorageIndices[j] = im.ReadInt32();
                 }
 
-                int ammoCount = im.ReadInt32();
+                int ammoCount = im.ReadCount();
                 for (int j = 0; j < ammoCount; j++)
                 {
                     var ammoModel = new AmmoModel();
 
                     var key = im.ReadByte();
                     ammoModel.usableSlots = im.ReadInt32();
-                    var slotCount = im.ReadInt32();
+                    var slotCount = im.ReadCount(1);
                     ammoModel.slots = new Ammo.Slot[slotCount];
                     for (int k = 0; k < slotCount; k++)
                     {
@@ -133,11 +133,11 @@ namespace SRMultiplayer.Packets
                             ammoModel.slots[k] = new Ammo.Slot((Identifiable.Id)im.ReadUInt16(), im.ReadInt32());
                             if (im.ReadBoolean())
                             {
-                                int emotionCount = im.ReadInt32();
+                                int emotionCount = im.ReadCount();
                                 ammoModel.slots[k].emotions = new SlimeEmotionData();
                                 for (int l = 0; l < emotionCount; l++)
                                 {
-                                    ammoModel.slots[l].emotions.Add((SlimeEmotions.Emotion)im.ReadByte(), im.ReadFloat());
+                                    ammoModel.slots[k].emotions.Add((SlimeEmotions.Emotion)im.ReadByte(), im.ReadFloat());
                                 }
                             }
                         }

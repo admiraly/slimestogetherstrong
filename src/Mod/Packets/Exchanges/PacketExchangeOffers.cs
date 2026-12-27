@@ -62,24 +62,24 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             pendingOfferRancherIds = new List<string>();
-            int pendingCount = im.ReadInt32();
+            int pendingCount = im.ReadCount();
             for (int i = 0; i < pendingCount; i++)
             {
                 pendingOfferRancherIds.Add(im.ReadString());
             }
 
             Offers = new List<OfferData>();
-            int offerCount = im.ReadInt32();
+            int offerCount = im.ReadCount();
             for (int i = 0; i < offerCount; i++)
             {
                 var requests = new List<ExchangeDirector.RequestedItemEntry>();
-                int requestCount = im.ReadInt32();
+                int requestCount = im.ReadCount();
                 for (int j = 0; j < requestCount; j++)
                 {
                     requests.Add(new ExchangeDirector.RequestedItemEntry((Identifiable.Id)im.ReadUInt16(), im.ReadInt32(), im.ReadInt32(), (ExchangeDirector.NonIdentReward)im.ReadUInt16()));
                 }
                 var rewards = new List<ExchangeDirector.ItemEntry>();
-                int rewardCount = im.ReadInt32();
+                int rewardCount = im.ReadCount();
                 for (int j = 0; j < rewardCount; j++)
                 {
                     rewards.Add(new ExchangeDirector.ItemEntry((Identifiable.Id)im.ReadUInt16(), im.ReadInt32(), (ExchangeDirector.NonIdentReward)im.ReadUInt16()));

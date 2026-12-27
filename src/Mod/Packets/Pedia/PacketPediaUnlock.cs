@@ -30,7 +30,7 @@ namespace SRMultiplayer.Packets
         {
             base.Deserialize(im);
 
-            int count = im.ReadInt32();
+            int count = im.ReadCount();
             IDs = new List<ushort>();
             for (int i = 0; i < count; i++)
             {

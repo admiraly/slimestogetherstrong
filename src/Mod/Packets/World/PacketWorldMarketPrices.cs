@@ -42,12 +42,12 @@ namespace SRMultiplayer.Packets
             Saturation = new Dictionary<ushort, float>();
 
             int count = 0;
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 Prices.Add(im.ReadUInt16(), new EconomyDirector.CurrValueEntry(0, im.ReadFloat(), im.ReadFloat(), 0));
             }
-            count = im.ReadInt32();
+            count = im.ReadCount();
             for (int i = 0; i < count; i++)
             {
                 Saturation.Add(im.ReadUInt16(), im.ReadFloat());

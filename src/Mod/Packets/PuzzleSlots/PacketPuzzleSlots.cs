@@ -38,7 +38,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             PuzzleSlots = new List<PuzzleSlotData>();
-            int puzzleSlotCount = im.ReadInt32();
+            int puzzleSlotCount = im.ReadCount();
             for(int i = 0; i < puzzleSlotCount; i++)
             {
                 PuzzleSlots.Add(new PuzzleSlotData()

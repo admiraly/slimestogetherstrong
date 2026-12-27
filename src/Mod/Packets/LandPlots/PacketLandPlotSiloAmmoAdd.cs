@@ -44,7 +44,7 @@ namespace SRMultiplayer.Packets
             if (im.ReadBoolean())
             {
                 Emotions = new SlimeEmotionData();
-                int emotionCount = im.ReadInt32();
+                int emotionCount = im.ReadCount();
                 for (int i = 0; i < emotionCount; i++)
                 {
                     Emotions.Add((SlimeEmotions.Emotion)im.ReadByte(), im.ReadFloat());

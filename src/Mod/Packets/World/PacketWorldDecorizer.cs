@@ -40,14 +40,14 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Contents = new Dictionary<Identifiable.Id, int>();
-            int contentCount = im.ReadInt32();
+            int contentCount = im.ReadCount();
             for(int i = 0; i < contentCount; i++)
             {
                 Contents.Add((Identifiable.Id)im.ReadUInt16(), im.ReadInt32());
             }
 
             Settings = new Dictionary<string, ushort>();
-            int settingsCount = im.ReadInt32();
+            int settingsCount = im.ReadCount();
             for(int i = 0; i < settingsCount; i++)
             {
                 Settings.Add(im.ReadString(), im.ReadUInt16());

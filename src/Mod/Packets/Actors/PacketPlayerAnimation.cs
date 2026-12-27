@@ -104,7 +104,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             internalData = new Queue<animateData>();
-            int Count = im.ReadInt32();
+            int Count = im.ReadCount();
             for (int i = 0; i < Count; i++)
             {
                 var data = new animateData();

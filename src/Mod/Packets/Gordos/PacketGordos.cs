@@ -43,7 +43,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Gordos = new List<GordoData>();
-            int gordoCount = im.ReadInt32();
+            int gordoCount = im.ReadCount();
             for(int i = 0; i < gordoCount; i++)
             {
                 var gordoData = new GordoData()
@@ -54,7 +54,7 @@ namespace SRMultiplayer.Packets
                         gordoEatenCount = im.ReadInt32()
                     }
                 };
-                int fashionCount = im.ReadInt32();
+                int fashionCount = im.ReadCount();
                 for(int j = 0; j < fashionCount; j++)
                 {
                     gordoData.Model.fashions.Add((Identifiable.Id)im.ReadUInt16());

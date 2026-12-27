@@ -38,7 +38,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Doors = new List<AccessDoorData>();
-            int doorCount = im.ReadInt32();
+            int doorCount = im.ReadCount();
             for(int i = 0; i < doorCount; i++)
             {
                 Doors.Add(new AccessDoorData()

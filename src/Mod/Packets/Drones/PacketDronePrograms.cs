@@ -34,7 +34,7 @@ namespace SRMultiplayer.Packets
         {
             base.Deserialize(im);
 
-            Programs = new DroneModel.ProgramData[im.ReadInt32()];
+            Programs = new DroneModel.ProgramData[im.ReadCount()];
             for(int i = 0; i < Programs.Length; i++)
             {
                 Programs[i] = new DroneModel.ProgramData()

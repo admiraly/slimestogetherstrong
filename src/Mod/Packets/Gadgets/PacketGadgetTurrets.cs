@@ -41,7 +41,7 @@ namespace SRMultiplayer.Packets
             base.Deserialize(im);
 
             Turrets = new List<TurretData>();
-            int turretCount = im.ReadInt32();
+            int turretCount = im.ReadCount();
             for(int i = 0; i < turretCount; i++)
             {
                 Turrets.Add(new TurretData()
