@@ -44,5 +44,5 @@ silo() {
 }
 
 if [[ ${1:-} ]]; then "$1"; finish; fi
-for part in loading new silo; do "$0" $part || fails=$((fails + 1)); done
+for part in loading new silo; do bash "$0" $part || fails=$((fails + 1)); done
 exit $((fails > 0))

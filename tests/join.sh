@@ -104,6 +104,9 @@ await host 'Player connected: guest2' 20
 send host ornament # what changes while they load must not be added twice
 await guest 'multiplayer fully loaded' 60 2 || exit 1
 await guest2 'multiplayer fully loaded' 60 || exit 1
+for _ in {1..10}; do # both start at the ranch until the host hears where the first guest really is
+  send host ranches; sleep 1; [[ $(ranch cellRanch_Home players | tr , '\n' | wc -l) == 2 ]] && break
+done
 same_worlds host guest; same_worlds host guest2
 send host patches; send guest 'patches awake'; await host '\] patches' 10 >/dev/null; await guest '\] patches' 10 >/dev/null
 awk 'NR == FNR { host[$1] = $2; next } { n++; if (!($1 in host) || (d = host[$1] - $2) > 0.2 || d < -0.2) { bad++; print "     patch " $1 ": " host[$1] " and " $2 } }
