@@ -12,7 +12,7 @@ look() { # who owns it, type, what the game says about it apart from the hunger
   local id n
   send "$1" "spawn $2 1 $THERE"; settle 1.5; send "$1" still
   for n in host guest; do send $n "aim $2"; done; sleep 1
-  id=$(grep -oE "place $2#\S+" <<<"$(send "$1" "speed places $2"; await "$1" "places $2 done" 5 >/dev/null; tail -n 40 "$RUN/$1/player.log")" | tail -1 | sed 's/.*#//')
+  id=$(grep -oE "place $2#.* owner=L" <<<"$(send "$1" "speed places $2"; await "$1" "places $2 done" 5 >/dev/null; tail -n 40 "$RUN/$1/player.log")" | tail -1 | sed -E 's/.*#(\S+) .*/\1/') # the one it owns, not those in the wild
   for n in host guest; do same "$n: the $1's $2" "$(ask $n target | sed -E 's/ [|] Hunger.*//')" "$3"; done
   [[ $4 == eats ]] || return
   for mood in on off on; do
