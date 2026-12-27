@@ -45,10 +45,16 @@ namespace SRMultiplayer.Networking
             }
         }
 
+        /// <summary>Sends the poses of actors at rest at once instead of at the end of the frame.</summary>
+        public static void SendAtRest()
+        {
+            Send(s_AtRest);
+        }
+
         private void LateUpdate()
         {
             Send(s_Moving);
-            Send(s_AtRest);
+            SendAtRest();
 
             m_Timer -= Time.deltaTime;
             Due = m_Timer <= 0 && Globals.IsMultiplayer;

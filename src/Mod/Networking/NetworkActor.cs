@@ -70,6 +70,12 @@ namespace SRMultiplayer.Networking
         {
             if (IsLocal)
             {
+                if (m_RegionMember != null && m_RegionMember.hibernating && !(m_SentAtRest && Vector3.Distance(m_LastSentPosition, transform.position) < 0.01f))
+                {
+                    // It stays like this until someone comes near, so tell where while it still has an owner.
+                    ActorPositionSender.Add(ID, transform.position, transform.rotation, true);
+                    ActorPositionSender.SendAtRest();
+                }
                 DropOwnership();
             }
         }
