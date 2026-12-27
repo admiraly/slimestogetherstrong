@@ -522,7 +522,7 @@ namespace SRMultiplayer
                 case "netstats": // round-trip time, clock offset and Lidgren's statistics per connection
                     Debugging.ActorProbe.NetStats();
                     break;
-                case "speed": // speed start|stop [NAME]: what the mod costs in between, in messages, time and garbage
+                case "speed": // speed start|stop [NAME]: what the mod costs in between, in messages, time and garbage; speed places ID: where every actor of a type is drawn; speed packets: checks the bytes of every packet
                     Debugging.SpeedProbe.Run(a);
                     break;
                 case "still": // still: every actor this game owns stops dead where it is and stays there

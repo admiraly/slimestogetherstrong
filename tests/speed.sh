@@ -11,12 +11,13 @@ measure() { # name: both sides at once, for ten seconds
   await host "speed $1 game" 10; await guest "speed $1 game" 10
 }
 smooth() { # name: how evenly the other player's slimes move here, the first second left out
-  grep -oE 'actorprobe actors=.*' "$RUN/$1/player.log" | tail -n +2 | sed -E 's/.*actors=([0-9]+) maxSpeed=([0-9.]+)m.*maxUpdatesInFrame=([0-9]+).*/\1 \2 \3/' | sort -k2n |
-    awk -v n="$1" '{ v[NR] = $2; if ($3 > most) most = $3; if ($1 > actors) actors = $1 } END { printf "     %s: %d of the other player'"'"'s actors, the fastest one in each second %s m/s (median), %s m/s (highest), drawn %d time(s) a frame\n", n, actors, v[int((NR + 1) / 2)], v[NR], most }'
+  awk '/actorprobe on/ { seconds = 0; lines = "" } /actorprobe actors=/ && seconds++ { lines = lines $0 "\n" } END { printf "%s", lines }' "$RUN/$1/player.log" | sed -E 's/.*actors=([0-9]+) maxSpeed=([0-9.]+)m.* jerk=([0-9.]+) maxUpdatesInFrame=([0-9]+).*/\1 \2 \4 \3/' | sort -k2n |
+    awk -v n="$1" '{ v[NR] = $2; if ($3 > most) most = $3; if ($1 > actors) actors = $1; jerk += $4 } END { printf "     %s: %d of the other player'"'"'s actors, the fastest one in each second %s m/s (median), %s m/s (highest), drawn %d time(s) a frame, jerk %.3f\n", n, actors, v[int((NR + 1) / 2)], v[NR], most, jerk / NR }'
 }
-places() { grep -E "AUTOTEST\] where $2#" "$RUN/$1/player.log" | sed -E 's/.*#(-?[0-9]+) owner=\S+ pos=\((.*)\).*/\1 \2/' | LC_ALL=C sort; } # name, type: actor ID and position
+places() { grep -oE "place $2#.*" "$RUN/$1/player.log" | sed -E 's/[^#]*#(\S+) (\S+) (\S+) (\S+).*/\1 \2 \3 \4/' | LC_ALL=C sort; } # name, type: actor ID and position
 in_place() { # what, type, how many: every actor of the type is at the same place in both games
-  send host "where $2 400"; send guest "where $2 400"; sleep 1.5
+  send host "speed places $2"; send guest "speed places $2"
+  await host "places $2 done" 5; await guest "places $2 done" 5
   read -r shared off worst <<<"$(LC_ALL=C command join <(places host "$2") <(places guest "$2") |
     awk '{ d = sqrt(($2-$5)^2 + ($3-$6)^2 + ($4-$7)^2); if (d > 0.05) off++; if (d > worst) worst = d } END { print NR, off + 0, worst + 0 }')"
   echo "     $1: $shared shared, $off more than 5 cm off, the worst $worst m"
@@ -34,6 +35,8 @@ join
 sleep 3
 send host pos; await host 'AUTOTEST\] pos' 5
 read -r x y z _ <<<"$(last host 'AUTOTEST\] pos ')"
+send guest 'actorprobe 40'; await guest "players=1 \(host at $x $y $z " 5 # the guest sees the host where it is, although it stood still all the time
+send guest 'actorprobe off'
 crowd() { for i in {0..9}; do awk -v i="$i" -v x="$x" -v y="$y" -v z="$z" -v id="$1" 'BEGIN { print "spawn", id, 5, x + i % 5 * 2 - 4, y + 2, z + int(i / 5) * 3 + 3 }'; done; } # 50 slimes in front of the host
 send guest "tp $x $y $z"$'\n'"$(crowd ROCK_SLIME)"; send host "$(crowd PINK_SLIME)"
 sleep 5

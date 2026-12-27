@@ -6,7 +6,7 @@ using Xunit;
 /// <summary>Packets keep the bytes they had when every field was looked up by reflection for every packet.</summary>
 public class PacketTests
 {
-    /// <summary>Every kind of field the mod's packets have, apart from Unity's. The packettest command checks the real packets in the game.</summary>
+    /// <summary>Every kind of field the mod's packets have, apart from Unity's. tests/speed.sh checks the real packets in the game.</summary>
     [Packet(PacketType.ActorFX)]
     private class Sample
     {

@@ -54,6 +54,7 @@ To go back to one:
 | `tests/coop.sh` | Runs a silent host and guest on one PC and checks that they play together |
 | `tests/saves.sh` | The same, with a typo, a full disk, a crash and going back to a backup |
 | `tests/badnet.sh` | The same, with the guest on a connection that lags, loses packets and drops out |
+| `tests/speed.sh` | The same with a hundred slimes: what the mod costs in messages, time and garbage, and whether every slime rests where its owner has it |
 | `tests/Unit` | Tests that don't need the game: `dotnet test tests/Unit` |
 
 ## Building

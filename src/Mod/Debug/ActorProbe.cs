@@ -12,7 +12,8 @@ namespace SRMultiplayer.Debugging
     /// Test builds only: AutoTest's actorprobe and netstats. actorprobe logs once a second, for actors near the
     /// player that another player owns: the highest drawn speed (distance moved in a frame / Time.unscaledDeltaTime,
     /// the same clock playback advances by), the most times one actor's position was written in a single frame
-    /// (playback writes once, so this stays 1), and how many actor position packets arrived
+    /// (playback writes once, so this stays 1), how much their speed changes from frame to frame compared to how fast they go
+    /// (jerk: every stall and jump raises it), and how many actor position packets arrived
     /// after a newer one (by Lidgren's own sequence number). A second line gives the highest drawn speed of any drone and
     /// the highest turn rate of any gadget turret on this game (so a jump when the region owner changes shows too),
     /// and how fast the busiest turret site's packets came in while it turned. A drone that moves more than 0.5 m in one frame is logged as a jump.
@@ -23,6 +24,8 @@ namespace SRMultiplayer.Debugging
         private static bool m_On;
         private static float m_Radius, m_NextLog;
         private static readonly Dictionary<NetworkActor, Vector3> m_Drawn = new Dictionary<NetworkActor, Vector3>();
+        private static readonly Dictionary<NetworkActor, Vector3> m_Velocity = new Dictionary<NetworkActor, Vector3>();
+        private static float m_Moved, m_Jerked;
         private static readonly Dictionary<int, int> m_FrameOfUpdate = new Dictionary<int, int>();
         private static readonly Dictionary<int, int> m_UpdatesInFrame = new Dictionary<int, int>();
         private static readonly HashSet<int> m_ActorsWithBursts = new HashSet<int>();
@@ -72,10 +75,10 @@ namespace SRMultiplayer.Debugging
                 return;
             }
             if (type != PacketType.ActorPosition) return;
+            if (im.DeliveryMethod != NetDeliveryMethod.Unreliable) return; // numbered separately
             m_Packets++;
             m_TotalPackets++;
             var from = im.SenderConnection;
-            if (im.DeliveryMethod != NetDeliveryMethod.Unreliable) return; // numbered separately
             if (m_NewestSequence.TryGetValue(from, out int newest) && NetUtility.RelativeSequenceNumber(im.m_sequenceNumber, newest) < 0)
             {
                 m_OutOfOrder++;
@@ -138,7 +141,14 @@ namespace SRMultiplayer.Debugging
             {
                 if (kv.Key == null) continue;
                 var pos = kv.Key.transform.position;
-                float speed = (pos - kv.Value).magnitude / Time.unscaledDeltaTime;
+                var velocity = (pos - kv.Value) / Time.unscaledDeltaTime;
+                float speed = velocity.magnitude;
+                if (m_Velocity.TryGetValue(kv.Key, out var before))
+                {
+                    m_Moved += speed;
+                    m_Jerked += (velocity - before).magnitude;
+                }
+                m_Velocity[kv.Key] = velocity;
                 if (speed > m_MaxSpeed) { m_MaxSpeed = speed; m_Fastest = kv.Key; }
                 m_Drawn[kv.Key] = pos;
             }
@@ -149,7 +159,7 @@ namespace SRMultiplayer.Debugging
             var player = SRSingleton<SceneContext>.Instance.Player.transform.position;
             var near = Object.FindObjectsOfType<NetworkActor>()
                 .Where(x => x.Owner != 0 && !x.IsLocal && (x.transform.position - player).magnitude <= m_Radius).ToList();
-            foreach (var gone in m_Drawn.Keys.Except(near).ToList()) m_Drawn.Remove(gone);
+            foreach (var gone in m_Drawn.Keys.Except(near).ToList()) { m_Drawn.Remove(gone); m_Velocity.Remove(gone); }
             foreach (var added in near.Except(m_Drawn.Keys)) m_Drawn[added] = added.transform.position;
 
             var drones = Object.FindObjectsOfType<NetworkDrone>().ToList();
@@ -167,11 +177,11 @@ namespace SRMultiplayer.Debugging
         private static void Log()
         {
             AutoTest.Out($"actorprobe actors={m_Drawn.Count} maxSpeed={m_MaxSpeed:0.00}m/s ({(m_Fastest == null ? "-" : m_Fastest.name + " #" + m_Fastest.ID)}) " +
-                $"maxUpdatesInFrame={m_MaxUpdates} (#{m_MaxUpdatesId}) actorsWithBursts={m_ActorsWithBursts.Count} " +
+                $"jerk={m_Jerked / Mathf.Max(m_Moved, 0.001f):0.000} maxUpdatesInFrame={m_MaxUpdates} (#{m_MaxUpdatesId}) actorsWithBursts={m_ActorsWithBursts.Count} " +
                 $"packets={m_Packets} outOfOrder={m_OutOfOrder} totalOutOfOrder={m_TotalOutOfOrder}/{m_TotalPackets} " +
                 $"players={m_Players.Count}{OtherPlayer()} playerMaxSpeed={m_MaxPlayerSpeed:0.00}m/s (flat) maxYawRate={m_MaxYawRate:0}deg/s maxAimRate={m_MaxAimRate:0.00}/s");
             m_MaxPlayerSpeed = m_MaxYawRate = m_MaxAimRate = 0;
-            m_MaxSpeed = 0;
+            m_MaxSpeed = m_Moved = m_Jerked = 0;
             m_Fastest = null;
             m_MaxUpdates = m_Packets = m_OutOfOrder = 0;
             m_ActorsWithBursts.Clear();

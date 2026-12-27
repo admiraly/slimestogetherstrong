@@ -52,6 +52,7 @@ namespace SRMultiplayer.Debugging
         private static readonly string[] s_TestLogs = { "SLIMECUES", "ACTORFX", "EATTRACE", "EXPLOSION" };
 
         private static bool s_Installed, s_On;
+        private static string s_Places;
         private static float s_StartTime;
         private static ulong s_StartGarbage;
         private static int s_StartCollections, s_StartFrame;
@@ -62,6 +63,7 @@ namespace SRMultiplayer.Debugging
         {
             if (a[1] == "start") Start();
             else if (a[1] == "stop") Stop(a.Length > 2 ? a[2] : "");
+            else if (a[1] == "places") s_Places = a[2];
             else ComparePackets();
         }
 
@@ -147,7 +149,7 @@ namespace SRMultiplayer.Debugging
                 var sorted = s_Frames[i].OrderBy(x => x).ToList();
                 if (sorted.Count == 0 || sorted[sorted.Count - 1] == 0) continue;
                 bool all = i == s_Parts;
-                Line(name, $"part {(all ? "all" : ((Part)i).ToString())} ms/frame mean={sorted.Average():0.0000} median={sorted[sorted.Count / 2]:0.0000} p95={sorted[sorted.Count * 95 / 100]:0.0000} " +
+                Line(name, $"part {(all ? "all" : ((Part)i).ToString())} ms/frame mean={sorted.Average():0.0000} median={sorted[sorted.Count / 2]:0.0000} p95={sorted[sorted.Count * 95 / 100]:0.0000} max={sorted[sorted.Count - 1]:0.000} " +
                     $"calls/frame={(all ? s_Calls.Sum() : s_Calls[i]) / (float)frames:0.0} garbage={(all ? s_Garbage.Aggregate((x, y) => x + y) : s_Garbage[i]) / 1024f / seconds:0.0}KB/s");
             }
             Line(name, $"game garbage={garbage / 1024f / seconds:0.0}KB/s collections={GC.CollectionCount(0) - s_StartCollections} " +
@@ -166,6 +168,7 @@ namespace SRMultiplayer.Debugging
         /// <summary>Once per frame, at its end.</summary>
         public static void Tick()
         {
+            if (s_Places != null) Places();
             if (!s_On) return;
             s_Depth = 0; // a method that threw never closed its part
             long all = 0;
@@ -176,6 +179,21 @@ namespace SRMultiplayer.Debugging
                 s_FrameTicks[i] = 0;
             }
             s_Frames[s_Parts].Add(Milliseconds(all));
+        }
+
+        /// <summary>
+        /// Where every actor of a type is drawn, near or far. At the end of the frame, because in between physics may have pushed an actor
+        /// another player owns, until the mod puts it back.
+        /// </summary>
+        private static void Places()
+        {
+            foreach (var actor in Globals.Actors.Values.Where(x => x != null && ((Identifiable.Id)x.Ident).ToString() == s_Places))
+            {
+                var at = actor.transform.position;
+                AutoTest.Out($"place {s_Places}#{actor.ID} {at.x:0.000} {at.y:0.000} {at.z:0.000} owner={(actor.IsLocal ? "L" : "R" + actor.Owner)}");
+            }
+            AutoTest.Out($"places {s_Places} done");
+            s_Places = null;
         }
 
         private static float Milliseconds(long ticks) => ticks * 1000f / Stopwatch.Frequency;
@@ -208,7 +226,7 @@ namespace SRMultiplayer.Debugging
             const BindingFlags declared = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
             var parts = new Dictionary<Type, Part>
             {
-                { typeof(NetworkServer), Part.Receive }, { typeof(NetworkClient), Part.Receive }, { typeof(NetworkActor), Part.Actors },
+                { typeof(NetworkServer), Part.Receive }, { typeof(NetworkClient), Part.Receive }, { typeof(NetworkActor), Part.Actors }, { typeof(ActorPositionSender), Part.Actors },
                 { typeof(NetworkPlayer), Part.Players }, { typeof(NetworkPlayerDisplayOnMap), Part.Players }, { typeof(NetworkDrone), Part.Drones },
                 { typeof(NetworkGadgetSite), Part.Drones }, { typeof(Patches.DroneWatchdog), Part.Drones }, { typeof(ChatUI), Part.Ui }, { typeof(MultiplayerUI), Part.Ui },
             };
