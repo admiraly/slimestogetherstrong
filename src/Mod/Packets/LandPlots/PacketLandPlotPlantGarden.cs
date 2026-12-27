@@ -11,8 +11,6 @@ namespace SRMultiplayer.Packets
     {
         public string ID;
         public ushort Type;
-        public byte AttachedID;
-        public ushort AttachedResourceID;
 
         public PacketLandPlotPlantGarden() { }
         public PacketLandPlotPlantGarden(NetIncomingMessage im) { Deserialize(im); }

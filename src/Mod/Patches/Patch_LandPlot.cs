@@ -40,9 +40,7 @@ namespace SRMultiplayer.Patches
             new PacketLandPlotPlantGarden()
             {
                 ID = plotid,
-                Type = (ushort)Identifiable.Id.NONE,
-                AttachedID = (byte)__instance.model.attachedId,
-                AttachedResourceID = (ushort)__instance.model.attachedResourceId
+                Type = (ushort)Identifiable.Id.NONE
             }.Send();
         }
     }

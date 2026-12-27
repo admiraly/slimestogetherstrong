@@ -62,7 +62,6 @@ namespace SRMultiplayer.Patches
             {
                 ID = plotid,
                 CatcherType = (byte)instance.type,
-                Slot = instance.slotIdx,
                 Ident = (ushort)id
             }.Send();
         }
