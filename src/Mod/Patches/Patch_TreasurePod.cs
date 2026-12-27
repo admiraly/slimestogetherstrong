@@ -3,6 +3,7 @@ using MonomiPark.SlimeRancher.DataModel;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -14,17 +15,28 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("Activate")]
     class TreasurePodModel_Activate
     {
-        /// <summary>A guest only asks: the host lets the first one have the prizes, whose game then opens the pod for real.</summary>
+        /// <summary>The host opens the pod for everyone, so its prizes come once and don't depend on the player who opened it staying there.</summary>
         static bool Prefix(TreasurePod __instance)
         {
-            if (!Globals.IsMultiplayer || Globals.HandlePacket || !__instance.HasKey() || __instance.CurrState == TreasurePod.State.OPEN) return true;
+            if (!Globals.IsMultiplayer || !__instance.HasKey() || __instance.CurrState == TreasurePod.State.OPEN) return true;
 
-            new PacketTreasurePodOpen()
-            {
-                ID = __instance.id,
-                Player = Globals.LocalID
-            }.Send();
-            return Globals.IsServer;
+            if (Globals.IsServer) __instance.GetComponent<NetworkTreasurePod>().Open();
+            else new PacketTreasurePodOpen() { ID = __instance.id }.Send();
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(TreasurePod))]
+    [HarmonyPatch("SpawnQueuedPrizeObjs")]
+    class TreasurePod_SpawnQueuedPrizeObjs
+    {
+        /// <summary>NetworkTreasurePod.HandOut does it: this stops as soon as the host is elsewhere.</summary>
+        static bool Prefix(ref IEnumerator __result)
+        {
+            if (!Globals.IsMultiplayer) return true;
+
+            __result = Enumerable.Empty<object>().GetEnumerator();
+            return false;
         }
     }
 }

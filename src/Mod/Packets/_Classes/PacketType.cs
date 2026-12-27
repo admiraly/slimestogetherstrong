@@ -142,5 +142,6 @@
         TeleportAnswer,
         Ping,
         WorldViktorStorage,
+        TreasurePodPrize,
     }
 }

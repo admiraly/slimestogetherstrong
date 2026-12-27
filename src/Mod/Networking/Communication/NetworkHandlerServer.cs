@@ -414,10 +414,8 @@ namespace SRMultiplayer.Networking
         {
             if (Globals.TreasurePods.TryGetValue(packet.ID, out NetworkTreasurePod netTreasurePod) && netTreasurePod.Pod.CurrState != TreasurePod.State.OPEN)
             {
-                netTreasurePod.Activate();
+                netTreasurePod.Open();
                 SRMP.Log($"TreasurePot {packet.ID} activated", "SERVER");
-                packet.Player = player.ID;
-                packet.SendToAll();
             }
         }
         #endregion

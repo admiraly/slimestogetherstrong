@@ -163,6 +163,7 @@ namespace SRMultiplayer.Networking
                 //TreasurePod
                 case PacketType.TreasurePods: OnTreasurePods(new PacketTreasurePods(im)); break;
                 case PacketType.TreasurePodOpen: OnTreasurePodOpen(new PacketTreasurePodOpen(im)); break;
+                case PacketType.TreasurePodPrize: OnTreasurePodPrize(new PacketTreasurePodPrize(im)); break;
                 //Exchanges
                 case PacketType.ExchangeOffers: OnExchangeOffers(new PacketExchangeOffers(im)); break;
                 case PacketType.ExchangeOffer: OnExchangeOffer(new PacketExchangeOffer(im)); break;
@@ -457,16 +458,16 @@ namespace SRMultiplayer.Networking
         {
             if (Globals.TreasurePods.TryGetValue(packet.ID, out NetworkTreasurePod netTreasurePod))
             {
-                if (packet.Player == Globals.LocalID)
-                {
-                    netTreasurePod.Pod.CurrState = TreasurePod.State.OPEN;
-                    Globals.Announce(netTreasurePod.Pod.Activate);
-                }
-                else
-                {
-                    netTreasurePod.Activate();
-                }
+                netTreasurePod.Activate();
                 SRMP.Log($"TreasurePot {packet.ID} activated", "CLIENT");
+            }
+        }
+
+        private static void OnTreasurePodPrize(PacketTreasurePodPrize packet)
+        {
+            if (Globals.TreasurePods.TryGetValue(packet.ID, out NetworkTreasurePod netTreasurePod) && Globals.Actors.TryGetValue(packet.Actor, out NetworkActor item))
+            {
+                netTreasurePod.Throw(item);
             }
         }
 

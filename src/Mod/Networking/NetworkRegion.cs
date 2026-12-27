@@ -31,6 +31,7 @@ namespace SRMultiplayer.Networking
             }
             if (Players.Count == 0 && Disguises != null) Slimulation.OnHibernationChanged(Disguises, false);
             Players.Add(player);
+            foreach (var pod in GetComponentsInChildren<NetworkTreasurePod>(true)) pod.HandOut();
             player.Regions.Add(this);
             if (player.Connection != null)
             {
