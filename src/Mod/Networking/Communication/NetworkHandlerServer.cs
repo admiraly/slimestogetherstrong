@@ -516,20 +516,15 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgetSnareGordo(PacketGadgetSnareGordo packet, NetworkPlayer player)
         {
-            Require.That(SRSingleton<GameContext>.Instance.LookupDirector.GetGordo((Identifiable.Id)packet.Ident) != null, "no gordo " + packet.Ident);
             if (Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite))
             {
                 var snare = netSite.Site.GetComponentInChildren<GordoSnare>(true);
                 if (snare != null)
                 {
-                    if (!snare.IsBaited() || snare.HasSnaredGordo())
-                    {
-                        return;
-                    }
-                    snare.SnareGordo((Identifiable.Id)packet.Ident);
+                    Globals.HandlePacket = false; // the host picks the gordo and announces it
+                    snare.SnareGordo();
                 }
             }
-            packet.SendToAllExcept(player);
         }
 
         private static void OnGadgetSnareAttach(PacketGadgetSnareAttach packet, NetworkPlayer player)

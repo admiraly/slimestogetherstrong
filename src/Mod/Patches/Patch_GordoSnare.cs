@@ -23,6 +23,23 @@ namespace SRMultiplayer.Patches
         }
     }
 
+    /// <summary>Which gordo comes is random, so the host picks it for everyone.</summary>
+    [HarmonyPatch(typeof(GordoSnare))]
+    [HarmonyPatch("SnareGordo", new Type[0])]
+    class GordoSnare_SnareGordoForBait
+    {
+        static bool Prefix(GordoSnare __instance)
+        {
+            if (!Globals.IsClient) return true;
+
+            new PacketGadgetSnareGordo()
+            {
+                ID = __instance.GetComponentInParent<GadgetSite>(true).id
+            }.Send();
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(GordoSnare))]
     [HarmonyPatch("SnareGordo", new Type[] { typeof(Identifiable.Id) })]
     class GordoSnare_SnareGordo
@@ -33,7 +50,7 @@ namespace SRMultiplayer.Patches
 
             new PacketGadgetSnareGordo()
             {
-                ID = __instance.gameObject.GetComponentInParent<GadgetSite>().id,
+                ID = __instance.GetComponentInParent<GadgetSite>(true).id, // the night fills snares in areas that aren't loaded, too
                 Ident = (ushort)id
             }.Send();
         }
@@ -47,7 +64,7 @@ namespace SRMultiplayer.Patches
                 netGordo.Gordo = gordo;
                 netGordo.Region = __instance.GetComponentInParent<NetworkRegion>(true);
 
-                Globals.Gordos.Add(netGordo.ID, netGordo);
+                Globals.Gordos[netGordo.ID] = netGordo;
             }
         }
     }
