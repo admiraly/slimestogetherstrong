@@ -4,6 +4,7 @@ using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Regions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using SRMultiplayer.Features;
 using SRMultiplayer.Packets;
 using SRMultiplayer.Patches;
 using System;
@@ -92,6 +93,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldMarketSold: OnWorldMarketSold(new PacketWorldMarketSold(im), player); break;
                 case PacketType.WorldEndTime: OnWorldEndTime(new PacketWorldEndTime(im), player); break;
                 case PacketType.WorldInstrument: OnWorldInstrument(new PacketWorldInstrument(im)); break;
+                case PacketType.RanchAlert: OnRanchAlert(new PacketRanchAlert(im), player); break;
                 case PacketType.WorldCredits: OnWorldCredits(new PacketWorldCredits(im), player); break;
                 case PacketType.WorldMailRead: OnWorldMailRead(new PacketWorldMailRead(im), player); break;
                 case PacketType.WorldMailSend: OnWorldMailSend(new PacketWorldMailSend(im), player); break;
@@ -903,6 +905,17 @@ namespace SRMultiplayer.Networking
             director.SelectInstrument(instrument);
             packet.New = false;
             packet.SendToAll(); // also to the one who chose, so that the last choice here counts for everyone
+        }
+
+        private static void OnRanchAlert(PacketRanchAlert packet, NetworkPlayer player)
+        {
+            var kind = (RanchAlerts.Kind)packet.Kind;
+            Require.Known(kind);
+            Require.That(kind != RanchAlerts.Kind.DroneEmpty, "only the host watches the drones");
+            Require.Between(packet.Part, 0, RanchParts.Count);
+            Require.That(kind == RanchAlerts.Kind.SlimeEscaped ? Identifiable.IsSlime((Identifiable.Id)packet.Ident) : packet.Ident == 0, $"no alert is about {packet.Ident}");
+            RanchAlerts.Show(kind, packet.Part, (Identifiable.Id)packet.Ident);
+            packet.SendToAllExcept(player);
         }
 
         private static void OnWorldDecorizerSetting(PacketWorldDecorizerSetting packet, NetworkPlayer player)

@@ -20,6 +20,9 @@ The goal is the original game with flawless multiplayer and strong quality-of-li
 - **Storage overview**: how much of everything is in all silos and the refinery, and in which part of the ranch. Tab, or
   the Back button (Select, Share) of a controller.
 
+- **Ranch alerts**: when a slime escapes its corral, a drone's battery is empty or a Tarr is on the ranch, every player hears
+  of it, wherever they are. A slime that one of you takes out doesn't count, and the same alert comes at most once a minute.
+
 - **Slime info**: looking at a slime also shows its favorite food, its plorts and how hungry it is.
 
 Every key and controller button of the mod can be changed in the game's own controls menu.

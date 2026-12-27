@@ -136,5 +136,6 @@
         SlimulationDisguise,
         SlimulationStation,
         ActorGlitch,
+        RanchAlert,
     }
 }

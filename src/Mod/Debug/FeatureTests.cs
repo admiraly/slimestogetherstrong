@@ -4,8 +4,10 @@ using System.IO;
 using System.Linq;
 using Assets.Script.Util.Extensions;
 using InControl;
+using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Persist;
 using SRMultiplayer.Features;
+using SRMultiplayer.Networking;
 using TMPro;
 using UnityEngine;
 
@@ -70,8 +72,7 @@ namespace SRMultiplayer.Debugging
                     AutoTest.Out("storage " + (StorageScreen.Current == null ? "closed" : StorageScreen.Current.ForTests()));
                     break;
                 case "aim": // aim TYPE|off: keep looking at the nearest actor of this type
-                    s_Aim = a[1] == "off" ? null : Globals.Actors.Values.Where(x => x != null && x.Ident == (ushort)(Identifiable.Id)System.Enum.Parse(typeof(Identifiable.Id), a[1]))
-                        .OrderBy(x => (x.transform.position - Scene.Player.transform.position).sqrMagnitude).First().transform;
+                    s_Aim = a[1] == "off" ? null : Nearest(a[1]).transform;
                     if (s_Aim != null) Scene.StartCoroutine(Aim(s_Aim));
                     break;
                 case "target": // what the HUD says about what the player looks at
@@ -80,6 +81,32 @@ namespace SRMultiplayer.Debugging
                         AutoTest.Out("target " + (ui.nameText.enabled ? ui.nameText.text + " | " + ui.infoText.text.Replace("\n", " | ") : "none"));
                         break;
                     }
+                case "corral": // corral CELL [n]: the n-th corral of this part of the ranch: its plot's ID, the middle of its floor and how many slimes live in it
+                    {
+                        var corral = CorralRegion.allCorrals.Where(c => c.GetComponentInParent<CellDirector>(true)?.name == a[1]).OrderBy(c => c.GetComponentInParent<LandPlotLocation>(true).id, System.StringComparer.Ordinal).ElementAt(a.Length > 2 ? int.Parse(a[2]) : 0);
+                        var floor = corral.transform.TransformPoint(0, -0.5f, 0);
+                        AutoTest.Out(System.FormattableString.Invariant($"corral {corral.GetComponentInParent<LandPlotLocation>(true).id} {floor.x:0.0} {floor.y:0.0} {floor.z:0.0} home to {RanchAlerts.LivingIn(corral.GetComponentInParent<LandPlot>(true))}"));
+                        break;
+                    }
+                case "carry": // carry ACTOR_ID|TYPE x y z: move this actor, or the nearest of the type, there at once if this game owns it
+                    {
+                        var actor = int.TryParse(a[1], out int number) ? Globals.Actors[number] : Nearest(a[1]);
+                        AutoTest.Out($"carry {(actor.IsLocal ? "done" : "not ours")}");
+                        if (actor.IsLocal) actor.transform.position = new Vector3(Number(a[2]), Number(a[3]), Number(a[4]));
+                        break;
+                    }
+                case "holding": // what this player's vacpack holds in front of it
+                    AutoTest.Out($"holding {Scene.Player.GetComponentInChildren<WeaponVacuum>().HeldIdent()}");
+                    break;
+                case "alert": // the ranch alert on the screen
+                    {
+                        var popup = Object.FindObjectOfType<RanchAlertPopup>();
+                        AutoTest.Out("alert " + (popup == null ? "none" : string.Join(" | ", popup.GetComponentsInChildren<TMP_Text>().Select(t => t.text))));
+                        break;
+                    }
+                case "drain": // drain SITE_ID: this drone's battery runs out in a minute of the game's time, a second or so
+                    ((DroneModel)Scene.GameModel.AllGadgetSites()[a[1]].attached).batteryDepleteTime = Scene.TimeDirector.WorldTime() + 60;
+                    break;
                 case "hold": // hold ACTION: press its key, a made-up one that takes the same way as a real one
                     {
                         var key = new HeldKey();
@@ -134,6 +161,11 @@ namespace SRMultiplayer.Debugging
             }
             return true;
         }
+
+        private static NetworkActor Nearest(string type) => Globals.Actors.Values.Where(x => x != null && x.Ident == (ushort)(Identifiable.Id)System.Enum.Parse(typeof(Identifiable.Id), type))
+            .OrderBy(x => (x.transform.position - Scene.Player.transform.position).sqrMagnitude).First();
+
+        private static float Number(string text) => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
 
         private static Transform s_Aim;
 

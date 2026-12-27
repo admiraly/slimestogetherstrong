@@ -35,6 +35,7 @@ namespace SRMultiplayer
             m_GameObject.AddComponent<MultiplayerUI>();
             m_GameObject.AddComponent<ChatUI>();
             m_GameObject.AddComponent<Features.StorageOverview>();
+            m_GameObject.AddComponent<Features.RanchAlerts>();
             if (LaunchOptions.ShowConsole && Application.platform == RuntimePlatform.WindowsPlayer)
                 m_GameObject.AddComponent<SRMPConsole>();
             m_GameObject.AddComponent<UpgradeResync>();

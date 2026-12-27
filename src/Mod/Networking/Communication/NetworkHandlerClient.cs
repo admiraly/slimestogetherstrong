@@ -4,6 +4,7 @@ using Lidgren.Network;
 using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Regions;
 using Newtonsoft.Json;
+using SRMultiplayer.Features;
 using SRMultiplayer.Packets;
 using SRMultiplayer.Patches;
 using System;
@@ -95,6 +96,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldEndTime: OnWorldEndTime(new PacketWorldEndTime(im)); break;
                 case PacketType.WorldHolidays: OnWorldHolidays(new PacketWorldHolidays(im)); break;
                 case PacketType.WorldInstrument: OnWorldInstrument(new PacketWorldInstrument(im)); break;
+                case PacketType.RanchAlert: OnRanchAlert(new PacketRanchAlert(im)); break;
                 case PacketType.EchoNoteGordo: OnEchoNoteGordo(new PacketEchoNoteGordo(im)); break;
                 //Slimulation
                 case PacketType.Slimulation: Slimulation.Show(new PacketSlimulation(im)); break;
@@ -1236,6 +1238,11 @@ namespace SRMultiplayer.Networking
         {
             var state = SRSingleton<SceneContext>.Instance.PlayerState;
             state.SetEndGameTime(state.GetEndGameTime().Value + packet.Added);
+        }
+
+        private static void OnRanchAlert(PacketRanchAlert packet)
+        {
+            RanchAlerts.Show((RanchAlerts.Kind)packet.Kind, packet.Part, (Identifiable.Id)packet.Ident);
         }
 
         private static void OnWorldInstrument(PacketWorldInstrument packet)
