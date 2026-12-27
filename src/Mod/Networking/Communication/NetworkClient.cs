@@ -35,7 +35,9 @@ namespace SRMultiplayer.Networking
         public int Port { get { return m_Client.Port; } }
         public List<LocalGame> LocalGames = new List<LocalGame>();
 
-        private void Start()
+        private void Start() => OpenSocket();
+
+        private void OpenSocket()
         {
             NetPeerConfiguration config = new NetPeerConfiguration(Globals.NetworkAppId);
             config.EnableMessageType(NetIncomingMessageType.DiscoveryResponse);
@@ -85,6 +87,10 @@ namespace SRMultiplayer.Networking
             Status = ConnectionStatus.Connecting;
             try
             {
+                // When the host never heard that this guest left, it takes a join from the same port for part of the old connection.
+                m_Client.Shutdown("goodbye");
+                OpenSocket();
+
                 var hail = CreateMessage();
                 new JoinRequest
                 {

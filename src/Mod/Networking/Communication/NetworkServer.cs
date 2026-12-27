@@ -292,11 +292,8 @@ namespace SRMultiplayer.Networking
                 return "That username isn't allowed. " + Settings.UsernameRules;
             if (request.PlayerId == Guid.Empty)
                 return "Your game sent no player ID.";
-            var players = Globals.Players.Values.Where(p => p != null).ToList();
-            if (players.Any(p => string.Equals(p.Username, request.Username, StringComparison.OrdinalIgnoreCase)))
+            if (Globals.Players.Values.Any(p => p != null && p.UUID != request.PlayerId && string.Equals(p.Username, request.Username, StringComparison.OrdinalIgnoreCase)))
                 return $"Someone called {request.Username} is already in this game. Pick another username.";
-            if (players.Any(p => p.UUID == request.PlayerId))
-                return "Someone with your player ID is already in this game.";
 
             // Both games must run the same SRML mods (id@version), apart from mods either side ignores.
             var ignored = Globals.UserData.IgnoredMods ?? new List<string>();
@@ -324,6 +321,14 @@ namespace SRMultiplayer.Networking
 
         private void Accept(NetConnection connection, JoinRequest request)
         {
+            // A guest who lost the connection can be back before the host notices that they were gone.
+            var before = Globals.Players.Values.FirstOrDefault(p => p != null && p.UUID == request.PlayerId);
+            if (before != null)
+            {
+                before.Connection.Disconnect("You were disconnected because someone with your player ID joined.");
+                RemovePlayer(before);
+            }
+
             byte id = FreePlayerId();
             var player = new GameObject(request.Username + "(" + id + ")").AddComponent<NetworkPlayer>();
             player.Connection = connection;
@@ -367,17 +372,22 @@ namespace SRMultiplayer.Networking
             }
             else if (status == NetConnectionStatus.Disconnected)
             {
-                im.SenderConnection.Tag = null;
-                if (player.HasLoaded) player.Remember();
-                Globals.Players.Remove(player.ID);
-                player.OnLeft();
-                SRMP.Log($"Player disconnected: {player}");
-                Destroy(player.gameObject);
-                SendToAll(new PacketPlayerLeft()
-                {
-                    ID = player.ID
-                });
+                RemovePlayer(player);
             }
+        }
+
+        private void RemovePlayer(NetworkPlayer player)
+        {
+            player.Connection.Tag = null;
+            if (player.HasLoaded) player.Remember();
+            Globals.Players.Remove(player.ID);
+            player.OnLeft();
+            SRMP.Log($"Player disconnected: {player}");
+            Destroy(player.gameObject);
+            SendToAll(new PacketPlayerLeft()
+            {
+                ID = player.ID
+            });
         }
 
         private void OnData(NetIncomingMessage im)
