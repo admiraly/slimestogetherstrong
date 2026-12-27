@@ -81,6 +81,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.LandPlotSiloAmmoAdd: OnLandPlotSiloAmmoAdd(new PacketLandPlotSiloAmmoAdd(im)); break;
                 case PacketType.LandPlotSiloAmmoRemove: OnLandPlotSiloAmmoRemove(new PacketLandPlotSiloAmmoRemove(im)); break;
                 case PacketType.LandPlotSiloAmmoClear: OnLandPlotSiloAmmoClear(new PacketLandPlotSiloAmmoClear(im)); break;
+                case PacketType.LandPlotSiloContent: OnLandPlotSiloContent(new PacketLandPlotSiloContent(im)); break;
                 case PacketType.LandPlotSiloTake: OnLandPlotSiloTake(new PacketLandPlotSiloTake(im)); break;
                 //World
                 case PacketType.WorldData: OnWorldData(new PacketWorldData(im)); break;
@@ -1429,6 +1430,14 @@ namespace SRMultiplayer.Networking
             else
             {
                 SRMP.Log("NetworkAmmo not found for clear: " + packet.ID);
+            }
+        }
+
+        private static void OnLandPlotSiloContent(PacketLandPlotSiloContent packet)
+        {
+            if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo))
+            {
+                ammo.Slots[packet.Slot] = packet.Count > 0 ? new Ammo.Slot((Identifiable.Id)packet.Ident, packet.Count) : null;
             }
         }
 

@@ -145,5 +145,6 @@
         GadgetPickUp,
         SpawnerTrigger,
         LandPlotFeed,
+        LandPlotSiloContent,
     }
 }

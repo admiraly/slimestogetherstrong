@@ -33,28 +33,19 @@ namespace SRMultiplayer.Networking
             All[ID] = this;
         }
 
-        /// <summary>Host only: tells a guest what the slot holds. The guest changed its own copy before it knew what others had done to the slot.</summary>
+        /// <summary>
+        /// Host only: tells a guest what the slot holds. The guest changed its own copy before it knew what others had done to the slot.
+        /// All in one message: a feeder that sees its storage empty for a moment skips the whole feeding.
+        /// </summary>
         public void SendSlot(int slot, NetworkPlayer player)
         {
-            new PacketLandPlotSiloAmmoClear()
+            new PacketLandPlotSiloContent()
             {
                 ID = ID,
-                Type = (byte)Silo.type,
-                Slot = slot
+                Slot = slot,
+                Ident = (ushort)GetSlotName(slot),
+                Count = GetSlotCount(slot)
             }.Send(player);
-            if (Slots[slot] != null)
-            {
-                new PacketLandPlotSiloAmmoAdd()
-                {
-                    ID = ID,
-                    Type = (byte)Silo.type,
-                    Ident = (ushort)Slots[slot].id,
-                    Slot = slot,
-                    Count = Slots[slot].count,
-                    Overflow = true,
-                    Emotions = Slots[slot].emotions
-                }.Send(player);
-            }
         }
 
         /// <summary>Host only: puts items that didn't fit back into the world, in front of the storage.</summary>
