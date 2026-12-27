@@ -1706,9 +1706,9 @@ namespace SRMultiplayer.Networking
         {
             if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
             {
-                netActor.OnDestroyEffect();
-                Destroyer.DestroyActor(netActor.gameObject, "NetworkHandlerServer.OnActorDestroy");
                 Globals.Actors.Remove(netActor.ID);
+                Destroyer.DestroyActor(netActor.gameObject, "NetworkHandlerServer.OnActorDestroy");
+                netActor.OnDestroyEffect(); // last, so that an actor without its effect is destroyed all the same
             }
         }
 
