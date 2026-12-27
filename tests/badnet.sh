@@ -43,11 +43,9 @@ for seconds in 2 5 10; do
   send host $'money 1000\n'"spawn BIG_ROCK_TOY 2 $at"$'\n'"plotupgrade ${buy[0]}"
   send guest $'money 100\n'"spawn CRYSTAL_BALL_TOY 2 $at"$'\n'"vacset 0 PINK_SLIME $((10 + n))"$'\n'"plotupgrade ${buy[1]}"
   dropout_over
-  send host 'spawn BIG_ROCK_TOY 1'
+  send host $'money -10\nspawn BIG_ROCK_TOY 1'
   send guest $'money -1\nspawn CRYSTAL_BALL_TOY 1\n'"plotupgrade ${buy[2]}"
-  sleep 2
-  send host 'money -10' # last, because when both pay at once the guest's total stays wrong until the host pays again
-  sleep 1
+  sleep 3
   ask_both $'where BIG_ROCK_TOY 200\nwhere CRYSTAL_BALL_TOY 200\nplots\nnetstats'
   same money "$(last host 'AUTOTEST\] currency ')" "$(last guest 'AUTOTEST\] currency ')"
   for type in BIG_ROCK_TOY CRYSTAL_BALL_TOY; do
