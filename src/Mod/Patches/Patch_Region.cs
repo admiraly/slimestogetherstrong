@@ -231,7 +231,7 @@ namespace SRMultiplayer.Patches
                 netRegion.AddPlayer(Globals.LocalPlayer);
             }
 
-            if (netRegion.Owner == 0 || Globals.IsServer)
+            if (Globals.IsServer || (netRegion.Owner == 0 && Globals.ClientLoaded))
             {
                 netRegion.TakeOwnership();
             }

@@ -22,6 +22,8 @@ namespace SRMultiplayer.Networking
 #if DEBUG
             Debugging.ActorProbe.Received(type, im);
 #endif
+            if (!player.HasLoaded && !JoinGate.IsAboutPlayers(type)) return;
+
             switch (type)
             {
                 //Player animation

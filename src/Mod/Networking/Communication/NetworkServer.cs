@@ -434,12 +434,12 @@ namespace SRMultiplayer.Networking
 
         internal void SendTo(Packet packet, List<NetConnection> cons, NetDeliveryMethod method, int sequence)
         {
-            if (cons.Count > 0)
+            if (m_Server != null && cons.Count > 0) // no server: single player, or closing the game
             {
                 var om = CreateMessage();
                 packet.Serialize(om);
 
-                m_Server?.SendMessage(om, cons, method, sequence);
+                m_Server.SendMessage(om, cons, method, sequence);
             }
         }
 

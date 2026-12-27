@@ -90,10 +90,13 @@ namespace SRMultiplayer
         {
             if(!Globals.IsClient)
             {
-                NetworkServer.Instance.SendToAll(packet, method, sequence);
+                NetworkServer.Instance.SendTo(packet, Receivers(packet), method, sequence);
                 return;
             }
-            NetworkClient.Instance.Send(packet, method, sequence);
+            if (Globals.ClientLoaded || JoinGate.GuestMaySend(packet.GetPacketType()))
+            {
+                NetworkClient.Instance.Send(packet, method, sequence);
+            }
         }
 
         public static void Send(this Packet packet, NetworkPlayer player, NetDeliveryMethod method = NetDeliveryMethod.ReliableOrdered, int sequence = 0)
@@ -115,15 +118,20 @@ namespace SRMultiplayer
                 return;
             }
 
-            List<NetConnection> cons = new List<NetConnection>();
+            NetworkServer.Instance.SendTo(packet, Receivers(packet), method, sequence);
+        }
+
+        private static List<NetConnection> Receivers(Packet packet, NetworkPlayer except = null)
+        {
+            var cons = new List<NetConnection>();
             foreach (var p in Globals.Players.Values)
             {
-                if (p.Connection != null)
+                if (p != except && p.Connection != null && (p.HasLoaded || JoinGate.IsAboutPlayers(packet.GetPacketType())))
                 {
                     cons.Add(p.Connection);
                 }
             }
-            NetworkServer.Instance.SendTo(packet, cons, method, sequence);
+            return cons;
         }
 
         public static void SendToAllInRegions(this Packet packet, NetworkPlayer player, bool includeSelf, NetDeliveryMethod method = NetDeliveryMethod.ReliableOrdered, int sequence = 0)
@@ -156,15 +164,7 @@ namespace SRMultiplayer
                 return;
             }
 
-            List<NetConnection> cons = new List<NetConnection>();
-            foreach (var p in Globals.Players.Values)
-            {
-                if (p.ID != player.ID && p.Connection != null)
-                {
-                    cons.Add(p.Connection);
-                }
-            }
-            NetworkServer.Instance.SendTo(packet, cons, method, sequence);
+            NetworkServer.Instance.SendTo(packet, Receivers(packet, player), method, sequence);
         }
 
         #endregion

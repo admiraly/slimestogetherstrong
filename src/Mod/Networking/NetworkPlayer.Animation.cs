@@ -46,7 +46,7 @@ namespace SRMultiplayer.Networking
 
         void FixedUpdate()
         {
-            if (!IsLocal || !HasLoaded || !m_Animator.enabled)
+            if (!IsLocal || !Globals.ClientLoaded || !m_Animator.enabled)
                 return;
             if (parameters == null || animationHash == null) // SetupAnimator waits a frame before filling these
                 return;

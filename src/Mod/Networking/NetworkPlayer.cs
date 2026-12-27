@@ -97,7 +97,7 @@ namespace SRMultiplayer.Networking
 
         private void Update()
         {
-            if (!HasLoaded) return;
+            if (!HasLoaded || !Globals.ClientLoaded) return;
 
             if(IsLocal)
             {
@@ -126,7 +126,7 @@ namespace SRMultiplayer.Networking
                     m_Animator.SetFloat("MoveX", SRInput.Actions.horizontal);
                     m_Animator.SetFloat("MoveY", SRInput.Actions.vertical);
                 }
-                if (Globals.IsClient && Globals.ClientLoaded) SendVacpackIfChanged();
+                if (Globals.IsClient) SendVacpackIfChanged();
             }
             else
             {

@@ -1970,6 +1970,10 @@ namespace SRMultiplayer.Networking
                 if (player.IsLocal)
                 {
                     Globals.ClientLoaded = true;
+                    foreach (var netRegion in Globals.Regions.Values)
+                    {
+                        if (netRegion.Owner == 0 && netRegion.Region.root.activeInHierarchy) netRegion.TakeOwnership();
+                    }
                     SRMP.Log("Received all data, multiplayer fully loaded!", "CLIENT");
                     VacpackSlot.ImportOldPlayerFile(SRSingleton<SceneContext>.Instance.PlayerState, Globals.HostSaveName);
                 }
