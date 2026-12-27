@@ -119,6 +119,21 @@ namespace SRMultiplayer.Debugging
                 case "clickpin": // clickpin ID: click on it on the map
                     AutoTest.Out($"clickpin {(PinsView.Click(int.Parse(a[1])) ? "done" : "covered")}");
                     break;
+                case "mapbuttons": // the teleport buttons on the open map, and those that can't be pressed
+                    AutoTest.Out("mapbuttons " + (TeleportButtons.isActiveAndEnabled ? TeleportButtons.ForTests() : "closed"));
+                    break;
+                case "clickteleport": // clickteleport NUMBER: click on this one of them
+                    AutoTest.Out($"clickteleport {(TeleportButtons.Click(int.Parse(a[1])) ? "done" : "covered")}");
+                    break;
+                case "teleport": // what the player sees of a teleport
+                    AutoTest.Out($"teleport {Teleport.Instance.ForTests()}");
+                    break;
+                case "pings": // the marks on the screen: player, name, distance
+                    AutoTest.Out("pings " + Pings.Instance.ForTests());
+                    break;
+                case "liquid": // whether the game takes the player for being under water
+                    AutoTest.Out($"liquid water={Scene.AmbianceDirector.waterCount} sea={Scene.AmbianceDirector.seaCount} under={Scene.Player.GetComponentInChildren<vp_FPPlayerEventHandler>().Underwater.Active}");
+                    break;
                 case "hold": // hold ACTION: press its key, a made-up one that takes the same way as a real one
                     {
                         var key = new HeldKey();
@@ -183,6 +198,7 @@ namespace SRMultiplayer.Debugging
 
         private static PlayerAction Action(string name) => Controls.Find(name) ?? SRInput.GetAction(name);
 
+        private static TeleportButtons TeleportButtons => SRSingleton<Map>.Instance.mapUI.GetComponent<TeleportButtons>();
         private static MapPinsView PinsView => SRSingleton<Map>.Instance.mapUI.GetComponent<MapPinsView>();
 
         private static NetworkActor Nearest(string type) => Globals.Actors.Values.Where(x => x != null && x.Ident == (ushort)(Identifiable.Id)System.Enum.Parse(typeof(Identifiable.Id), type))

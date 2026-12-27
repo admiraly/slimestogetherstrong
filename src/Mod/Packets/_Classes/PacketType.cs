@@ -138,5 +138,8 @@
         ActorGlitch,
         RanchAlert,
         MapPin,
+        TeleportAsk,
+        TeleportAnswer,
+        Ping,
     }
 }

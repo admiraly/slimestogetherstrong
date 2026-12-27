@@ -43,6 +43,9 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerChat: OnPlayerChat(new PacketPlayerChat(im)); break;
                 case PacketType.PlayerVacpack: OnPlayerVacpack(new PacketPlayerVacpack(im)); break;
                 case PacketType.PlayerTeleport: OnPlayerTeleport(new PacketPlayerTeleport(im)); break;
+                case PacketType.Ping: Pings.Instance.Show(new PacketPing(im)); break;
+                case PacketType.TeleportAsk: Teleport.Instance.Answer(new PacketTeleportAsk(im).Visitor).Send(); break;
+                case PacketType.TeleportAnswer: Teleport.Instance.OnAnswer(new PacketTeleportAnswer(im)); break;
 
                 // Region
                 case PacketType.RegionOwner: OnRegionOwner(new PacketRegionOwner(im)); break;

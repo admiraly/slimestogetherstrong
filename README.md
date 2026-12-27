@@ -28,6 +28,12 @@ The goal is the original game with flawless multiplayer and strong quality-of-li
 - **Map pins**: right-click on the map to place a pin, click on it to remove it. With a controller, A does both in the middle of
   the map. Every player sees all pins, each player's have their own color, and they are saved with the world.
 
+- **Teleports on the map**: home (H, or X on a controller) and to your friend (F, or Y), as buttons and keys. They are free and
+  take three seconds. They don't work out of or into Nimble Valley and the Slimulation.
+
+- **Ping**: V, or left on a controller's D-pad, marks what you look at for everyone for ten seconds, with its name and how far it
+  is, also through walls. The other players hear a soft note.
+
 Every key and controller button of the mod can be changed in the game's own controls menu.
 
 ## Playing over the internet
@@ -89,6 +95,10 @@ To go back to one:
 | `tests/vacpack.sh` | The two extra vacpack slots, also in the save file and without the mod, and choosing other keys |
 | `tests/storage.sh` | The storage overview, by key and by controller, and that nothing else happens behind an open screen |
 | `tests/sight.sh` | What the game shows about the slime you look at, also when it is the other player's |
+| `tests/alerts.sh` | The ranch alerts, on both sides, and that nothing raises a false one |
+| `tests/pins.sh` | The pins on the map, also after leaving and after loading the world again |
+| `tests/teleport.sh` | The teleports on the map: arriving next to the other player, on safe ground, and when they must not work |
+| `tests/ping.sh` | The ping: name, distance, following what moves, and the sound |
 | `tests/lost.sh` | The host or the guest is gone at the worst moment: while the guest loads, right after, and with an item on its way out of a silo |
 | `tests/upnp.sh` | Whether the mod gets a router to open the port and to close it again; `tests/router.py` is the router |
 | `tests/Unit` | Tests that don't need the game: `dotnet test tests/Unit` |

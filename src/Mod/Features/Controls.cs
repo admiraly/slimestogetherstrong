@@ -21,7 +21,10 @@ namespace SRMultiplayer.Features
         public static PlayerAction Chat { get; private set; }
         public static PlayerAction Panel { get; private set; }
         public static PlayerAction Storage { get; private set; }
+        public static PlayerAction Ping { get; private set; }
         public static PlayerAction MapPin { get; private set; }
+        public static PlayerAction TeleportHome { get; private set; }
+        public static PlayerAction TeleportToFriend { get; private set; }
 
         /// <summary>
         /// The actions that only do something while the map is open. In a set of their own, they can be on a button that does something else
@@ -49,7 +52,10 @@ namespace SRMultiplayer.Features
             Chat = Add("SlimesTogetherChat", "Chat", SRInput.Actions, new KeyBindingSource(Key.Return));
             Panel = Add("SlimesTogetherPanel", "Multiplayer Panel", SRInput.Actions, new KeyBindingSource(Key.F4));
             Storage = Add("SlimesTogetherStorage", "Storage Overview", SRInput.Actions, new KeyBindingSource(Key.Tab), InputControlType.Back, InputControlType.Select, InputControlType.TouchPadButton); // the same button on different controllers
+            Ping = Add("SlimesTogetherPing", "Ping", SRInput.Actions, new KeyBindingSource(Key.V), InputControlType.DPadLeft);
             MapPin = Add("SlimesTogetherMapPin", "Map Pin", s_Map, new MouseBindingSource(Mouse.RightButton), InputControlType.Action1);
+            TeleportHome = Add("SlimesTogetherTeleportHome", "Teleport Home (Map)", s_Map, new KeyBindingSource(Key.H), InputControlType.Action3);
+            TeleportToFriend = Add("SlimesTogetherTeleportToFriend", "Teleport to Friend (Map)", s_Map, new KeyBindingSource(Key.F), InputControlType.Action4);
         }
 
         private static PlayerAction Add(string name, string label, PlayerActionSet set, BindingSource key, params InputControlType[] buttons)

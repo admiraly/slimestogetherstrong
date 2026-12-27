@@ -40,6 +40,9 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerChat: OnPlayerChat(new PacketPlayerChat(im), player); break;
                 case PacketType.PlayerVacpack: OnPlayerVacpack(new PacketPlayerVacpack(im), player); break;
                 case PacketType.PlayerTeleport: OnPlayerTeleport(new PacketPlayerTeleport(im), player); break;
+                case PacketType.Ping: OnPing(new PacketPing(im), player); break;
+                case PacketType.TeleportAsk: OnTeleportAsk(new PacketTeleportAsk(im), player); break;
+                case PacketType.TeleportAnswer: OnTeleportAnswer(new PacketTeleportAnswer(im), player); break;
                 //Actors
                 case PacketType.ActorSpawn: OnActorSpawn(new PacketActorSpawn(im), player); break;
                 case PacketType.ActorDestroy: OnActorDestroy(new PacketActorDestroy(im), player); break;
@@ -1941,6 +1944,34 @@ namespace SRMultiplayer.Networking
             {
                 packet.Send(target);
             }
+        }
+
+        private static void OnPing(PacketPing packet, NetworkPlayer player)
+        {
+            Require.Known((RegionRegistry.RegionSetId)packet.RegionSet);
+            packet.Player = player.ID;
+            packet.Name = ChatUI.Shorten(packet.Name, Pings.LongestName);
+            Pings.Instance.Show(packet);
+            packet.SendToAllExcept(player);
+        }
+
+        private static void OnTeleportAsk(PacketTeleportAsk packet, NetworkPlayer player)
+        {
+            if (!Globals.Players.TryGetValue(packet.Friend, out var friend) || !friend.HasLoaded) return; // the visitor sees that they left
+            packet.Visitor = player.ID;
+            if (friend.IsLocal) Teleport.Instance.Answer(player.ID).Send(player);
+            else packet.Send(friend);
+        }
+
+        private static void OnTeleportAnswer(PacketTeleportAnswer packet, NetworkPlayer player)
+        {
+            Require.Known((Teleport.Place)packet.Place);
+            Require.Known((RegionRegistry.RegionSetId)packet.RegionSet);
+            Require.Finite(packet.Rotation);
+            if (!Globals.Players.TryGetValue(packet.Visitor, out var visitor)) return;
+            packet.Friend = player.ID;
+            if (visitor.IsLocal) Teleport.Instance.OnAnswer(packet);
+            else packet.Send(visitor);
         }
 
         private static void OnPlayerLoaded(PacketPlayerLoaded packet, NetworkPlayer player)
