@@ -145,7 +145,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.ExchangeOffer: OnExchangeOffer(new PacketExchangeOffer(im)); break;
                 case PacketType.ExchangeClear: OnExchangeClear(new PacketExchangeClear(im)); break;
                 case PacketType.ExchangePrepareDaily: OnExchangePrepareDaily(new PacketExchangePrepareDaily(im)); break;
-                case PacketType.ExchangeTryAccept: OnExchangeTryAccept(new PacketExchangeTryAccept(im)); break;
+                case PacketType.ExchangeProgress: OnExchangeProgress(new PacketExchangeProgress(im)); break;
                 //Oasis
                 case PacketType.Oasis: OnOasis(new PacketOasis(im)); break;
                 case PacketType.OasisLive: OnOasisLive(new PacketOasisLive(im)); break;
@@ -368,53 +368,26 @@ namespace SRMultiplayer.Networking
         #endregion
 
         #region Exchanges
-        private static void OnExchangeTryAccept(PacketExchangeTryAccept packet)
+        private static void OnExchangeProgress(PacketExchangeProgress packet)
         {
-            //get the exchange type
             var type = (ExchangeDirector.OfferType)packet.Type;
-            //check if current scene (view) contains the item in question
-            if (SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers.ContainsKey(type))
+            if (SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers.TryGetValue(type, out var offer))
             {
-                //handle the scene changes for the given offer
-                var offer = SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers[type];
-                //cycle through requested items 
-                foreach (ExchangeDirector.RequestedItemEntry requestedItemEntry in offer.requests)
+                foreach (var request in offer.requests.Where(r => r.id == (Identifiable.Id)packet.Ident))
                 {
-                    //check if the item can be accespted 
-                    //is on the board and not already completed
-                    if (requestedItemEntry.id == (Identifiable.Id)packet.ID && !requestedItemEntry.IsComplete())
-                    {
-                        //mark submit to log
-                        SRMP.Log($"Exchange TryAccept for {(Identifiable.Id)packet.ID} ({(ExchangeDirector.OfferType)packet.Type}", "SERVER");
-                        //mark progress
-                        requestedItemEntry.progress++;
-
-                        //if the given item completes the necesary quantity
-                        if (offer.IsComplete())
-                        {
-                            foreach (var rewarder in Resources.FindObjectsOfTypeAll<RancherProgressAwarder>())
-                            {
-                                rewarder.AwardIfType(type);
-                            }
-
-                            //trigger fireworks
-                            //get ExchangeEjector
-                            foreach (var eject in Resources.FindObjectsOfTypeAll<ExchangeEjector>())
-                            {
-                                //send off fireworks 
-                                SRBehaviour.InstantiateDynamic(eject.awardFX, eject.awardAt.position, eject.awardAt.rotation);
-                            }
-
-                            //dont clear out the offer yet, we arent done with it
-                            //SRSingleton<SceneContext>.Instance.ExchangeDirector.ClearOffer(type);
-                        }
-
-                        //trigger offer status changed
-                        SRSingleton<SceneContext>.Instance.ExchangeDirector.OfferDidChange();
-                    }
+                    request.progress = Math.Max(request.progress, packet.Progress); // items just handed in here are still on their way to the host
+                }
+                SRSingleton<SceneContext>.Instance.ExchangeDirector.OfferDidChange();
+            }
+            if (packet.Completed)
+            {
+                foreach (var netAcceptor in Globals.ExchangeAcceptors.Values)
+                {
+                    netAcceptor.ShowReward(type);
                 }
             }
         }
+
         private static void OnExchangePrepareDaily(PacketExchangePrepareDaily packet)
         {
             SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.pendingOfferRancherIds = packet.pendingOfferRancherIds;

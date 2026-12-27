@@ -121,5 +121,6 @@
         GadgetFabricate,
         SpawnResources,
         SpawnResourceWater,
+        ExchangeProgress,
     }
 }

@@ -312,39 +312,13 @@ namespace SRMultiplayer.Networking
         #region Exchanges
         private static void OnExchangeTryAccept(PacketExchangeTryAccept packet, NetworkPlayer player)
         {
-            var type = (ExchangeDirector.OfferType)packet.Type;
-            if (SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers.ContainsKey(type))
+            Require.Known((Identifiable.Id)packet.Ident);
+            Require.That(SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab((Identifiable.Id)packet.Ident) != null, "no item " + packet.Ident);
+            if (Globals.ExchangeAcceptors.TryGetValue(packet.ID, out NetworkExchangeAcceptor netAcceptor))
             {
-                var offer = SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers[type];
-                foreach (ExchangeDirector.RequestedItemEntry requestedItemEntry in offer.requests)
-                {
-                    if (requestedItemEntry.id == (Identifiable.Id)packet.ID && !requestedItemEntry.IsComplete())
-                    {
-                        SRMP.Log($"Exchange TryAccept for {(Identifiable.Id)packet.ID} ({(ExchangeDirector.OfferType)packet.Type}", "SERVER");
-                        requestedItemEntry.progress++;
-                        if (offer.IsComplete())
-                        {
-                            foreach (var rewarder in Resources.FindObjectsOfTypeAll<RancherProgressAwarder>())
-                            {
-                                rewarder.AwardIfType(type);
-                            }
-
-                            //trigger fireworks
-                            //get ExchangeEjector
-                            foreach (var eject in Resources.FindObjectsOfTypeAll<ExchangeEjector>())
-                            {
-                                //send off fireworks 
-                                SRBehaviour.InstantiateDynamic(eject.awardFX, eject.awardAt.position, eject.awardAt.rotation);
-                            }
-
-                            //dont clear out the offer yet, we arent done with it
-                            //SRSingleton<SceneContext>.Instance.ExchangeDirector.ClearOffer(type);
-                        }
-                        SRSingleton<SceneContext>.Instance.ExchangeDirector.OfferDidChange();
-                    }
-                }
+                SRMP.Log($"Exchange TryAccept for {(Identifiable.Id)packet.Ident}", "SERVER");
+                netAcceptor.HandIn((Identifiable.Id)packet.Ident);
             }
-            packet.SendToAllExcept(player);
         }
 
         private static void OnExchangePrepareDaily(PacketExchangePrepareDaily packet, NetworkPlayer player)
@@ -357,7 +331,13 @@ namespace SRMultiplayer.Networking
 
         private static void OnExchangeClear(PacketExchangeClear packet, NetworkPlayer player)
         {
-            SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers.Remove((ExchangeDirector.OfferType)packet.Type);
+            var offers = SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers;
+            var type = (ExchangeDirector.OfferType)packet.Type;
+            if (!offers.TryGetValue(type, out var offer) || !offer.IsComplete())
+            {
+                return; // the offer this is about is already gone
+            }
+            offers.Remove(type);
             SRSingleton<SceneContext>.Instance.ExchangeDirector.OfferDidChange();
             SRMP.Log($"ExchangeClear", "SERVER");
             packet.SendToAllExcept(player);
@@ -367,6 +347,13 @@ namespace SRMultiplayer.Networking
         {
             Require.Known((ExchangeDirector.OfferType)packet.Type);
             foreach (var item in packet.Offer.requests.Concat(packet.Offer.rewards)) Require.Known(item.id);
+            if (SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers.TryGetValue((ExchangeDirector.OfferType)packet.Type, out var offer))
+            {
+                packet.Offer = offer; // another player started one first: that one counts for everyone
+                packet.Send(player);
+                return;
+            }
+
             if ((ExchangeDirector.OfferType)packet.Type == ExchangeDirector.OfferType.GENERAL)
             {
                 SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.pendingOfferRancherIds.Clear();

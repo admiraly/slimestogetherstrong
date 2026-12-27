@@ -23,6 +23,22 @@ namespace SRMultiplayer.Patches
         }
     }
 
+    [HarmonyPatch(typeof(ExchangeAcceptor))]
+    [HarmonyPatch("TryAcceptAllOfferTypes")]
+    class ExchangeAcceptor_TryAcceptAllOfferTypes
+    {
+        static void Postfix(ExchangeAcceptor __instance, bool __result, Identifiable.Id id)
+        {
+            if (!Globals.IsClient || !__result) return;
+
+            new PacketExchangeTryAccept()
+            {
+                ID = __instance.GetComponent<NetworkExchangeAcceptor>().ID,
+                Ident = (ushort)id
+            }.Send();
+        }
+    }
+
     [HarmonyPatch(typeof(ExchangeRewardItemEntryUI))]
     [HarmonyPatch("SetEntry")]
     class ExchangeRewardItemEntryUI_SetEntry

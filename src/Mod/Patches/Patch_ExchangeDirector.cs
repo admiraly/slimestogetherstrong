@@ -100,7 +100,7 @@ namespace SRMultiplayer.Patches
     {
         static void Postfix(ExchangeDirector __instance, ExchangeDirector.OfferType type)
         {
-            if (!Globals.IsMultiplayer) return;
+            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
 
             new PacketExchangeClear()
             {
@@ -128,22 +128,38 @@ namespace SRMultiplayer.Patches
         }
     }
 
+    /// <summary>
+    /// The host counts what everyone hands in and gives the rewards, so an offer can't be completed twice.
+    /// A guest only shows its own items as counted until the host's number comes in.
+    /// </summary>
     [HarmonyPatch(typeof(ExchangeDirector.Offer))]
     [HarmonyPatch("TryAccept")]
     class ExchangeDirector_TryAccept
     {
-        static void Postfix(ExchangeDirector.Offer __instance, ref bool __result, Identifiable.Id id, ExchangeDirector.Awarder[] awarders, ExchangeDirector.OfferType offerType)
+        static bool Prefix(ExchangeDirector.Offer __instance, ref bool __result, Identifiable.Id id)
         {
-            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
+            if (!Globals.IsClient) return true;
 
-            if (__result)
+            var request = __instance.requests.FirstOrDefault(r => r.id == id && !r.IsComplete());
+            if (request != null)
             {
-                new PacketExchangeTryAccept()
-                {
-                    Type = (byte)offerType,
-                    ID = (ushort)id
-                }.Send();
+                request.progress++;
             }
+            __result = request != null;
+            return false;
+        }
+
+        static void Postfix(ExchangeDirector.Offer __instance, bool __result, Identifiable.Id id, ExchangeDirector.OfferType offerType)
+        {
+            if (!Globals.IsServer || !__result) return;
+
+            new PacketExchangeProgress()
+            {
+                Type = (byte)offerType,
+                Ident = (ushort)id,
+                Progress = __instance.requests.First(r => r.id == id).progress,
+                Completed = __instance.IsComplete()
+            }.Send();
         }
     }
 }

@@ -10,8 +10,8 @@ namespace SRMultiplayer.Packets
     [Packet(PacketType.ExchangeTryAccept)]
     public class PacketExchangeTryAccept : Packet
     {
-        public byte Type;
-        public ushort ID;
+        public int ID;
+        public ushort Ident;
 
         public PacketExchangeTryAccept() { }
         public PacketExchangeTryAccept(NetIncomingMessage im) { Deserialize(im); }
