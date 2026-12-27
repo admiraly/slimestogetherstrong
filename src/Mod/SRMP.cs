@@ -217,12 +217,12 @@ namespace SRMultiplayer
 
             foreach (var audio in Resources.FindObjectsOfTypeAll<SECTR_AudioCue>())
             {
-                Globals.Audios.Add(audio.name, audio);
+                Globals.Audios[audio.name] = audio;
             }
 
             var splashOnTrigger = GameObject.FindObjectOfType<SplashOnTrigger>();
-            Globals.FXPrefabs.Add(splashOnTrigger.playerSplashFX.name, splashOnTrigger.playerSplashFX);
-            Globals.FXPrefabs.Add(splashOnTrigger.splashFX.name, splashOnTrigger.splashFX);
+            Globals.FXPrefabs[splashOnTrigger.playerSplashFX.name] = splashOnTrigger.playerSplashFX;
+            Globals.FXPrefabs[splashOnTrigger.splashFX.name] = splashOnTrigger.splashFX;
 
 
             if (Globals.IsClient)

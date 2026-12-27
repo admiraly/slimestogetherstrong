@@ -9,13 +9,11 @@ namespace SRMultiplayer.Networking
         public int ID;
         public Nutcracker Cracker;
 
-        internal void Crack(GameObject toCrack)
+        /// <summary>What the game's DoCrack shows, for a nut another player owns: that player's game makes the fruit.</summary>
+        internal IEnumerator ShowCrack(GameObject toCrack)
         {
-            StartCoroutine(DoCrack(toCrack));
-        }
-
-        private IEnumerator DoCrack(GameObject toCrack)
-        {
+            var position = toCrack.transform.position; // the player who put it in destroys it before the wait is over
+            var rotation = toCrack.transform.rotation;
             toCrack.GetComponent<Rigidbody>().isKinematic = true;
             toCrack.GetComponent<Collider>().enabled = false;
             Renderer[] componentsInChildren = toCrack.GetComponentsInChildren<Renderer>();
@@ -31,7 +29,7 @@ namespace SRMultiplayer.Networking
             yield return new WaitForSeconds(3f);
             if (Cracker.crackFX != null)
             {
-                SRBehaviour.SpawnAndPlayFX(Cracker.crackFX, toCrack.transform.position, toCrack.transform.rotation);
+                SRBehaviour.SpawnAndPlayFX(Cracker.crackFX, position, rotation);
             }
         }
     }

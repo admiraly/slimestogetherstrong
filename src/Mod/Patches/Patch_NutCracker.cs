@@ -28,14 +28,14 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("DoCrack")]
     class Nutcracker_DoCrack
     {
-        static bool Prefix(Nutcracker __instance, GameObject toCrack)
+        static bool Prefix(Nutcracker __instance, ref IEnumerator __result, GameObject toCrack)
         {
             if (!Globals.IsMultiplayer) return true;
 
             var netActor = toCrack.GetComponent<NetworkActor>();
             if (netActor != null && !netActor.IsLocal)
             {
-                __instance.GetComponent<NetworkNutcracker>().Crack(toCrack);
+                __result = __instance.GetComponent<NetworkNutcracker>().ShowCrack(toCrack);
                 return false;
             }
             return true;
