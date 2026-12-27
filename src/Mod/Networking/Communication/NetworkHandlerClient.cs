@@ -737,26 +737,15 @@ namespace SRMultiplayer.Networking
         {
             if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel model))
             {
-                Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite);
-                bool didUnproxy = false;
-                if (netSite != null)
-                {
-                    if (!netSite.Region.Region.root.activeSelf)
-                    {
-                        netSite.Region.Region.Unproxy();
-                        didUnproxy = true;
-                    }
-                }
                 GameObject prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition((Gadget.Id)packet.Ident).prefab;
-                var gadgetObj = SRSingleton<SceneContext>.Instance.GameModel.InstantiateGadget(prefab, model);
-                gadgetObj.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
+                Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite);
+                NetworkRegion.WhileAwake(netSite?.Region, () =>
+                {
+                    var gadgetObj = SRSingleton<SceneContext>.Instance.GameModel.InstantiateGadget(prefab, model);
+                    gadgetObj.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
+                });
 
                 GameObject.FindObjectOfType<PlaceGadgetUI>()?.RebuildUI();
-
-                if (didUnproxy)
-                {
-                    netSite.Region.Region.Proxy();
-                }
             }
         }
 
@@ -815,66 +804,53 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgets(PacketGadgets packet)
         {
-            List<int> regions = new List<int>();
-            foreach (var gadgetData in packet.Gadgets)
+            foreach (var gadgets in packet.Gadgets.GroupBy(g => Globals.GadgetSites.TryGetValue(g.ID, out NetworkGadgetSite netSite) ? netSite.Region : null))
             {
-                if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(gadgetData.ID, out GadgetSiteModel model))
-                {
-                    if (Globals.GadgetSites.TryGetValue(gadgetData.ID, out NetworkGadgetSite netSite))
-                    {
-                        if (!netSite.Region.Region.root.activeSelf && !regions.Contains(netSite.Region.ID))
-                        {
-                            netSite.Region.Region.Unproxy();
-                            regions.Add(netSite.Region.ID);
-                        }
-                    }
-
-                    GameObject gameObj = SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.prefabInstantiator.InstantiateGadget(gadgetData.gadgetId, model, SRSingleton<SceneContext>.Instance.GameModel);
-                    GadgetModel attached = model.attached;
-                    attached.PushBase(gadgetData.waitForChargeupTime, gadgetData.yRotation);
-                    if (attached is ExtractorModel)
-                    {
-                        ((ExtractorModel)attached).cyclesRemaining = ((ExtractorModel)gadgetData.Model).cyclesRemaining;
-                        ((ExtractorModel)attached).queuedToProduce = ((ExtractorModel)gadgetData.Model).queuedToProduce;
-                        ((ExtractorModel)attached).cycleEndTime = ((ExtractorModel)gadgetData.Model).cycleEndTime;
-                        ((ExtractorModel)attached).cyclesRemaining = ((ExtractorModel)gadgetData.Model).cyclesRemaining;
-                    }
-                    else if (attached is WarpDepotModel)
-                    {
-                        ((WarpDepotModel)attached).Push(((WarpDepotModel)gadgetData.Model).isPrimary, ((WarpDepotModel)gadgetData.Model).ammo.slots);
-                    }
-                    else if (attached is SnareModel)
-                    {
-                        ((SnareModel)attached).Push(((SnareModel)gadgetData.Model).baitTypeId, ((SnareModel)gadgetData.Model).gordoTypeId, ((SnareModel)gadgetData.Model).gordoEatenCount, ((SnareModel)gadgetData.Model).fashions);
-                    }
-                    else if (attached is EchoNetModel)
-                    {
-                        ((EchoNetModel)attached).Push(((EchoNetModel)gadgetData.Model).lastSpawnTime);
-                    }
-                    else if (attached is DroneModel)
-                    {
-                        ((DroneModel)attached).position = ((DroneModel)gadgetData.Model).position;
-                        ((DroneModel)attached).rotation = ((DroneModel)gadgetData.Model).rotation;
-                        ((DroneModel)attached).ammo.Push(((DroneModel)gadgetData.Model).ammo.slots);
-                        ((DroneModel)attached).fashions = ((DroneModel)gadgetData.Model).fashions;
-                        ((DroneModel)attached).noClip = ((DroneModel)gadgetData.Model).noClip;
-                        ((DroneModel)attached).batteryDepleteTime = ((DroneModel)gadgetData.Model).batteryDepleteTime;
-                        ((DroneModel)attached).programs = ((DroneModel)gadgetData.Model).programs;
-                    }
-                    else
-                    {
-                        BasicGadgetModel basicGadgetModel = attached as BasicGadgetModel;
-                    }
-                    attached.NotifyParticipants(gameObj);
-                }
+                NetworkRegion.WhileAwake(gadgets.Key, () => ApplyEach(gadgets, g => $"gadget {g.gadgetId} at {g.ID}", ApplyGadget));
             }
+        }
 
-            foreach (var region in regions)
+        private static void ApplyGadget(PacketGadgets.GadgetSiteData gadgetData)
+        {
+            if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(gadgetData.ID, out GadgetSiteModel model))
             {
-                if (Globals.Regions.TryGetValue(region, out NetworkRegion netRegion))
+                GameObject gameObj = SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.prefabInstantiator.InstantiateGadget(gadgetData.gadgetId, model, SRSingleton<SceneContext>.Instance.GameModel);
+                GadgetModel attached = model.attached;
+                attached.PushBase(gadgetData.waitForChargeupTime, gadgetData.yRotation);
+                if (attached is ExtractorModel)
                 {
-                    netRegion.Region.Proxy();
+                    ((ExtractorModel)attached).cyclesRemaining = ((ExtractorModel)gadgetData.Model).cyclesRemaining;
+                    ((ExtractorModel)attached).queuedToProduce = ((ExtractorModel)gadgetData.Model).queuedToProduce;
+                    ((ExtractorModel)attached).cycleEndTime = ((ExtractorModel)gadgetData.Model).cycleEndTime;
+                    ((ExtractorModel)attached).nextProduceTime = ((ExtractorModel)gadgetData.Model).nextProduceTime;
                 }
+                else if (attached is WarpDepotModel)
+                {
+                    ((WarpDepotModel)attached).Push(((WarpDepotModel)gadgetData.Model).isPrimary, ((WarpDepotModel)gadgetData.Model).ammo.slots);
+                }
+                else if (attached is SnareModel)
+                {
+                    ((SnareModel)attached).Push(((SnareModel)gadgetData.Model).baitTypeId, ((SnareModel)gadgetData.Model).gordoTypeId, ((SnareModel)gadgetData.Model).gordoEatenCount, ((SnareModel)gadgetData.Model).fashions);
+                }
+                else if (attached is EchoNetModel)
+                {
+                    ((EchoNetModel)attached).Push(((EchoNetModel)gadgetData.Model).lastSpawnTime);
+                }
+                else if (attached is DroneModel)
+                {
+                    ((DroneModel)attached).position = ((DroneModel)gadgetData.Model).position;
+                    ((DroneModel)attached).rotation = ((DroneModel)gadgetData.Model).rotation;
+                    ((DroneModel)attached).ammo.Push(((DroneModel)gadgetData.Model).ammo.slots);
+                    ((DroneModel)attached).fashions = ((DroneModel)gadgetData.Model).fashions;
+                    ((DroneModel)attached).noClip = ((DroneModel)gadgetData.Model).noClip;
+                    ((DroneModel)attached).batteryDepleteTime = ((DroneModel)gadgetData.Model).batteryDepleteTime;
+                    ((DroneModel)attached).programs = ((DroneModel)gadgetData.Model).programs;
+                }
+                else
+                {
+                    BasicGadgetModel basicGadgetModel = attached as BasicGadgetModel;
+                }
+                attached.NotifyParticipants(gameObj);
             }
         }
         #endregion

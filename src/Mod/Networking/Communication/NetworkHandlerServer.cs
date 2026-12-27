@@ -605,24 +605,14 @@ namespace SRMultiplayer.Networking
         {
             if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel model))
             {
-                Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite);
-                bool didUnproxy = false;
-                if (netSite != null)
-                {
-                    if (!netSite.Region.Region.root.activeSelf)
-                    {
-                        netSite.Region.Region.Unproxy();
-                        didUnproxy = true;
-                    }
-                }
+                Require.Finite(packet.Rotation);
                 GameObject prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetGadgetDefinition((Gadget.Id)packet.Ident).prefab;
-                var gadgetObj = SRSingleton<SceneContext>.Instance.GameModel.InstantiateGadget(prefab, model);
-                gadgetObj.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
-
-                if (didUnproxy)
+                Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite);
+                NetworkRegion.WhileAwake(netSite?.Region, () =>
                 {
-                    netSite.Region.Region.Proxy();
-                }
+                    var gadgetObj = SRSingleton<SceneContext>.Instance.GameModel.InstantiateGadget(prefab, model);
+                    gadgetObj.transform.eulerAngles = new Vector3(0, packet.Rotation, 0);
+                });
             }
             packet.SendToAllExcept(player);
         }

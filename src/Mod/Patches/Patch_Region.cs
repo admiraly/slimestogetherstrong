@@ -15,7 +15,7 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("Proxy")]
     class Region_Proxy
     {
-        static void Postfix(Region __instance)
+        internal static void Postfix(Region __instance)
         {
             if (!Globals.IsMultiplayer) return;
 
@@ -39,6 +39,23 @@ namespace SRMultiplayer.Patches
             }
         }
     }
+
+    // Going to the desert or another part of the world with its own regions closes the ones left behind through this, not Proxy.
+    [HarmonyPatch(typeof(Region))]
+    [HarmonyPatch("OnRegionSetDeactivated")]
+    class Region_OnRegionSetDeactivated
+    {
+        static void Prefix(Region __instance, out bool __state)
+        {
+            __state = __instance.root.activeSelf;
+        }
+
+        static void Postfix(Region __instance, bool __state)
+        {
+            if (__state) Region_Proxy.Postfix(__instance);
+        }
+    }
+
     [HarmonyPatch(typeof(Region))]
     [HarmonyPatch("Awake")]
     class Region_Awake

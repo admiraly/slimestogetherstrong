@@ -22,6 +22,8 @@ namespace SRMultiplayer.Networking
 
         public void AddPlayer(NetworkPlayer player)
         {
+            if (Players.Contains(player)) return;
+
             if (Players.Count == 0 && FastForwarder != null)
             {
                 SRSingleton<GameContext>.Instance.StartCoroutine(FastForwarder.OnFastForward());
@@ -67,6 +69,29 @@ namespace SRMultiplayer.Networking
                 {
                     FastForwarder.model.hibernationTime = new double?(SRSingleton<SceneContext>.Instance.TimeDirector.WorldTime());
                 }
+            }
+        }
+
+        /// <summary>
+        /// Runs the action with the region's objects active, so what it creates there wakes up too. The region isn't loaded
+        /// by this: nobody takes it over, and a sleeping ranch keeps the time it has to catch up on.
+        /// </summary>
+        public static void WhileAwake(NetworkRegion netRegion, Action action)
+        {
+            var root = netRegion?.Region.root;
+            if (root == null || root.activeSelf)
+            {
+                action();
+                return;
+            }
+            root.SetActive(true);
+            try
+            {
+                action();
+            }
+            finally
+            {
+                root.SetActive(false);
             }
         }
 
