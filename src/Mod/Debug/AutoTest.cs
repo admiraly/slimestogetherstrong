@@ -826,7 +826,7 @@ namespace SRMultiplayer
                 default:
 #if DEBUG
                     if (Debugging.ItemTests.Run(a, Run, this)) break;
-                    if (Debugging.RewardTests.Run(a) || Debugging.SlimulationTests.Run(a) || Debugging.FeatureTests.Run(a)) break;
+                    if (Debugging.RewardTests.Run(a) || Debugging.SlimulationTests.Run(a) || Debugging.FeatureTests.Run(a) || Debugging.WorldTests.Run(a)) break;
 #endif
                     Out("unknown command " + a[0]);
                     break;

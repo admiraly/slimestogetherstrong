@@ -121,6 +121,7 @@ To go back to one:
 | `tests/speed.sh` | The same with a hundred slimes: what the mod costs in messages, time and garbage, and whether every slime rests where its owner has it |
 | `tests/rest.sh` | Whether things that come to rest during a connection dropout end up at the same place for both players; `tests/badnet.py` is the bad connection |
 | `tests/rewards.sh` | Whether rewards and world events happen once for the whole party, also when both players trigger them in the same moment |
+| `tests/world.sh` | The world for both players, whoever is where: storages, gadget sites, treasure pods, firestorms, crates, the Ruins portal and ambushes, also when both use them in the same moment |
 | `tests/clock.sh` | Sleeping and dying at the same time: both clocks end at the later time |
 | `tests/slimulation.sh` | Viktor's Slimulation: the same for everyone inside, and only made up anew when nobody is |
 | `tests/vacpack.sh` | The two extra vacpack slots, also in the save file and without the mod, and choosing other keys |

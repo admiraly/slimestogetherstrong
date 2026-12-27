@@ -45,6 +45,19 @@ namespace SRMultiplayer.Debugging
             return catcher;
         }
 
+        /// <summary>Holds the vac in front of the opening for a moment.</summary>
+        internal static void TakeFrom(SiloCatcher catcher)
+        {
+            var activator = Scene.Player.GetComponentInChildren<SiloActivator>(true);
+            Scene.Player.transform.position = catcher.transform.position + catcher.transform.forward * 2.5f;
+            activator.transform.position = catcher.transform.position + catcher.transform.forward * 2.5f;
+            bool was = activator.enabled;
+            activator.enabled = true;
+            catcher.nextEject = 0;
+            catcher.OnTriggerStay(activator.GetComponentInChildren<Collider>(true));
+            activator.enabled = was;
+        }
+
         /// <summary>The actor with this network ID, or the nearest one of this type.</summary>
         private static NetworkActor Actor(string s)
         {
@@ -150,19 +163,9 @@ namespace SRMultiplayer.Debugging
                         return true;
                     }
                 case "take": // take PLOT SLOT: hold the vac in front of the slot's opening for a moment
-                    {
-                        var catcher = Catcher(a[1], a[2]);
-                        var activator = Scene.Player.GetComponentInChildren<SiloActivator>(true);
-                        Scene.Player.transform.position = catcher.transform.position + catcher.transform.forward * 2.5f;
-                        activator.transform.position = catcher.transform.position + catcher.transform.forward * 2.5f;
-                        bool was = activator.enabled;
-                        activator.enabled = true;
-                        catcher.nextEject = 0;
-                        catcher.OnTriggerStay(activator.GetComponentInChildren<Collider>(true));
-                        activator.enabled = was;
-                        Out("take " + string.Join(" ", a.Skip(1)));
-                        return true;
-                    }
+                    TakeFrom(Catcher(a[1], a[2]));
+                    Out("take " + string.Join(" ", a.Skip(1)));
+                    return true;
                 case "plant": // plant TYPE PLOT: shoot a seed crop into the garden's opening
                     {
                         var catcher = Plot(a[2]).GetComponentInChildren<GardenCatcher>(true);
