@@ -844,7 +844,7 @@ namespace SRMultiplayer.Networking
                     slot.ActivateOnFill();
                     if (slot.puzLockable != null)
                     {
-                        slot.puzLockable.NotifySlotChanged(false);
+                        slot.puzLockable.NotifySlotChanged(!slot.puzLockable.gameObject.activeInHierarchy);
                         SECTR_AudioCue cueForLastSlot = slot.puzLockable.GetCueForLastSlot();
                         SECTR_AudioSystem.Play(slot.localFillCue, slot.transform.position, false);
                         if (slot.gameObject.activeInHierarchy)
