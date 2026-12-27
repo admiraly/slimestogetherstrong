@@ -145,6 +145,16 @@ namespace SRMultiplayer.Patches
                 Globals.Spawners.Add(netSpawner.ID, netSpawner);
             }
 
+            foreach (var trigger in __instance.gameObject.GetComponentsInChildren<SpawnerTrigger>(true))
+            {
+                var netTrigger = trigger.gameObject.GetOrAddComponent<NetworkSpawnerTrigger>();
+                netTrigger.ID = trigger.gameObject.GetGameObjectPath().GetHashCode();
+                netTrigger.Trigger = trigger;
+                netTrigger.Region = netRegion;
+
+                Globals.SpawnerTriggers.Add(netTrigger.ID, netTrigger);
+            }
+
             foreach (var exchangeAcceptor in __instance.gameObject.GetComponentsInChildren<ExchangeAcceptor>(true))
             {
                 var netAcceptor = exchangeAcceptor.gameObject.GetOrAddComponent<NetworkExchangeAcceptor>();

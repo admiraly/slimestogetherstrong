@@ -152,6 +152,7 @@ namespace SRMultiplayer
             Globals.Switches.Clear();
             Globals.GadgetSites.Clear();
             Globals.Spawners.Clear();
+            Globals.SpawnerTriggers.Clear();
             Globals.TreasurePods.Clear();
             Globals.ExchangeAcceptors.Clear();
             Globals.FireColumns.Clear();

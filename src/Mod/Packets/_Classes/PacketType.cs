@@ -145,5 +145,6 @@
         TreasurePodPrize,
         GadgetsFabricated,
         GadgetPickUp,
+        SpawnerTrigger,
     }
 }

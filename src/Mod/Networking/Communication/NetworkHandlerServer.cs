@@ -144,6 +144,8 @@ namespace SRMultiplayer.Networking
                 //Gordos
                 case PacketType.GordoEat: OnGordoEat(new PacketGordoEat(im), player); break;
                 case PacketType.EchoNoteGordo: OnEchoNoteGordo(new PacketEchoNoteGordo(im), player); break;
+                //Spawners
+                case PacketType.SpawnerTrigger: OnSpawnerTrigger(new PacketSpawnerTrigger(im), player); break;
                 //Oasis
                 case PacketType.OasisLive: OnOasisLive(new PacketOasisLive(im), player); break;
                 //Slimulation
@@ -274,6 +276,16 @@ namespace SRMultiplayer.Networking
             Require.That(station != null, "no spray station " + packet.ID);
             Slimulation.Empty(station);
             packet.SendToAll();
+        }
+        #endregion
+
+        #region Spawners
+        private static void OnSpawnerTrigger(PacketSpawnerTrigger packet, NetworkPlayer player)
+        {
+            if (Globals.SpawnerTriggers.TryGetValue(packet.ID, out NetworkSpawnerTrigger netTrigger) && netTrigger.Region.Players.Contains(player))
+            {
+                Globals.Announce(netTrigger.SetOff);
+            }
         }
         #endregion
 

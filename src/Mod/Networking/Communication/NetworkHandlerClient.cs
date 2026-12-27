@@ -177,6 +177,8 @@ namespace SRMultiplayer.Networking
                 //FireColumns
                 case PacketType.FireColumnActivate: OnFireColumnActivate(new PacketFireColumnActivate(im)); break;
                 case PacketType.FireStormMode: OnFireStormMode(new PacketFireStormMode(im)); break;
+                //Spawners
+                case PacketType.SpawnerTrigger: OnSpawnerTrigger(new PacketSpawnerTrigger(im)); break;
                 //Others
                 case PacketType.GingerAction: OnGingerAction(new PacketGingerAction(im)); break;
                 case PacketType.KookadobaAction: OnKookadobaAction(new PacketKookadobaAction(im)); break;
@@ -335,6 +337,16 @@ namespace SRMultiplayer.Networking
             if (Globals.FireColumns.TryGetValue(packet.ID, out NetworkFireColumn netColumn))
             {
                 netColumn.Burn(packet.EndTime);
+            }
+        }
+        #endregion
+
+        #region Spawners
+        private static void OnSpawnerTrigger(PacketSpawnerTrigger packet)
+        {
+            if (Globals.SpawnerTriggers.TryGetValue(packet.ID, out NetworkSpawnerTrigger netTrigger))
+            {
+                Globals.Announce(() => netTrigger.Spawn(packet.Count));
             }
         }
         #endregion
