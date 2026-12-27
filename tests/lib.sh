@@ -1,0 +1,61 @@
+# Shared by the two-player tests: runs a host and a guest of the modded game on this PC, silent and without a display.
+# A test sources this, starts the games, checks things with await and same, and ends with finish.
+#   STS_GAME   a copy of the game with SRML and a Debug build of the mod installed
+#   STS_SAVES  a folder with a copy of a save to host; it is copied again, never written to
+#   STS_PORT   the UDP port to play on
+set -uo pipefail
+DEV=${STS_DEV:-$HOME/.local/share/slimestogetherstrong-dev}
+GAME=${STS_GAME:-$DEV/game}; PORT=${STS_PORT:-16500}; SAVES=${STS_SAVES:-$DEV/saves}; RUN=$(mktemp -d "$DEV/run-XXXXXX")
+CODE=ABCDEFGH GUEST_ID=5757ac1e-0000-4000-8000-000000000001
+pids=(); fails=0
+# Batch mode still plays sound, so keep the test games away from the real sound server and give ALSA a silent device.
+printf 'pcm.!default { type null }\nctl.!default { type null }\n' >"$RUN/silent.conf"
+cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; echo "logs: $RUN"; }
+trap cleanup EXIT
+# One run at a time: more would slow the games down until the tests time out.
+exec 9>"$DEV/running"; flock 9
+SECONDS=0
+
+start() { # name, options...
+  local n=$1; shift
+  mkdir -p "$RUN/$n/config" "$RUN/$n/saves"
+  (cd "$GAME" && XDG_CONFIG_HOME="$RUN/$n/config" PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent \
+    ALSA_CONFIG_PATH="$RUN/silent.conf" exec nice -n 5 ./SlimeRancher.x86_64 -batchmode -nographics \
+    -logFile "$RUN/$n/player.log" -srmp-savedir "$RUN/$n/saves" -srmp-user "$n" -srmp-cmdfile "$RUN/$n/cmd" "$@") >"$RUN/$n/stdout.log" 2>&1 9>&- &
+  pids+=($!)
+}
+start_both() { # guest's join code, options for both games...: returns once the host hosts and the guest is in the menu
+  local guest_code=$1; shift
+  mkdir -p "$RUN/host/saves"; cp -a "$SAVES/." "$RUN/host/saves/"
+  find "$GAME/SlimesTogetherStrong" -name "$GUEST_ID.json*" -delete 2>/dev/null # this guest as an earlier run left it
+  start host -srmp-host "$PORT" -srmp-code $CODE "$@"
+  start guest -srmp-code "$guest_code" -srmp-uuid $GUEST_ID "$@"
+  await host 'hosting on' 60 || exit 1
+  await guest 'scene .* -> 2 ' 30 || exit 1
+}
+join() { # [nth time]: the guest joins and has received the whole world
+  send guest "join 127.0.0.1:${JOIN_PORT:-$PORT} $CODE"
+  await guest 'multiplayer fully loaded' 60 "${1:-1}" || exit 1
+}
+send() { printf '%s\n' "$2" >"$RUN/$1/cmd.tmp" && mv "$RUN/$1/cmd.tmp" "$RUN/$1/cmd"; } # name, test commands (see AutoTest.cs), one per line
+await() { # name, regex, seconds, [nth match]: returns as soon as the log has it
+  local end=$((SECONDS + $3)) n
+  until n=$(grep -cE "$2" "$RUN/$1/player.log" 2>/dev/null); ((n >= ${4:-1})); do
+    ((SECONDS >= end)) && { fail "$1: no '$2' (${4:-1}x) within $3s"; return 1; }
+    sleep 0.25
+  done
+  echo "ok   $1: $2 (${SECONDS}s)"
+}
+last() { grep -E "$2" "$RUN/$1/player.log" | tail -1 | sed -E "s/.*$2//; s/ +$//"; } # name, regex: what follows the last match
+same() { [[ -n $2 && $2 == "$3" ]] && echo "ok   $1: $2" || fail "$1: '$2' and '$3'"; } # what, one value, the other
+fail() { echo "FAIL $1"; fails=$((fails + 1)); }
+finish() { # shows both sides' test output, counts errors in their logs as failures and ends the test
+  local n errors
+  for n in host guest; do
+    echo "--- $n"; grep AUTOTEST "$RUN/$n/player.log" | tail -n +3 | cut -c1-240 | tail -40
+    errors=$(grep -E '(Exception|Error)' "$RUN/$n/player.log" | cut -c1-200 | sort | uniq -c | sort -rn | head -15)
+    [[ -z $errors ]] && echo "ok   $n: no errors in its log" || { fail "$n: errors in its log"; echo "$errors"; }
+  done
+  ((fails)) && echo "FAILED: $fails" || echo PASSED
+  exit $((fails > 0))
+}
