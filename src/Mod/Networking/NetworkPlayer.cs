@@ -419,7 +419,7 @@ namespace SRMultiplayer.Networking
             {
                 if (netRegion.Owner == ID)
                 {
-                    netRegion.SetOwnership(0);
+                    netRegion.OnLetGo();
                 }
                 netRegion.RemovePlayer(this);
             }
@@ -428,7 +428,7 @@ namespace SRMultiplayer.Networking
             {
                 if (netActor.Owner == ID)
                 {
-                    netActor.SetOwnership(0);
+                    netActor.OnLetGo();
                 }
                 netActor.KnownPlayers.Remove(this);
             }

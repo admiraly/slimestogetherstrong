@@ -9,6 +9,20 @@ using UnityEngine;
 
 namespace SRMultiplayer.Patches
 {
+    [HarmonyPatch(typeof(Destroyer))]
+    [HarmonyPatch("DestroyActor")]
+    class Destroyer_DestroyActor
+    {
+        static void Prefix(GameObject actorObj)
+        {
+            var netActor = actorObj.GetComponent<NetworkActor>();
+            if (netActor != null)
+            {
+                netActor.IsUsedUp = true;
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(Identifiable))]
     [HarmonyPatch("OnDestroy")]
     class Identifiable_OnDestroy

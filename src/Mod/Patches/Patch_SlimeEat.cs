@@ -27,6 +27,12 @@ namespace SRMultiplayer.Patches
             if (netActor == null) return true;
             return netActor.IsLocal || (netActor.Owner == 0 && Globals.IsServer);
         }
+
+        /// True when the slime can use up this food here. Food of another player is asked for, so the next bite gets it.
+        internal static bool MayEat(SlimeEat slime, GameObject food)
+        {
+            return MaySimulate(slime) && (!Globals.IsMultiplayer || Globals.HandlePacket || food == null || NetworkActor.Claim(food));
+        }
     }
 
     [HarmonyPatch(typeof(SlimeEat), "MaybeSpinAndChomp")]
@@ -37,6 +43,11 @@ namespace SRMultiplayer.Patches
             if (SlimeEatAuthority.MaySimulate(__instance)) return true;
             __result = false;
             return false;
+        }
+
+        static void Postfix(SlimeEat __instance, GameObject obj, bool __result)
+        {
+            if (__result) SlimeEatAuthority.MayEat(__instance, obj); // asks for the food in time for the end of the bite
         }
     }
 
@@ -49,12 +60,24 @@ namespace SRMultiplayer.Patches
             __result = false;
             return false;
         }
+
+        static void Postfix(SlimeEat __instance, GameObject obj, bool __result)
+        {
+            if (__result) SlimeEatAuthority.MayEat(__instance, obj); // asks for the food in time for the end of the bite
+        }
     }
 
     [HarmonyPatch(typeof(SlimeEat), "EatImmediate")]
     class SlimeEat_EatImmediate
     {
-        static bool Prefix(SlimeEat __instance) => SlimeEatAuthority.MaySimulate(__instance);
+        static bool Prefix(SlimeEat __instance, GameObject target) => SlimeEatAuthority.MayEat(__instance, target);
+    }
+
+    /// <summary>The food or the slime may have gone to another player since the bite began. Then nothing is eaten.</summary>
+    [HarmonyPatch(typeof(SlimeEat), "FinishChomp")]
+    class SlimeEat_FinishChomp
+    {
+        static bool Prefix(SlimeEat __instance, GameObject chomping) => SlimeEatAuthority.MayEat(__instance, chomping);
     }
 
     [HarmonyPatch(typeof(SlimeEat))]

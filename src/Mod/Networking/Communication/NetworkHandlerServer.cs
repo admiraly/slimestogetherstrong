@@ -1319,8 +1319,7 @@ namespace SRMultiplayer.Networking
             {
                 if (packet.Owner == 0 && netRegion.Owner == player.ID)
                 {
-                    netRegion.SetOwnership(0);
-                    packet.SendToAll();
+                    netRegion.OnLetGo();
                 }
                 else if (packet.Owner != 0 && netRegion.Owner == 0)
                 {
@@ -1328,7 +1327,7 @@ namespace SRMultiplayer.Networking
                     netRegion.SetOwnership(packet.Owner);
                     packet.SendToAll();
                 }
-                else
+                else if (netRegion.Owner != player.ID) // else it knows, or will have to let go
                 {
                     packet.Owner = netRegion.Owner;
                     packet.Send(player);
@@ -1487,21 +1486,13 @@ namespace SRMultiplayer.Networking
         {
             if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
             {
-                if (packet.Owner == 0 && netActor.Owner == player.ID)
+                if (packet.Owner != 0)
                 {
-                    netActor.SetOwnership(0);
-                    packet.SendToAll();
+                    netActor.GiveTo(player.ID);
                 }
-                else if (packet.Owner != 0)
+                else if (netActor.Owner == player.ID)
                 {
-                    packet.Owner = player.ID;
-                    netActor.SetOwnership(packet.Owner);
-                    packet.SendToAll();
-                }
-                else
-                {
-                    packet.Owner = netActor.Owner;
-                    packet.Send(player);
+                    netActor.OnLetGo();
                 }
             }
         }

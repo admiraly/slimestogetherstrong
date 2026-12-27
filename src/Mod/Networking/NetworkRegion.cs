@@ -95,9 +95,13 @@ namespace SRMultiplayer.Networking
             }
         }
 
+        /// <summary>Asks for the region. A guest owns it once the host says so, the host once the guest that owned it has let go.</summary>
         public void TakeOwnership()
         {
-            SetOwnership(Globals.LocalID);
+            if (Globals.IsServer && Owner == 0)
+            {
+                SetOwnership(Globals.LocalID);
+            }
 
             new PacketRegionOwner()
             {
@@ -106,15 +110,30 @@ namespace SRMultiplayer.Networking
             }.Send();
         }
 
-        public void DropOwnership()
+        /// <summary>Lets go of the region, for this next owner if it is known yet.</summary>
+        public void DropOwnership(byte next = 0)
         {
-            SetOwnership(0);
+            SetOwnership(next);
 
             new PacketRegionOwner()
             {
                 ID = ID,
-                Owner = Owner
+                Owner = 0
             }.Send();
+        }
+
+        /// <summary>Host only: the guest that owned the region has let go or left. The host takes and announces it if it is loaded here.</summary>
+        public void OnLetGo()
+        {
+            SetOwnership(0);
+            if (Owner == 0)
+            {
+                new PacketRegionOwner()
+                {
+                    ID = ID,
+                    Owner = 0
+                }.Send();
+            }
         }
 
         public void SetOwnership(byte id)

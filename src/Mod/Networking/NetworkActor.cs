@@ -18,12 +18,15 @@ namespace SRMultiplayer.Networking
         public ushort Ident;
         public byte RegionSet;
         public bool IsLocal { get { return Owner == Globals.LocalID; } }
+        public bool IsUsedUp; // about to be destroyed: never let go of, or its next owner could use it up again before it hears of the destroy
         public List<NetworkPlayer> KnownPlayers = new List<NetworkPlayer>();
         internal int OwedProduces; // how often this slime ate here and still has to produce for it, whoever owns it by then
 
         private Rigidbody m_Rigidbody;
         private RegionMember m_RegionMember;
         private const int RoundsToRest = 3; // this long within the sending threshold and it has stopped
+        private byte m_NextOwner; // host only: who gets the actor once the guest that owns it has let go
+        private bool m_Asked; // for ownership, without an answer yet
         private Vector3 m_LastSentPosition;
         private Quaternion m_LastSentRotation;
         private int m_StillRounds;
@@ -85,7 +88,7 @@ namespace SRMultiplayer.Networking
 
         private void OnDisable()
         {
-            if (IsLocal)
+            if (IsLocal && !IsUsedUp)
             {
                 if (m_RegionMember != null && m_RegionMember.hibernating && !(m_SentAtRest && Vector3.Distance(m_LastSentPosition, transform.position) < 0.01f))
                 {
@@ -230,29 +233,95 @@ namespace SRMultiplayer.Networking
             }
         }
 
+        /// <summary>Asks for the actor. A guest owns it once the host says so, the host once the guest that owned it has let go.</summary>
         public void TakeOwnership()
         {
-            if (Globals.IsServer)
+            if (m_Asked)
             {
-                SetOwnership(Globals.LocalID);
+                return;
             }
 
-            new PacketActorOwner()
+            m_Asked = true;
+            if (Globals.IsServer)
             {
-                ID = ID,
-                Owner = Globals.LocalID
-            }.Send();
+                GiveTo(Globals.LocalID);
+            }
+            else
+            {
+                new PacketActorOwner()
+                {
+                    ID = ID,
+                    Owner = Globals.LocalID
+                }.Send();
+            }
         }
 
-        public void DropOwnership()
+        /// <summary>
+        /// Whether this game may use the object up (eat, store or plant it). If another game owns it, asks for it, so that a later try succeeds.
+        /// </summary>
+        public static bool Claim(GameObject obj)
         {
-            SetOwnership(0);
+            var netActor = obj.GetComponent<NetworkActor>();
+            if (netActor == null || netActor.IsLocal || (netActor.Owner == 0 && Globals.IsServer))
+            {
+                return true;
+            }
+
+            netActor.TakeOwnership();
+            return false;
+        }
+
+        /// <summary>Lets go of the actor, for this next owner if it is known yet.</summary>
+        public void DropOwnership(byte next = 0)
+        {
+            SetOwnership(next);
 
             new PacketActorOwner()
             {
                 ID = ID,
                 Owner = 0
             }.Send();
+        }
+
+        /// <summary>Host only: makes this player the owner. A guest that owns the actor has to let go first, so two games never use up the same actor.</summary>
+        public void GiveTo(byte player)
+        {
+            if (player == Owner)
+            {
+                return;
+            }
+
+            var packet = new PacketActorOwner()
+            {
+                ID = ID,
+                Owner = player
+            };
+            if (Owner != Globals.LocalID && Globals.Players.TryGetValue(Owner, out var owner))
+            {
+                m_NextOwner = player;
+                packet.Send(owner);
+            }
+            else
+            {
+                SetOwnership(player);
+                packet.Send();
+            }
+        }
+
+        /// <summary>Host only: the guest that owned the actor has let go or left.</summary>
+        public void OnLetGo()
+        {
+            byte next = m_NextOwner != Globals.LocalID && Globals.Players.ContainsKey(m_NextOwner) ? m_NextOwner : (byte)0;
+            m_NextOwner = 0;
+            SetOwnership(next); // nobody: the host takes and announces it if it is near
+            if (Owner == next)
+            {
+                new PacketActorOwner()
+                {
+                    ID = ID,
+                    Owner = next
+                }.Send();
+            }
         }
 
         public void SetOwnership(byte id)
@@ -263,6 +332,7 @@ namespace SRMultiplayer.Networking
                 RestartPlayback(transform.position, transform.rotation);
             }
             Owner = id;
+            m_Asked = false;
 
             if (Owner != Globals.LocalID)
             {
@@ -283,7 +353,7 @@ namespace SRMultiplayer.Networking
                 }
             }
 
-            if (Owner == 0 && gameObject.activeInHierarchy)
+            if (Owner == 0 && isActiveAndEnabled) // hibernating disables the actor before it deactivates it
             {
                 TakeOwnership();
             }

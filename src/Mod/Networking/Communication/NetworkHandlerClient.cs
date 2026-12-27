@@ -1702,7 +1702,16 @@ namespace SRMultiplayer.Networking
         {
             if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
             {
+                if (netActor.IsLocal && packet.Owner != Globals.LocalID) // the host wants it for another player
+                {
+                    netActor.DropOwnership(packet.Owner);
+                    return;
+                }
                 netActor.SetOwnership(packet.Owner);
+                if (netActor.IsLocal && !netActor.isActiveAndEnabled) // walked away since asking for it
+                {
+                    netActor.DropOwnership();
+                }
             }
         }
 
@@ -1808,6 +1817,10 @@ namespace SRMultiplayer.Networking
                         }
 
                         Globals.Actors.Add(netActor.ID, netActor);
+                        if (netActor.Owner == 0 && netActor.isActiveAndEnabled)
+                        {
+                            netActor.TakeOwnership();
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -1827,7 +1840,16 @@ namespace SRMultiplayer.Networking
         {
             if (Globals.Regions.TryGetValue(packet.ID, out NetworkRegion netRegion))
             {
+                if (netRegion.IsLocal && packet.Owner != Globals.LocalID) // the host wants it
+                {
+                    netRegion.DropOwnership(packet.Owner);
+                    return;
+                }
                 netRegion.SetOwnership(packet.Owner);
+                if (netRegion.IsLocal && !netRegion.Region.root.activeInHierarchy) // walked away since asking for it
+                {
+                    netRegion.DropOwnership();
+                }
             }
         }
         #endregion
