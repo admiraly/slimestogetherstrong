@@ -2,6 +2,7 @@ using HarmonyLib;
 using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Persist;
 using SRMultiplayer;
+using SRMultiplayer.Networking;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,22 +25,16 @@ namespace SRMultiplayer.Patches
 
         internal static bool IsGuestWorld(AutoSaveDirector director) => director?.SavedGame?.GetDisplayName() == GuestWorldName;
 
-        static bool Prefix(AutoSaveDirector __instance)
+        static bool Prefix(AutoSaveDirector __instance, out bool __state)
         {
-            var guestWorld = IsGuestWorld(__instance);
-            if(Globals.IsServer && !guestWorld)
-            {
-                foreach(var player in Globals.Players.Values)
-                {
-                    // A guest still loading hasn't had their stored vacpack read yet, so saving them would wipe it.
-                    if(player.HasLoaded && player.UUID != Guid.Empty)
-                    {
-                        player.Save();
-                    }
-                }
-                return true;
-            }
-            return !Globals.IsClient && !guestWorld;
+            return __state = !Globals.IsClient && !IsGuestWorld(__instance);
+        }
+
+        // Not reached when the game couldn't save the world: then the guests' files must stay as old as the world's.
+        static void Postfix(bool __state)
+        {
+            if (!__state) return;
+            NetworkPlayer.SaveAll();
         }
     }
 }

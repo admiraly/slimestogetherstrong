@@ -174,6 +174,7 @@ namespace SRMultiplayer
             Globals.Nutcrackers.Clear();
             Globals.RaceTriggers.Clear();
             NetworkAmmo.All.Clear();
+            NetworkPlayer.Unsaved.Clear();
 
             //clean up any lingering players in the global list
             foreach (var player in Globals.Players.Values.ToList())

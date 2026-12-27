@@ -2,7 +2,6 @@ using Lidgren.Network;
 using SRMultiplayer.Packets;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Net;
 using UnityEngine;
@@ -74,21 +73,17 @@ namespace SRMultiplayer.Networking
 
             Globals.DisableAchievements = true;
             Globals.PartyID = Guid.NewGuid();
-            Directory.CreateDirectory(NetworkPlayer.SaveFolder);
             ShareWorld();
             return true;
         }
 
         /// <summary>
-        /// Stops hosting for good: saves the guests, tells everyone and closes the port. For leaving the world.
+        /// Stops hosting for good: remembers the guests for the world's next save, tells everyone and closes the port. For leaving the world.
         /// </summary>
         public void Disconnect()
         {
             if (Status == ServerStatus.Stopped) return;
-            foreach (var player in Globals.Players.Values)
-            {
-                if (player != null && !player.IsLocal && player.HasLoaded) player.Save();
-            }
+            NetworkPlayer.RememberAll();
             Status = ServerStatus.Stopped;
             m_PortMapper?.Stop();
             m_Server.Shutdown("goodbye");
@@ -372,7 +367,7 @@ namespace SRMultiplayer.Networking
             else if (status == NetConnectionStatus.Disconnected)
             {
                 im.SenderConnection.Tag = null;
-                if (player.HasLoaded) player.Save();
+                if (player.HasLoaded) player.Remember();
                 Globals.Players.Remove(player.ID);
                 player.OnLeft();
                 SRMP.Log($"Player disconnected: {player}");

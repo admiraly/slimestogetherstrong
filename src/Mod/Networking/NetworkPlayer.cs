@@ -314,37 +314,60 @@ namespace SRMultiplayer.Networking
         /// <summary>Where the host keeps each guest's position and vacpack for the game being played.</summary>
         internal static string SaveFolder => Path.Combine(SRMP.ModDataPath, SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName());
 
-        private string SavePath => Path.Combine(SaveFolder, UUID.ToString() + ".json");
+        private static string SavePath(Guid guest) => Path.Combine(SaveFolder, guest + ".json");
 
         /// <summary>
-        /// Stores this guest on the host. Never throws: it runs inside the game's own save and while a guest is leaving,
-        /// and a full disk must not stop either.
+        /// The guests as they were when they left, waiting for the world's next save. Guests are only written together with the
+        /// world: after a crash, whatever they moved between their vacpack and the world is then in one of the two, and only once.
         /// </summary>
-        internal void Save()
+        internal static readonly Dictionary<Guid, NetworkPlayerSave> Unsaved = new Dictionary<Guid, NetworkPlayerSave>();
+
+        internal void Remember()
         {
-            try
+            Unsaved[UUID] = new NetworkPlayerSave()
             {
-                SafeFile.WriteAllText(SavePath, JsonConvert.SerializeObject(new NetworkPlayerSave()
-                {
-                    LastUsername = Username,
-                    RegionSet = (byte)CurrentRegionSet,
-                    WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
-                    PositionX = transform.position.x,
-                    PositionY = transform.position.y,
-                    PositionZ = transform.position.z,
-                    Rotation = transform.eulerAngles.y,
-                    Vacpack = Vacpack
-                }));
+                LastUsername = Username,
+                RegionSet = (byte)CurrentRegionSet,
+                WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
+                PositionX = transform.position.x,
+                PositionY = transform.position.y,
+                PositionZ = transform.position.z,
+                Rotation = transform.eulerAngles.y,
+                Vacpack = Vacpack
+            };
+        }
+
+        /// <summary>Remembers every guest in the game. One who is still loading hasn't had their stored vacpack read yet: remembering them would wipe it.</summary>
+        internal static void RememberAll()
+        {
+            foreach (var player in Globals.Players.Values)
+            {
+                if (player != null && !player.IsLocal && player.HasLoaded) player.Remember();
             }
-            catch (Exception e)
+        }
+
+        /// <summary>Stores the guests, right after the world was saved. One that can't be written waits for the next save.</summary>
+        internal static void SaveAll()
+        {
+            RememberAll();
+            foreach (var guest in Unsaved.ToList())
             {
-                SRMP.Log($"Couldn't save {this}: {e}");
+                try
+                {
+                    SafeFile.WriteAllText(SavePath(guest.Key), JsonConvert.SerializeObject(guest.Value));
+                    Unsaved.Remove(guest.Key);
+                }
+                catch (Exception e)
+                {
+                    SRMP.Log($"Couldn't save {guest.Value.LastUsername}: {e}");
+                }
             }
         }
 
         internal void Load()
         {
-            var playerSave = ReadSave(SavePath) ?? ReadSave(SafeFile.BackupOf(SavePath));
+            var path = SavePath(UUID);
+            if (!Unsaved.TryGetValue(UUID, out var playerSave)) playerSave = ReadSave(path) ?? ReadSave(SafeFile.BackupOf(path));
             if (playerSave == null) return;
 
             PlaceAt(new Vector3(playerSave.PositionX, playerSave.PositionY, playerSave.PositionZ), playerSave.Rotation, playerSave.WeaponY);
@@ -377,7 +400,7 @@ namespace SRMultiplayer.Networking
             }
             catch (Exception e)
             {
-                var aside = path + ".bad-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                var aside = SafeFile.AsideOf(path);
                 SRMP.Log($"Couldn't read {path}, keeping it as {aside}: {e.Message}");
                 File.Move(path, aside);
                 return null;
