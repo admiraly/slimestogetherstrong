@@ -11,6 +11,7 @@ namespace SRMultiplayer.Packets
     public class PacketPlayerUpgrade : Packet
     {
         public byte Upgrade;
+        public int Paid; // by a guest, see Purchase
 
         public PacketPlayerUpgrade() { }
         public PacketPlayerUpgrade(NetIncomingMessage im) { Deserialize(im); }

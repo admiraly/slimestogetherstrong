@@ -11,6 +11,7 @@ namespace SRMultiplayer.Packets
     {
         public string ID;
         public byte State;
+        public int Paid; // by a guest, see Purchase
 
         public PacketAccessDoorOpen() { }
         public PacketAccessDoorOpen(NetIncomingMessage im) { Deserialize(im); }

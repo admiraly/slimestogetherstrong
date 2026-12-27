@@ -12,6 +12,8 @@ namespace SRMultiplayer.Packets
     {
         public string ID;
         public byte Type;
+        public byte Old; // the type it had
+        public int Paid; // by a guest, see Purchase
 
         public PacketLandPlotReplace() { }
         public PacketLandPlotReplace(NetIncomingMessage im) { Deserialize(im); }

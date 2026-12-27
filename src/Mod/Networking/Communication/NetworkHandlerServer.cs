@@ -607,7 +607,13 @@ namespace SRMultiplayer.Networking
         private static void OnGadgetAddBlueprint(PacketGadgetAddBlueprint packet, NetworkPlayer player)
         {
             Require.Known((Gadget.Id)packet.ID);
+            if (SRSingleton<SceneContext>.Instance.GadgetDirector.HasBlueprint((Gadget.Id)packet.ID))
+            {
+                Purchase.GiveBack(packet.Paid);
+                return;
+            }
             SRSingleton<SceneContext>.Instance.GadgetDirector.AddBlueprint((Gadget.Id)packet.ID);
+            GameObject.FindObjectOfType<GadgetBlueprintUI>()?.RebuildUI();
             packet.SendToAllExcept(player);
         }
 
@@ -925,9 +931,14 @@ namespace SRMultiplayer.Networking
         {
             var type = (ProgressDirector.ProgressType)packet.Type;
             Require.Known(type);
-            if (packet.Amount <= SRSingleton<SceneContext>.Instance.ProgressDirector.GetProgress(type)) return; // progress never goes back
+            if (packet.Amount <= SRSingleton<SceneContext>.Instance.ProgressDirector.GetProgress(type)) // progress never goes back
+            {
+                Purchase.GiveBack(packet.Paid);
+                return;
+            }
 
             SRSingleton<SceneContext>.Instance.ProgressDirector.SetProgress(type, packet.Amount);
+            GameObject.FindObjectOfType<CorporatePartnerUI>()?.RebuildUI();
             packet.SendToAllExcept(player);
         }
 
@@ -940,6 +951,13 @@ namespace SRMultiplayer.Networking
         #endregion
 
         #region AccessDoors
+        /// <summary>This door's screen may be open here, still offering to sell it.</summary>
+        internal static void CloseDoorUI(AccessDoor door)
+        {
+            var ui = GameObject.FindObjectOfType<AccessDoorUI>();
+            if (ui != null && ui.door == door) ui.Close();
+        }
+
         private static void OnAccessDoorOpen(PacketAccessDoorOpen packet, NetworkPlayer player)
         {
             Require.Known((AccessDoor.State)packet.State);
@@ -949,7 +967,13 @@ namespace SRMultiplayer.Networking
                 if (doorObj != null && doorObj.GetComponent<AccessDoor>() != null)
                 {
                     AccessDoor door = doorObj.GetComponent<AccessDoor>();
+                    if (packet.Paid > 0 && door.CurrState != AccessDoor.State.LOCKED)
+                    {
+                        Purchase.GiveBack(packet.Paid);
+                        return;
+                    }
                     door.CurrState = (AccessDoor.State)packet.State;
+                    CloseDoorUI(door);
                     if (door.linkedDoors != null)
                     {
                         foreach (AccessDoor accessDoor in door.linkedDoors)
@@ -1207,6 +1231,7 @@ namespace SRMultiplayer.Networking
             {
                 var upgrade = (LandPlot.Upgrade)packet.Upgrade;
                 Require.Known(upgrade);
+                if (landPlot.HasUpgrade(upgrade)) Purchase.GiveBack(packet.Paid);
                 GameObject plotObj = landPlot.gameObj;
                 //SRMP.Log($"Upgrade {plotObj.name} with {upgrade}", "SERVER");
                 if (plotObj != null && !landPlot.HasUpgrade(upgrade))
@@ -1229,12 +1254,25 @@ namespace SRMultiplayer.Networking
             packet.SendToAllExcept(player);
         }
 
+        /// <summary>A plot's screen that is open here is about the plot that was there before.</summary>
+        internal static void CloseLandPlotUI(LandPlotModel plot)
+        {
+            var ui = GameObject.FindObjectOfType<LandPlotUI>();
+            if (ui != null && ui.activator.transform.parent == plot.gameObj.transform) ui.Close();
+        }
+
         private static void OnLandPlotReplace(PacketLandPlotReplace packet, NetworkPlayer player)
         {
             if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(packet.ID, out LandPlotModel model))
             {
+                if ((byte)model.typeId != packet.Old) // another player replaced it first, and this guest hears of that next
+                {
+                    Purchase.GiveBack(packet.Paid);
+                    return;
+                }
                 if (model.gameObj != null)
                 {
+                    CloseLandPlotUI(model);
                     model.InstantiatePlot(SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab((LandPlot.Id)packet.Type), false);
                     model.Init();
 
@@ -1648,7 +1686,13 @@ namespace SRMultiplayer.Networking
         private static void OnPlayerUpgrade(PacketPlayerUpgrade packet, NetworkPlayer player)
         {
             Require.Known((PlayerState.Upgrade)packet.Upgrade);
+            if (SRSingleton<SceneContext>.Instance.PlayerState.HasUpgrade((PlayerState.Upgrade)packet.Upgrade))
+            {
+                Purchase.GiveBack(packet.Paid);
+                return;
+            }
             SRSingleton<SceneContext>.Instance.PlayerState.AddUpgrade((PlayerState.Upgrade)packet.Upgrade);
+            GameObject.FindObjectOfType<PersonalUpgradeUI>()?.RebuildUI();
             packet.SendToAllExcept(player);
         }
 

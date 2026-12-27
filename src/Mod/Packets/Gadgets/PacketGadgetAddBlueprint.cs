@@ -11,6 +11,7 @@ namespace SRMultiplayer.Packets
     public class PacketGadgetAddBlueprint : Packet
     {
         public ushort ID;
+        public int Paid; // by a guest, see Purchase
 
         public PacketGadgetAddBlueprint() { }
         public PacketGadgetAddBlueprint(NetIncomingMessage im) { Deserialize(im); }

@@ -747,6 +747,7 @@ namespace SRMultiplayer.Networking
         private static void OnGadgetAddBlueprint(PacketGadgetAddBlueprint packet)
         {
             SRSingleton<SceneContext>.Instance.GadgetDirector.AddBlueprint((Gadget.Id)packet.ID);
+            GameObject.FindObjectOfType<GadgetBlueprintUI>()?.RebuildUI();
         }
 
         private static void OnGadgetAdd(PacketGadgetAdd packet)
@@ -977,6 +978,7 @@ namespace SRMultiplayer.Networking
                 {
                     AccessDoor door = doorObj.GetComponent<AccessDoor>();
                     door.CurrState = (AccessDoor.State)packet.State;
+                    NetworkHandlerServer.CloseDoorUI(door);
                     if (door.linkedDoors != null)
                     {
                         foreach (AccessDoor accessDoor in door.linkedDoors)
@@ -1178,6 +1180,7 @@ namespace SRMultiplayer.Networking
         private static void OnWorldProgress(PacketWorldProgress packet)
         {
             SRSingleton<SceneContext>.Instance.ProgressDirector.SetProgress((ProgressDirector.ProgressType)packet.Type, packet.Amount);
+            GameObject.FindObjectOfType<CorporatePartnerUI>()?.RebuildUI();
         }
 
         private static void OnWorldFastForward(PacketWorldFastForward packet)
@@ -1436,6 +1439,7 @@ namespace SRMultiplayer.Networking
             {
                 if (model.gameObj != null)
                 {
+                    NetworkHandlerServer.CloseLandPlotUI(model);
                     model.InstantiatePlot(SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab((LandPlot.Id)packet.Type), false);
                     model.Init();
 
@@ -1907,6 +1911,7 @@ namespace SRMultiplayer.Networking
         private static void OnPlayerUpgrade(PacketPlayerUpgrade packet)
         {
             SRSingleton<SceneContext>.Instance.PlayerState.AddUpgrade((PlayerState.Upgrade)packet.Upgrade);
+            GameObject.FindObjectOfType<PersonalUpgradeUI>()?.RebuildUI();
         }
 
         private static void OnPlayerCurrencyDisplay(PacketPlayerCurrencyDisplay packet)

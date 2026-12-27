@@ -11,6 +11,7 @@ namespace SRMultiplayer.Packets
     {
         public string ID;
         public byte Upgrade;
+        public int Paid; // by a guest, see Purchase
 
         public PacketLandPlotUpgrade() { }
         public PacketLandPlotUpgrade(NetIncomingMessage im) { Deserialize(im); }

@@ -17,6 +17,7 @@ namespace SRMultiplayer.Debugging
     internal static class ItemTests
     {
         private static SceneContext Scene => SRSingleton<SceneContext>.Instance;
+        private static Func<string> s_Bought;
 
         private static void Out(string msg) => AutoTest.Out(msg);
 
@@ -118,6 +119,24 @@ namespace SRMultiplayer.Debugging
                     return true;
                 case "pay":
                     Scene.PlayerState.SpendCurrency(int.Parse(a[1]));
+                    return true;
+                case "buy": // buy PLOT_TYPE PRICE: an upgrade, a blueprint, a partner level, a door and this type of plot, the first of each still for sale, at this price each and as their screens do it
+                    {
+                        void Pay() => Scene.PlayerState.SpendCurrency(int.Parse(a[2]));
+                        var upgrade = Enum.GetValues(typeof(PlayerState.Upgrade)).Cast<PlayerState.Upgrade>().First(u => !Scene.PlayerState.HasUpgrade(u));
+                        var blueprint = SRSingleton<GameContext>.Instance.LookupDirector.GadgetDefinitions.Select(g => g.id).OrderBy(g => g).First(g => !Scene.GadgetDirector.HasBlueprint(g));
+                        var door = Scene.GameModel.AllDoors().OrderBy(d => d.Key, StringComparer.Ordinal).First(d => d.Value.state == AccessDoor.State.LOCKED);
+                        var plot = Scene.GameModel.AllLandPlots().OrderBy(p => p.Key, StringComparer.Ordinal).First(p => p.Value.typeId == LandPlot.Id.EMPTY);
+                        Pay(); Scene.PlayerState.AddUpgrade(upgrade, true);
+                        Pay(); Scene.GadgetDirector.AddBlueprint(blueprint);
+                        Pay(); Scene.ProgressDirector.AddProgress(ProgressDirector.ProgressType.CORPORATE_PARTNER);
+                        Pay(); door.Value.gameObj.GetComponent<AccessDoor>().CurrState = AccessDoor.State.OPEN;
+                        Pay(); plot.Value.gameObj.GetComponent<LandPlotLocation>().Replace(plot.Value.gameObj.GetComponentInChildren<LandPlot>(true), SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab((LandPlot.Id)Enum.Parse(typeof(LandPlot.Id), a[1])));
+                        s_Bought = () => $"{upgrade}={Scene.PlayerState.HasUpgrade(upgrade)} {blueprint}={Scene.GadgetDirector.HasBlueprint(blueprint)} partner={Scene.ProgressDirector.GetProgress(ProgressDirector.ProgressType.CORPORATE_PARTNER)} {door.Key}={Scene.GameModel.AllDoors()[door.Key].state} {plot.Key}={Scene.GameModel.AllLandPlots()[plot.Key].typeId}";
+                        return true;
+                    }
+                case "bought": // what this game last bought, as it is now
+                    Out("bought " + s_Bought());
                     return true;
                 case "slots": // slots PLOT: what its storages hold
                     Out($"slots {a[1]} " + string.Join(" | ", Plot(a[1]).GetComponentsInChildren<SiloStorage>(true).Select(s => Slots(s.GetRelevantAmmo()))));

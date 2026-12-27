@@ -76,6 +76,7 @@ namespace SRMultiplayer.Patches
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
 
+            Purchase.OnPaid(adjust);
             NetworkHandlerClient.UnconfirmedCurrency -= adjust;
             new PacketPlayerCurrency()
             {
@@ -131,7 +132,8 @@ namespace SRMultiplayer.Patches
 
             new PacketPlayerUpgrade()
             {
-                Upgrade = (byte)upgrade
+                Upgrade = (byte)upgrade,
+                Paid = Purchase.TakePaid()
             }.Send();
         }
     }

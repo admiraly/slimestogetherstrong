@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,8 @@ namespace SRMultiplayer.Patches
             new PacketLandPlotUpgrade()
             {
                 ID = plotid,
-                Upgrade = (byte)upgrade
+                Upgrade = (byte)upgrade,
+                Paid = Purchase.TakePaid()
             }.Send();
         }
     }

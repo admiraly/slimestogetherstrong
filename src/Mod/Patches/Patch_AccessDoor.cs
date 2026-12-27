@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
 using System.Collections.Generic;
@@ -23,7 +24,8 @@ namespace SRMultiplayer.Patches
             new PacketAccessDoorOpen()
             {
                 ID = id,
-                State = (byte)value
+                State = (byte)value,
+                Paid = Purchase.TakePaid()
             }.Send();
         }
     }

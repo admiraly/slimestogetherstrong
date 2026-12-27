@@ -88,6 +88,12 @@ gained MANGO_FRUIT 1
 agree "pink plorts in the refinery" "refinery PINK_PLORT" 5
 agree "watered garden" "garden $GARDEN" "PARSNIP_VEGGIE watered=True*"
 
+echo "== both buy the same"
+together "earn 1000" "earn 1"; agree "money before" currency 1210
+together "buy CORRAL 100" "buy GARDEN 100"
+agree "money, everything paid for once" currency 710
+agree "what they bought" bought "*=True *=True partner=* *=OPEN *=CORRAL" # the host was first
+
 echo "== food and plorts of the other player"
 from_now POGO_FRUIT
 tell host "spawn PINK_SLIME 1 91 15 -139"; tell guest "spawn POGO_FRUIT 1 91 15 -140"

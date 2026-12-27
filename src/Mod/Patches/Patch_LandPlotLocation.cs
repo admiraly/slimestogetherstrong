@@ -21,7 +21,9 @@ namespace SRMultiplayer.Patches
             new PacketLandPlotReplace()
             {
                 ID = __instance.id,
-                Type = (byte)replacementPrefab.GetComponent<LandPlot>().typeId
+                Type = (byte)replacementPrefab.GetComponent<LandPlot>().typeId,
+                Old = (byte)oldLandPlot.typeId,
+                Paid = Purchase.TakePaid()
             }.Send();
         }
     }

@@ -11,6 +11,7 @@ namespace SRMultiplayer.Packets
     {
         public ushort Type;
         public int Amount;
+        public int Paid; // by a guest, see Purchase
 
         public PacketWorldProgress() { }
         public PacketWorldProgress(NetIncomingMessage im) { Deserialize(im); }

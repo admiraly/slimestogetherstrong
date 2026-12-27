@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,8 @@ namespace SRMultiplayer.Patches
             new PacketWorldProgress()
             {
                 Type = (ushort)type,
-                Amount = progress
+                Amount = progress,
+                Paid = type == ProgressDirector.ProgressType.CORPORATE_PARTNER ? Purchase.TakePaid() : 0
             }.Send();
         }
     }

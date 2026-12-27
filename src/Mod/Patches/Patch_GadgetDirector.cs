@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
 using System.Collections.Generic;
@@ -21,7 +22,8 @@ namespace SRMultiplayer.Patches
             {
                 new PacketGadgetAddBlueprint()
                 {
-                    ID = (ushort)blueprint
+                    ID = (ushort)blueprint,
+                    Paid = Purchase.TakePaid()
                 }.Send();
             }
         }
