@@ -33,7 +33,8 @@ namespace SRMultiplayer.Patches
         {
             if (!Globals.IsMultiplayer) return;
 
-            if (__instance.timeDir.HasReached(__instance.worldModel.endFirestormTime))
+            // The end time stays reached until the next storm, so only the first time counts.
+            if (__instance.worldModel.currFirestormMode != FirestormActivator.Mode.IDLE && __instance.timeDir.HasReached(__instance.worldModel.endFirestormTime))
             {
                 new PacketFireStormMode()
                 {
