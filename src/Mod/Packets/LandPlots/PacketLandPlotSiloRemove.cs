@@ -7,14 +7,11 @@ using System.Threading.Tasks;
 
 namespace SRMultiplayer.Packets
 {
+    /// <summary>A decoration was taken out of the decorizer. Only the host sends it.</summary>
     [Packet(PacketType.LandPlotSiloRemove)]
     public class PacketLandPlotSiloRemove : Packet
     {
-        public string ID;
         public ushort Ident;
-        public int Slot;
-        public byte SiloType;
-        public byte CatcherType;
 
         public PacketLandPlotSiloRemove() { }
         public PacketLandPlotSiloRemove(NetIncomingMessage im) { Deserialize(im); }

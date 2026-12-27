@@ -60,9 +60,14 @@ namespace SRMultiplayer.Networking
         /// <summary>Host only: puts items that didn't fit back into the world, in front of the storage.</summary>
         public void GiveBack(Identifiable.Id id, int slot, int count)
         {
-            var opening = Silo.GetComponentsInChildren<SiloCatcher>(true).OrderByDescending(c => c.slotIdx == slot).First().transform;
+            GiveBack(id, Silo.GetComponentsInChildren<SiloCatcher>(true).OrderByDescending(c => c.slotIdx == slot).First().transform, count);
+        }
+
+        /// <summary>Host only: puts items that didn't fit back into the world, in front of this opening of a storage.</summary>
+        public static void GiveBack(Identifiable.Id id, Transform opening, int count)
+        {
             var prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab(id);
-            var regionSet = Silo.gameObject.GetInParent<Region>().setId;
+            var regionSet = opening.gameObject.GetInParent<Region>().setId;
             Globals.Announce(() =>
             {
                 for (int i = 0; i < count; i++)

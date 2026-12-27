@@ -141,5 +141,6 @@
         TeleportAsk,
         TeleportAnswer,
         Ping,
+        WorldViktorStorage,
     }
 }

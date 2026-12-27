@@ -45,7 +45,14 @@ namespace SRMultiplayer.Patches
             if (instance.type == SiloCatcher.Type.DECORIZER)
                 plotid = instance.storageDecorizer.id;
             else if (instance.type == SiloCatcher.Type.VIKTOR_STORAGE)
+            {
                 plotid = instance.storageGlitch.id;
+                if (Globals.IsServer)
+                {
+                    PacketWorldViktorStorage.Describe(plotid).Send();
+                    return;
+                }
+            }
             else // the storage and the refinery announce it themselves
             {
                 return;
@@ -65,22 +72,40 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("Remove")]
     class SiloCatcher_Remove
     {
-        /// <summary>A guest asks the host for an item from a storage slot: another player may be taking the last one at the same moment.</summary>
+        /// <summary>A guest asks the host for an item from a storage: another player may be taking the last one at the same moment.</summary>
         static bool Prefix(SiloCatcher __instance, ref bool __result, ref Identifiable.Id id)
         {
-            if (!Globals.IsClient || Globals.HandlePacket || __instance.storageSilo == null) return true;
+            if (!Globals.IsClient || Globals.HandlePacket) return true;
 
             __result = false;
             id = Identifiable.Id.NONE;
-            var ammo = (NetworkAmmo)__instance.storageSilo.GetRelevantAmmo();
-            if (ammo.GetSlotName(__instance.slotIdx) != Identifiable.Id.NONE)
+            string storage;
+            Identifiable.Id wanted;
+            switch (__instance.type)
+            {
+                case SiloCatcher.Type.DECORIZER:
+                    storage = __instance.storageDecorizer.id;
+                    wanted = __instance.storageDecorizer.GetCount() > 0 ? __instance.storageDecorizer.selected : Identifiable.Id.NONE;
+                    break;
+                case SiloCatcher.Type.VIKTOR_STORAGE:
+                    storage = __instance.storageGlitch.id;
+                    wanted = __instance.storageGlitch.selected;
+                    break;
+                default:
+                    var ammo = (NetworkAmmo)__instance.storageSilo.GetRelevantAmmo();
+                    storage = ammo.ID;
+                    wanted = ammo.GetSlotName(__instance.slotIdx);
+                    break;
+            }
+            if (wanted != Identifiable.Id.NONE)
             {
                 var from = __instance.transform.position;
                 new PacketLandPlotSiloTake()
                 {
-                    ID = ammo.ID,
+                    ID = storage,
+                    CatcherType = (byte)__instance.type,
                     Slot = __instance.slotIdx,
-                    Ident = (ushort)ammo.GetSlotName(__instance.slotIdx),
+                    Ident = (ushort)wanted,
                     RegionSet = (byte)__instance.region.setId,
                     Position = from + (__instance.vac.siloActivator.transform.position - from).normalized * SiloCatcher.EJECT_DIST,
                     Rotation = __instance.transform.rotation
@@ -93,29 +118,11 @@ namespace SRMultiplayer.Patches
 
         static void Postfix(SiloCatcher __instance, ref bool __result, ref Identifiable.Id id)
         {
-            if (!Globals.IsMultiplayer || Globals.HandlePacket) return;
+            if (!Globals.IsServer || Globals.HandlePacket || !__result) return;
 
-            if (__result)
-            {
-                string plotid = "";
-                if (__instance.type == SiloCatcher.Type.DECORIZER)
-                    plotid = __instance.storageDecorizer.id;
-                else if (__instance.type == SiloCatcher.Type.VIKTOR_STORAGE)
-                    plotid = __instance.storageGlitch.id;
-                else if (__instance.type == SiloCatcher.Type.SILO_OUTPUT_ONLY || __instance.type == SiloCatcher.Type.SILO_DEFAULT)
-                {
-                    return;
-                }
-
-                new PacketLandPlotSiloRemove()
-                {
-                    ID = plotid,
-                    SiloType = (byte)(__instance.storageSilo == null ? 0 : __instance.storageSilo.type),
-                    CatcherType = (byte)__instance.type,
-                    Ident = (ushort)id,
-                    Slot = __instance.slotIdx
-                }.Send();
-            }
+            if (__instance.type == SiloCatcher.Type.DECORIZER) new PacketLandPlotSiloRemove() { Ident = (ushort)id }.Send();
+            else if (__instance.type == SiloCatcher.Type.VIKTOR_STORAGE) PacketWorldViktorStorage.Describe(__instance.storageGlitch.id).Send();
+            // the silo's slots announce it themselves
         }
     }
 }

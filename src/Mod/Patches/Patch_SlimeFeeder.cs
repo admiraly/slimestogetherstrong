@@ -38,21 +38,7 @@ namespace SRMultiplayer.Patches
             var netLandPlot = __instance.storage.model.gameObj.GetComponent<NetworkLandplot>();
             if (netLandPlot != null && netLandPlot.IsLocal)
             {
-                string plotid = netLandPlot.Location.id;
-
-                Ammo relevantAmmo = __instance.storage.GetRelevantAmmo();
-                relevantAmmo.SetAmmoSlot(0);
-                if (relevantAmmo.HasSelectedAmmo())
-                {
-                    new PacketLandPlotSiloRemove()
-                    {
-                        ID = plotid,
-                        SiloType = (byte)(__instance.storage == null ? 0 : __instance.storage.type),
-                        CatcherType = 0,
-                        Slot = 0
-                    }.Send();
-                }
-                return true;
+                return true; // the storage announces what it loses
             }
             __instance.model.remainingFeedOperations = Math.Max(0, __instance.model.remainingFeedOperations - 1);
             return false;

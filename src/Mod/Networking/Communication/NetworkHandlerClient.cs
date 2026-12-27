@@ -101,6 +101,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldInstrument: OnWorldInstrument(new PacketWorldInstrument(im)); break;
                 case PacketType.RanchAlert: OnRanchAlert(new PacketRanchAlert(im)); break;
                 case PacketType.MapPin: OnMapPin(new PacketMapPin(im)); break;
+                case PacketType.WorldViktorStorage: OnWorldViktorStorage(new PacketWorldViktorStorage(im)); break;
                 case PacketType.EchoNoteGordo: OnEchoNoteGordo(new PacketEchoNoteGordo(im)); break;
                 //Slimulation
                 case PacketType.Slimulation: Slimulation.Show(new PacketSlimulation(im)); break;
@@ -1150,6 +1151,13 @@ namespace SRMultiplayer.Networking
             }
         }
 
+        private static void OnWorldViktorStorage(PacketWorldViktorStorage packet)
+        {
+            var storage = SRSingleton<SceneContext>.Instance.GameModel.Glitch.storage[packet.ID];
+            storage.id = (Identifiable.Id)packet.Ident;
+            storage.count = packet.Count;
+        }
+
         private static void OnWorldSwitches(PacketWorldSwitches packet)
         {
             ApplyEach(packet.Switches, w => "switch " + w.ID, switchData =>
@@ -1605,32 +1613,12 @@ namespace SRMultiplayer.Networking
 
         private static void OnLandPlotSiloRemove(PacketLandPlotSiloRemove packet)
         {
-            var type = (SiloCatcher.Type)packet.CatcherType;
-            var id = (Identifiable.Id)packet.Ident;
-            switch (type)
-            {
-                case SiloCatcher.Type.DECORIZER:
-                    SRSingleton<SceneContext>.Instance.GameModel.decorizer.Remove(id);
-                    break;
-                case SiloCatcher.Type.VIKTOR_STORAGE:
-                    ((GlitchStorage)SRSingleton<SceneContext>.Instance.GameModel.Glitch.storage[packet.ID].participant).Remove(out id);
-                    break;
-            }
+            SRSingleton<SceneContext>.Instance.GameModel.decorizer.Remove((Identifiable.Id)packet.Ident);
         }
 
         private static void OnLandPlotSiloInsert(PacketLandPlotSiloInsert packet)
         {
-            var type = (SiloCatcher.Type)packet.CatcherType;
-            var id = (Identifiable.Id)packet.Ident;
-            switch (type)
-            {
-                case SiloCatcher.Type.DECORIZER:
-                    SRSingleton<SceneContext>.Instance.GameModel.decorizer.Add(id);
-                    break;
-                case SiloCatcher.Type.VIKTOR_STORAGE:
-                    ((GlitchStorage)SRSingleton<SceneContext>.Instance.GameModel.Glitch.storage[packet.ID].participant).Add(id);
-                    break;
-            }
+            SRSingleton<SceneContext>.Instance.GameModel.decorizer.Add((Identifiable.Id)packet.Ident);
         }
 
         private static void OnLandPlots(PacketLandplots packet)

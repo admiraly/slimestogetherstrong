@@ -62,7 +62,6 @@ namespace SRMultiplayer.Networking
                 case PacketType.RegionChange: OnRegionChange(new PacketRegionChange(im), player); break;
                 //LandPlots
                 case PacketType.LandPlotSiloInsert: OnLandPlotSiloInsert(new PacketLandPlotSiloInsert(im), player); break;
-                case PacketType.LandPlotSiloRemove: OnLandPlotSiloRemove(new PacketLandPlotSiloRemove(im), player); break;
                 case PacketType.LandPlotAsh: OnLandPlotAsh(new PacketLandPlotAsh(im), player); break;
                 case PacketType.LandPlotSiloSlot: OnLandPlotSiloSlot(new PacketLandPlotSiloSlot(im), player); break;
                 case PacketType.LandPlotFeederSpeed: OnLandPlotFeederSpeed(new PacketLandPlotFeederSpeed(im), player); break;
@@ -1265,18 +1264,39 @@ namespace SRMultiplayer.Networking
         private static void OnLandPlotSiloTake(PacketLandPlotSiloTake packet, NetworkPlayer player)
         {
             Require.Known((RegionRegistry.RegionSetId)packet.RegionSet);
-            if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo) && ammo.GetSlotName(packet.Slot) == (Identifiable.Id)packet.Ident)
+            if (TakeOut(packet))
             {
                 // The item is in the world from here on, so when the guest's connection dies now it lies in front of the storage.
                 Globals.Announce(() =>
                 {
-                    ammo.Decrement(packet.Slot);
                     var prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab((Identifiable.Id)packet.Ident);
                     var item = SRBehaviour.InstantiateActor(prefab, (RegionRegistry.RegionSetId)packet.RegionSet, packet.Position, packet.Rotation).GetComponent<NetworkActor>();
                     item.GiveTo(player.ID);
                     packet.Actor = item.ID;
                 });
                 packet.Send(player);
+            }
+        }
+
+        /// <summary>Takes the item out and tells the others, or returns false when it is no longer there.</summary>
+        private static bool TakeOut(PacketLandPlotSiloTake packet)
+        {
+            var id = (Identifiable.Id)packet.Ident;
+            switch ((SiloCatcher.Type)packet.CatcherType)
+            {
+                case SiloCatcher.Type.DECORIZER:
+                    if (!SRSingleton<SceneContext>.Instance.GameModel.decorizer.Remove(id)) return false;
+                    new PacketLandPlotSiloRemove() { Ident = packet.Ident }.Send();
+                    return true;
+                case SiloCatcher.Type.VIKTOR_STORAGE:
+                    var storage = (GlitchStorage)SRSingleton<SceneContext>.Instance.GameModel.Glitch.storage[packet.ID].participant;
+                    if (storage.selected != id || !storage.Remove(out _)) return false;
+                    PacketWorldViktorStorage.Describe(packet.ID).Send();
+                    return true;
+                default:
+                    if (!NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo) || ammo.GetSlotName(packet.Slot) != id) return false;
+                    Globals.Announce(() => ammo.Decrement(packet.Slot));
+                    return true;
             }
         }
 
@@ -1447,35 +1467,20 @@ namespace SRMultiplayer.Networking
             packet.SendToAllExcept(player);
         }
 
-        private static void OnLandPlotSiloRemove(PacketLandPlotSiloRemove packet, NetworkPlayer player)
-        {
-            var type = (SiloCatcher.Type)packet.CatcherType;
-            var id = (Identifiable.Id)packet.Ident;
-            switch (type)
-            {
-                case SiloCatcher.Type.DECORIZER:
-                    SRSingleton<SceneContext>.Instance.GameModel.decorizer.Remove(id);
-                    break;
-                case SiloCatcher.Type.VIKTOR_STORAGE:
-                    ((GlitchStorage)SRSingleton<SceneContext>.Instance.GameModel.Glitch.storage[packet.ID].participant).Remove(out id);
-                    break;
-            }
-            packet.SendToAllExcept(player);
-        }
-
         private static void OnLandPlotSiloInsert(PacketLandPlotSiloInsert packet, NetworkPlayer player)
         {
-            var type = (SiloCatcher.Type)packet.CatcherType;
             var id = (Identifiable.Id)packet.Ident;
-            switch (type)
+            if ((SiloCatcher.Type)packet.CatcherType == SiloCatcher.Type.VIKTOR_STORAGE)
             {
-                case SiloCatcher.Type.DECORIZER:
-                    SRSingleton<SceneContext>.Instance.GameModel.decorizer.Add(id);
-                    break;
-                case SiloCatcher.Type.VIKTOR_STORAGE:
-                    ((GlitchStorage)SRSingleton<SceneContext>.Instance.GameModel.Glitch.storage[packet.ID].participant).Add(id);
-                    break;
+                var storage = (GlitchStorage)SRSingleton<SceneContext>.Instance.GameModel.Glitch.storage[packet.ID].participant;
+                if (!storage.Add(id)) // someone else put something in first
+                {
+                    NetworkAmmo.GiveBack(id, storage.GetComponentInChildren<SiloCatcher>(true).transform, 1);
+                }
+                PacketWorldViktorStorage.Describe(packet.ID).Send();
+                return;
             }
+            Require.That(SRSingleton<SceneContext>.Instance.GameModel.decorizer.Add(id), $"the decorizer takes no {id}");
             packet.SendToAllExcept(player);
         }
         #endregion
@@ -2031,6 +2036,14 @@ namespace SRMultiplayer.Networking
                 Contents = SRSingleton<SceneContext>.Instance.GameModel.decorizer.contents.ToDictionary(c => c.Key, v => v.Value),
                 Settings = SRSingleton<SceneContext>.Instance.GameModel.decorizer.settings.ToDictionary(s => s.Key, v => (ushort)v.Value.selected)
             }.Send(player, NetDeliveryMethod.ReliableOrdered));
+
+            Try("send Viktor's storages", player, () =>
+            {
+                foreach (var storage in SRSingleton<SceneContext>.Instance.GameModel.Glitch.storage.StaticInstances)
+                {
+                    PacketWorldViktorStorage.Describe(storage.Key).Send(player);
+                }
+            });
 
             Try("send the land plots", player, () => new PacketLandplots()
             {
