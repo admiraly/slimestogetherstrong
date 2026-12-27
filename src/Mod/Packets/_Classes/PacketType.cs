@@ -123,5 +123,7 @@
         SpawnResourceWater,
         ExchangeProgress,
         WorldDecorizerCleanup,
+        WorldKeyPickup,
+        WorldSlimeGateOpen,
     }
 }

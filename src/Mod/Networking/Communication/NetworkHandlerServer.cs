@@ -80,6 +80,8 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldFastForward: OnWorldFastForward(new PacketWorldFastForward(im), player); break;
                 case PacketType.WorldProgress: OnWorldProgress(new PacketWorldProgress(im), player); break;
                 case PacketType.WorldKey: OnWorldKey(new PacketWorldKey(im), player); break;
+                case PacketType.WorldKeyPickup: OnWorldKeyPickup(new PacketWorldKeyPickup(im)); break;
+                case PacketType.WorldSlimeGateOpen: OnWorldSlimeGateOpen(new PacketWorldSlimeGateOpen(im)); break;
                 case PacketType.WorldMapUnlock: OnWorldMapUnlock(new PacketWorldMapUnlock(im), player); break;
                 case PacketType.WorldSwitchActivate: OnWorldSwitchActivate(new PacketWorldSwitchActivate(im), player); break;
                 case PacketType.WorldSelectPalette: OnWorldSelectPalette(new PacketWorldSelectPalette(im), player); break;
@@ -901,6 +903,22 @@ namespace SRMultiplayer.Networking
                 SRSingleton<SceneContext>.Instance.PlayerState.SpendKey();
             }
             packet.SendToAllExcept(player);
+        }
+
+        private static void OnWorldKeyPickup(PacketWorldKeyPickup packet)
+        {
+            Globals.HandlePacket = false; // the host takes it and announces it
+            SlimeKey_OnTriggerEnter.Take(packet.ID);
+        }
+
+        private static void OnWorldSlimeGateOpen(PacketWorldSlimeGateOpen packet)
+        {
+            if (SRSingleton<SceneContext>.Instance.GameModel.AllDoors().TryGetValue(packet.ID, out AccessDoorModel model) && model.state == AccessDoor.State.LOCKED)
+            {
+                var door = model.gameObj.GetComponent<AccessDoor>();
+                Globals.HandlePacket = false; // the host opens it and announces it
+                Resources.FindObjectsOfTypeAll<SlimeGateActivator>().First(g => g.gateDoor == door).Activate();
+            }
         }
 
         private static void OnWorldProgress(PacketWorldProgress packet, NetworkPlayer player)
