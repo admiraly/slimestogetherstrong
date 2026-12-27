@@ -51,7 +51,7 @@ namespace SRMultiplayer.Networking
                         Owner = a.Owner,
                         Position = a.transform.position,
                         Rotation = a.transform.rotation,
-                        AnimalModel = a.Reproduce != null ? a.Reproduce.model : null,
+                        AnimalModel = a.AnimalModel,
                         PlortDestroyTime = a.DestroyPlortAfterTime != null ? a.DestroyPlortAfterTime.plortModel?.destroyTime : null,
                         SlimeModel = a.SlimeEat != null ? a.SlimeEat.slimeModel : null,
                         ProduceModel = a.ResourceCycle != null ? a.ResourceCycle.model : null

@@ -1,4 +1,5 @@
 ﻿using DG.Tweening;
+using MonomiPark.SlimeRancher.DataModel;
 using MonomiPark.SlimeRancher.Regions;
 using SRMultiplayer.Packets;
 using System;
@@ -42,6 +43,12 @@ namespace SRMultiplayer.Networking
         public SlimeEat SlimeEat;
         public ResourceCycle ResourceCycle;
         public DestroyPlortAfterTime DestroyPlortAfterTime;
+        private TransformAfterTime m_Chick;
+        private DestroyOnTouching m_DriesOut;
+        private MaybeCullOnReenable m_Wild;
+
+        /// <summary>When a hen breeds next or a chick grows up. Null for anything else.</summary>
+        public AnimalModel AnimalModel { get { return Reproduce != null ? Reproduce.model : m_Chick != null ? m_Chick.model : null; } }
 
         private static readonly Dictionary<int, NetworkActor> s_ByObject = new Dictionary<int, NetworkActor>(); // those that have been awake
 
@@ -68,6 +75,9 @@ namespace SRMultiplayer.Networking
             SlimeEat = GetComponent<SlimeEat>();
             ResourceCycle = GetComponent<ResourceCycle>();
             DestroyPlortAfterTime = GetComponent<DestroyPlortAfterTime>();
+            m_Chick = GetComponent<TransformAfterTime>();
+            m_DriesOut = GetComponent<DestroyOnTouching>();
+            m_Wild = GetComponent<MaybeCullOnReenable>();
             if (GetComponent<SlimeAudio>() != null)
             {
                 m_Cues = new RemoteSlimeCues(gameObject);
@@ -347,6 +357,7 @@ namespace SRMultiplayer.Networking
                 NetworkActorFX.ClearMoods(this);
                 RestartPlayback(transform.position, transform.rotation);
             }
+            bool changed = id != Owner;
             Owner = id;
             m_Asked = false;
 
@@ -369,9 +380,21 @@ namespace SRMultiplayer.Networking
                 }
             }
 
+            if (changed && Owner != 0 && m_DriesOut != null && isActiveAndEnabled)
+            {
+                if (!IsLocal) m_DriesOut.destroyAt = double.PositiveInfinity;
+                else m_DriesOut.UpdateDestroyTime(); // one that lies still touches nothing anew
+            }
+
             if (Owner == 0 && isActiveAndEnabled) // hibernating disables the actor before it deactivates it
             {
                 TakeOwnership();
+            }
+
+            if (m_Wild != null && m_Wild.model != null && SRSingleton<SceneContext>.Instance != null)
+            {
+                if (!isActiveAndEnabled) m_Wild.model.disabledAtTime = SRSingleton<SceneContext>.Instance.TimeDirector.WorldTime(); // somebody was near it until now
+                else if (IsLocal) Globals.Announce(m_Wild.DoCullCheck);
             }
         }
 

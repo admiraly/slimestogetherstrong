@@ -1923,14 +1923,14 @@ namespace SRMultiplayer.Networking
                         }
                         if (actorData.AnimalModel != null)
                         {
-                            var reproduce = actorObj.GetComponentInChildren<Reproduce>(true);
-                            if (reproduce != null)
+                            var model = netActor.AnimalModel;
+                            if (model != null)
                             {
-                                reproduce.model.fashions = actorData.AnimalModel.fashions;
-                                reproduce.model.nextReproduceTime = actorData.AnimalModel.nextReproduceTime;
-                                reproduce.model.transformTime = actorData.AnimalModel.transformTime;
+                                model.fashions = actorData.AnimalModel.fashions;
+                                model.nextReproduceTime = actorData.AnimalModel.nextReproduceTime;
+                                model.transformTime = actorData.AnimalModel.transformTime;
 
-                                NotifyParticipants(reproduce.model, actorObj);
+                                NotifyParticipants(model, actorObj);
                             }
                         }
                         if (actorData.SlimeModel != null)
