@@ -361,6 +361,8 @@ namespace SRMultiplayer.Networking
 
         private static void OnExchangeOffer(PacketExchangeOffer packet, NetworkPlayer player)
         {
+            Require.Known((ExchangeDirector.OfferType)packet.Type);
+            foreach (var item in packet.Offer.requests.Concat(packet.Offer.rewards)) Require.Known(item.id);
             if ((ExchangeDirector.OfferType)packet.Type == ExchangeDirector.OfferType.GENERAL)
             {
                 SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.pendingOfferRancherIds.Clear();
@@ -456,6 +458,7 @@ namespace SRMultiplayer.Networking
                 if (model.HasAttached())
                 {
                     var drone = model.attached.transform.GetComponent<DroneGadget>();
+                    Require.That(packet.Programs.Length == drone.programs.Length, "the drone doesn't have " + packet.Programs.Length + " programs");
                     drone.SetPrograms(drone.ProgramsFromData(packet.Programs));
                 }
             }
@@ -530,6 +533,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgetSnareGordo(PacketGadgetSnareGordo packet, NetworkPlayer player)
         {
+            Require.That(SRSingleton<GameContext>.Instance.LookupDirector.GetGordo((Identifiable.Id)packet.Ident) != null, "no gordo " + packet.Ident);
             if (Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite))
             {
                 var snare = netSite.Site.GetComponentInChildren<GordoSnare>(true);
@@ -547,6 +551,8 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgetSnareAttach(PacketGadgetSnareAttach packet, NetworkPlayer player)
         {
+            Require.Known((Identifiable.Id)packet.Ident);
+            Require.That(SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab((Identifiable.Id)packet.Ident) != null, "no bait " + packet.Ident);
             if (Globals.GadgetSites.TryGetValue(packet.ID, out NetworkGadgetSite netSite))
             {
                 var snare = netSite.Site.GetComponentInChildren<GordoSnare>(true);
@@ -569,6 +575,8 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgetExtractorUpdate(PacketGadgetExtractorUpdate packet, NetworkPlayer player)
         {
+            Require.Between(packet.cycleEndTime, 0, double.PositiveInfinity); // it never ends while the extractor waits to be emptied
+            Require.Finite(packet.nextProduceTime);
             if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel model))
             {
                 if (model != null && model.attached != null && model.attached is ExtractorModel)
@@ -621,18 +629,21 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgetSpend(PacketGadgetSpend packet, NetworkPlayer player)
         {
+            Require.Known((Gadget.Id)packet.ID);
             SRSingleton<SceneContext>.Instance.GadgetDirector.SpendGadget((Gadget.Id)packet.ID);
             packet.SendToAllExcept(player);
         }
 
         private static void OnGadgetAddBlueprint(PacketGadgetAddBlueprint packet, NetworkPlayer player)
         {
+            Require.Known((Gadget.Id)packet.ID);
             SRSingleton<SceneContext>.Instance.GadgetDirector.AddBlueprint((Gadget.Id)packet.ID);
             packet.SendToAllExcept(player);
         }
 
         private static void OnGadgetAdd(PacketGadgetAdd packet, NetworkPlayer player)
         {
+            Require.Known((Gadget.Id)packet.ID);
             SRSingleton<SceneContext>.Instance.GadgetDirector.AddGadget((Gadget.Id)packet.ID);
             packet.SendToAllExcept(player);
         }
@@ -641,11 +652,14 @@ namespace SRMultiplayer.Networking
         {
             foreach (var data in packet.Amounts)
             {
-                SRSingleton<SceneContext>.Instance.GameModel.GetGadgetsModel().craftMatCounts[(Identifiable.Id)data.Key] -= data.Value;
-                if (SRSingleton<SceneContext>.Instance.GameModel.GetGadgetsModel().craftMatCounts[(Identifiable.Id)data.Key] < 0)
-                {
-                    SRSingleton<SceneContext>.Instance.GameModel.GetGadgetsModel().craftMatCounts[(Identifiable.Id)data.Key] = 0;
-                }
+                Require.Known((Identifiable.Id)data.Key);
+                Require.Between(data.Value, 0, Require.MaxItems);
+            }
+            foreach (var data in packet.Amounts)
+            {
+                var id = (Identifiable.Id)data.Key;
+                var gadgets = SRSingleton<SceneContext>.Instance.GadgetDirector;
+                gadgets.model.craftMatCounts[id] = Math.Max(0, gadgets.GetRefineryCount(id) - data.Value);
             }
             GameObject.FindObjectOfType<RefineryUI>()?.Rebuild();
             packet.SendToAllExcept(player);
@@ -653,6 +667,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgetRotation(PacketGadgetRotation packet, NetworkPlayer player)
         {
+            Require.Finite(packet.Rotation);
             if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel model))
             {
                 if (model.HasAttached())
@@ -752,12 +767,14 @@ namespace SRMultiplayer.Networking
         #region Pedia
         private static void OnPediaUnlock(PacketPediaUnlock packet, NetworkPlayer player)
         {
+            foreach (var id in packet.IDs) Require.Known((PediaDirector.Id)id);
             SRSingleton<SceneContext>.Instance.PediaDirector.Unlock(packet.IDs.Select(i => (PediaDirector.Id)i).ToArray());
             packet.SendToAllExcept(player);
         }
 
         private static void OnPediaShowPopup(PacketPediaShowPopup packet, NetworkPlayer player)
         {
+            Require.Known((PediaDirector.Id)packet.ID);
             SRSingleton<SceneContext>.Instance.PediaDirector.MaybeShowPopup((PediaDirector.Id)packet.ID);
             packet.SendToAllExcept(player);
         }
@@ -814,6 +831,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnWorldMailSend(PacketWorldMailSend packet, NetworkPlayer player)
         {
+            Require.Known((MailDirector.Type)packet.Type);
             SRSingleton<SceneContext>.Instance.MailDirector.SendMail((MailDirector.Type)packet.Type, packet.Key);
             packet.SendToAllExcept(player);
         }
@@ -826,11 +844,13 @@ namespace SRMultiplayer.Networking
 
         private static void OnWorldMarketSold(PacketWorldMarketSold packet, NetworkPlayer player)
         {
+            Require.Between(packet.Count, 0, Require.MaxItems);
             SRSingleton<SceneContext>.Instance.EconomyDirector.RegisterSold((Identifiable.Id)packet.Ident, packet.Count);
         }
 
         private static void OnWorldDecorizerSetting(PacketWorldDecorizerSetting packet, NetworkPlayer player)
         {
+            Require.Known((Identifiable.Id)packet.Selected);
             var storage = SRSingleton<SceneContext>.Instance.GameModel.decorizer.participants.FirstOrDefault(c => ((DecorizerStorage)c).id == packet.ID);
             if (storage != null)
             {
@@ -841,6 +861,8 @@ namespace SRMultiplayer.Networking
 
         private static void OnWorldDecorizer(PacketWorldDecorizer packet, NetworkPlayer player)
         {
+            foreach (var c in packet.Contents) Require.Known(c.Key);
+            foreach (var setting in packet.Settings) Require.Known((Identifiable.Id)setting.Value);
             foreach (var c in packet.Contents)
             {
                 for (int i = 0; i < c.Value; i++)
@@ -861,12 +883,15 @@ namespace SRMultiplayer.Networking
 
         private static void OnWorldSelectPalette(PacketWorldSelectPalette packet, NetworkPlayer player)
         {
+            Require.Known((RanchDirector.PaletteType)packet.Type);
+            Require.That(SRSingleton<SceneContext>.Instance.RanchDirector.paletteDict.ContainsKey((RanchDirector.Palette)packet.Pal), "no palette " + packet.Pal);
             SRSingleton<SceneContext>.Instance.GameModel.GetRanchModel().SelectPalette((RanchDirector.PaletteType)packet.Type, (RanchDirector.Palette)packet.Pal);
             packet.SendToAllExcept(player);
         }
 
         private static void OnWorldSwitchActivate(PacketWorldSwitchActivate packet, NetworkPlayer player)
         {
+            Require.Known((SwitchHandler.State)packet.State);
             if (SRSingleton<SceneContext>.Instance.GameModel.AllSwitches().TryGetValue(packet.ID, out MasterSwitchModel model))
             {
                 var master = model.gameObj.GetComponent<WorldStateMasterSwitch>();
@@ -878,6 +903,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnWorldMapUnlock(PacketWorldMapUnlock packet, NetworkPlayer player)
         {
+            Require.Known((ZoneDirector.Zone)packet.Zone);
             SRSingleton<SceneContext>.Instance.PlayerState.UnlockMap((ZoneDirector.Zone)packet.Zone);
             if (SRSingleton<Map>.Instance.mapUI.gameObject.activeInHierarchy)
             {
@@ -909,12 +935,17 @@ namespace SRMultiplayer.Networking
 
         private static void OnWorldProgress(PacketWorldProgress packet, NetworkPlayer player)
         {
-            SRSingleton<SceneContext>.Instance.ProgressDirector.SetProgress((ProgressDirector.ProgressType)packet.Type, packet.Amount);
+            var type = (ProgressDirector.ProgressType)packet.Type;
+            Require.Known(type);
+            if (packet.Amount <= SRSingleton<SceneContext>.Instance.ProgressDirector.GetProgress(type)) return; // progress never goes back
+
+            SRSingleton<SceneContext>.Instance.ProgressDirector.SetProgress(type, packet.Amount);
             packet.SendToAllExcept(player);
         }
 
         private static void OnWorldFastForward(PacketWorldFastForward packet, NetworkPlayer player)
         {
+            Require.Between(packet.FastForwardTill, 0, SRSingleton<SceneContext>.Instance.TimeDirector.WorldTime() + 3 * TimeDirector.SECS_PER_DAY); // sleeping and dying skip two nights at most
             SRSingleton<SceneContext>.Instance.TimeDirector.FastForwardTo(packet.FastForwardTill);
             packet.SendToAllExcept(player);
         }
@@ -923,6 +954,7 @@ namespace SRMultiplayer.Networking
         #region AccessDoors
         private static void OnAccessDoorOpen(PacketAccessDoorOpen packet, NetworkPlayer player)
         {
+            Require.Known((AccessDoor.State)packet.State);
             if (SRSingleton<SceneContext>.Instance.GameModel.AllDoors().TryGetValue(packet.ID, out AccessDoorModel model))
             {
                 GameObject doorObj = model.gameObj;
@@ -1036,6 +1068,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnLandPlotSiloAmmoRemove(PacketLandPlotSiloAmmoRemove packet, NetworkPlayer player)
         {
+            Require.Between(packet.Count, 0, Require.MaxItems);
             //if (packet.ID.Contains("site"))
             //{
             //    if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel site) && site.HasAttached())
@@ -1065,6 +1098,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnLandPlotSiloAmmoAdd(PacketLandPlotSiloAmmoAdd packet, NetworkPlayer player)
         {
+            Require.Between(packet.Count, 0, Require.MaxItems);
             //if (packet.ID.Contains("site"))
             //{
             //    if (SRSingleton<SceneContext>.Instance.GameModel.AllGadgetSites().TryGetValue(packet.ID, out GadgetSiteModel site) && site.HasAttached())
@@ -1141,6 +1175,7 @@ namespace SRMultiplayer.Networking
             if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(packet.ID, out LandPlotModel landPlot))
             {
                 var upgrade = (LandPlot.Upgrade)packet.Upgrade;
+                Require.Known(upgrade);
                 GameObject plotObj = landPlot.gameObj;
                 //SRMP.Log($"Upgrade {plotObj.name} with {upgrade}", "SERVER");
                 if (plotObj != null && !landPlot.HasUpgrade(upgrade))
@@ -1184,6 +1219,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnLandPlotCollect(PacketLandPlotCollect packet, NetworkPlayer player)
         {
+            Require.Finite(packet.collectorNextTime);
             if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(packet.ID, out LandPlotModel model))
             {
                 var collector = model.gameObj.GetComponentInChildren<PlortCollector>();
@@ -1199,9 +1235,10 @@ namespace SRMultiplayer.Networking
 
         private static void OnLandPlotFeederSpeed(PacketLandPlotFeederSpeed packet, NetworkPlayer player)
         {
+            Require.Known((SlimeFeeder.FeedSpeed)packet.Speed);
             if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(packet.ID, out LandPlotModel model))
             {
-                model.gameObj.GetComponentInChildren<SlimeFeeder>().SetFeederSpeed((SlimeFeeder.FeedSpeed)packet.Speed);
+                model.gameObj.GetComponentInChildren<SlimeFeeder>(true).SetFeederSpeed((SlimeFeeder.FeedSpeed)packet.Speed);
             }
             packet.SendToAllExcept(player);
         }
@@ -1210,10 +1247,11 @@ namespace SRMultiplayer.Networking
         {
             if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(packet.ID, out LandPlotModel model))
             {
-                model.siloStorageIndices[packet.ActivatorID] = packet.Slot;
-                var activator = model.gameObj.GetComponentsInChildren<SiloStorageActivator>().FirstOrDefault(a => a.activatorIdx == packet.ActivatorID);
+                var activator = model.gameObj.GetComponentsInChildren<SiloStorageActivator>(true).FirstOrDefault(a => a.activatorIdx == packet.ActivatorID);
                 if (activator != null)
                 {
+                    Require.Between(packet.Slot, 0, activator.siloSlotUIs.Count - 1);
+                    model.siloStorageIndices[packet.ActivatorID] = packet.Slot;
                     activator.OnActiveSlotChanged();
                 }
             }
@@ -1224,8 +1262,10 @@ namespace SRMultiplayer.Networking
         {
             if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(packet.ID, out LandPlotModel model))
             {
+                var ash = model.gameObj.GetComponentInChildren<FillableAshSource>(true);
+                Require.Between(packet.Amount, 0, ash.maxUnits);
                 model.ashUnits = packet.Amount;
-                model.gameObj.GetComponentInChildren<FillableAshSource>().UpdateAshPosition();
+                ash.UpdateAshPosition();
             }
             packet.SendToAllExcept(player);
         }
@@ -1338,6 +1378,9 @@ namespace SRMultiplayer.Networking
 
         private static void OnActorEmotions(PacketActorEmotions packet, NetworkPlayer player)
         {
+            Require.Finite(packet.Agitation);
+            Require.Finite(packet.Fear);
+            Require.Finite(packet.Hunger);
             if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
             {
                 var emotions = netActor.GetComponentInChildren<SlimeEmotions>(true);
@@ -1353,6 +1396,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnActorReproduceTime(PacketActorReproduceTime packet, NetworkPlayer player)
         {
+            Require.Finite(packet.Time);
             if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
             {
                 var reproduce = netActor.GetComponentInChildren<Reproduce>(true);
@@ -1506,7 +1550,9 @@ namespace SRMultiplayer.Networking
         {
             if (!Globals.Actors.ContainsKey(packet.ID))
             {
+                Require.Known((RegionRegistry.RegionSetId)packet.RegionSet);
                 var prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab((Identifiable.Id)packet.Ident);
+                Require.That(prefab != null, "no actor " + packet.Ident);
                 var actorObj = SRBehaviour.InstantiateActor(prefab, (RegionRegistry.RegionSetId)packet.RegionSet, packet.Position, packet.Rotation, false);
                 var netActor = actorObj.AddComponent<NetworkActor>();
                 netActor.ID = packet.ID;
@@ -1545,6 +1591,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnPlayerUpgradeUnlock(PacketPlayerUpgradeUnlock packet, NetworkPlayer player)
         {
+            Require.Known((PlayerState.Upgrade)packet.Upgrade);
             if (!SRSingleton<SceneContext>.Instance.PlayerState.HasUpgrade((PlayerState.Upgrade)packet.Upgrade) &&
                 !SRSingleton<SceneContext>.Instance.PlayerState.model.availUpgrades.Contains((PlayerState.Upgrade)packet.Upgrade))
             {
@@ -1559,6 +1606,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnPlayerUpgrade(PacketPlayerUpgrade packet, NetworkPlayer player)
         {
+            Require.Known((PlayerState.Upgrade)packet.Upgrade);
             SRSingleton<SceneContext>.Instance.PlayerState.AddUpgrade((PlayerState.Upgrade)packet.Upgrade);
             packet.SendToAllExcept(player);
         }
@@ -1574,6 +1622,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnPlayerCurrency(PacketPlayerCurrency packet, NetworkPlayer player)
         {
+            Require.Known((PlayerState.CoinsType)packet.Type);
             SRSingleton<SceneContext>.Instance.PlayerState.model.currency += packet.Adjust;
             SRSingleton<PopupElementsUI>.Instance.CreateCoinsPopup(packet.Adjust, (PlayerState.CoinsType)packet.Type);
             if (SRSingleton<SceneContext>.Instance.PlayerState.model.currency < 0)
@@ -1659,6 +1708,9 @@ namespace SRMultiplayer.Networking
         {
             if (netPlayer.HasLoaded)
             {
+                Require.Known((RegionRegistry.RegionSetId)packet.RegionSet);
+                Require.Finite(packet.Rotation);
+                Require.Finite(packet.WeaponY);
                 netPlayer.AddSample(packet.SendTime, packet.Position, packet.Rotation, packet.WeaponY);
                 netPlayer.CurrentRegionSet = (RegionRegistry.RegionSetId)packet.RegionSet;
                 packet.ID = netPlayer.ID;
@@ -1669,6 +1721,8 @@ namespace SRMultiplayer.Networking
         // a guest asking for another player to be moved: the host moves itself, or passes the command on
         private static void OnPlayerTeleport(PacketPlayerTeleport packet, NetworkPlayer netPlayer)
         {
+            Require.Known((RegionRegistry.RegionSetId)packet.RegionSet);
+            Require.Finite(packet.Rotation);
             if (!Globals.Players.TryGetValue(packet.ID, out NetworkPlayer target) || !target.HasLoaded)
             {
                 return;

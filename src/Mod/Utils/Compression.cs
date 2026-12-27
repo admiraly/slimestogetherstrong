@@ -168,7 +168,7 @@ namespace SRMultiplayer
             float b = smallest.y;
             float c = smallest.z;
 
-            float largest = Mathf.Sqrt(1 - a * a - b * b - c * c);
+            float largest = Mathf.Sqrt(Mathf.Max(0, 1 - a * a - b * b - c * c));
             switch (largestIndex)
             {
                 case 0:

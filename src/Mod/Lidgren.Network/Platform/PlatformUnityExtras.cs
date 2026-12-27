@@ -27,10 +27,12 @@ namespace Lidgren.Network
 
 		public Vector3 ReadVector3()
 		{
-			return new Vector3(
+			var vector = new Vector3(
 				x: ReadSingle(),
 				y: ReadSingle(),
 				z: ReadSingle());
+			NetException.Require(!float.IsNaN(vector.sqrMagnitude) && !float.IsInfinity(vector.sqrMagnitude), "not a position"); // one would spoil whatever it moves, for good
+			return vector;
 		}
 
 		public void Write(Vector4 vector)

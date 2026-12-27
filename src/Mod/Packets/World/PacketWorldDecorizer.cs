@@ -10,6 +10,8 @@ namespace SRMultiplayer.Packets
     [Packet(PacketType.WorldDecorizer)]
     public class PacketWorldDecorizer : Packet
     {
+        private const int MaxCount = 9999; // of one ornament; they are added one by one
+
         public Dictionary<Identifiable.Id, int> Contents { get; set; }
         public Dictionary<string, ushort> Settings { get; set; }
 
@@ -43,7 +45,7 @@ namespace SRMultiplayer.Packets
             int contentCount = im.ReadCount();
             for(int i = 0; i < contentCount; i++)
             {
-                Contents.Add((Identifiable.Id)im.ReadUInt16(), im.ReadInt32());
+                Contents.Add((Identifiable.Id)im.ReadUInt16(), Math.Min(im.ReadInt32(), MaxCount));
             }
 
             Settings = new Dictionary<string, ushort>();
