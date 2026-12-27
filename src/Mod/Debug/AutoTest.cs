@@ -814,6 +814,9 @@ namespace SRMultiplayer
                     Application.Quit();
                     break;
                 default:
+#if DEBUG
+                    if (Debugging.ItemTests.Run(a, Run, this)) break;
+#endif
                     Out("unknown command " + a[0]);
                     break;
             }

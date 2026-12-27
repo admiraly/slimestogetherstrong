@@ -52,6 +52,7 @@ To go back to one:
 | `src/Mod` | The mod, loaded by [SRML](https://github.com/SlimeRancherModding/SRML) 0.2.1c |
 | `tools/Setup` | Installs SRML into a copy of the game on Linux |
 | `tests/coop.sh` | Runs a silent host and guest on one PC and checks that they play together |
+| `tests/items.sh` | The same for items, crops, storage and money: nothing may get lost or doubled |
 | `tests/saves.sh` | The same, with a typo, a full disk, a crash and going back to a backup |
 | `tests/badnet.sh` | The same, with the guest on a connection that lags, loses packets and drops out |
 | `tests/speed.sh` | The same with a hundred slimes: what the mod costs in messages, time and garbage, and whether every slime rests where its owner has it |
