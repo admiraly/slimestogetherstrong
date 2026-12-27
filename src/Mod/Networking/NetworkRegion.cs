@@ -85,7 +85,8 @@ namespace SRMultiplayer.Networking
                 Region.AddNonHibernateReference();
             }
             else TakeOwnership();
-            yield return StartCoroutine(FastForwarder.OnFastForward());
+            var hours = FastForwarder.OnFastForward();
+            while (GoOn(hours)) yield return hours.Current;
             IsCatchingUp = false;
 
             foreach (var member in Region.members.Data.ToList())
@@ -98,6 +99,20 @@ namespace SRMultiplayer.Networking
                 Region.RemoveNonProxiedReference();
             }
             else DropOwnership();
+        }
+
+        /// <summary>One step of it. When something on the ranch is broken it ends there, so that a guest still gets what they asked for.</summary>
+        private bool GoOn(IEnumerator hours)
+        {
+            try
+            {
+                return hours.MoveNext();
+            }
+            catch (Exception e)
+            {
+                SRMP.Log($"{name} couldn't catch up on the time nobody was there: {e}");
+                return false;
+            }
         }
 
         public void RemovePlayer(NetworkPlayer player)

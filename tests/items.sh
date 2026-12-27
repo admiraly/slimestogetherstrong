@@ -117,17 +117,17 @@ both "tp 70 14 -122"; sleep 3
 carries() { # regex: waits up to 2 minutes until the drone carries that; it is slow on a bad connection
   for i in $(seq 240); do tell host cargo; ran; [[ $(last host '\] cargo ') =~ $1 ]] && return; done; fail "the drone never carried $1"
 }
-agree "money before" currency; money=$(last host '\] currency '); from_now HUNTER_PLORT # no slime around here makes these
-tell host "placedrone $SITE"; tell guest "spawn HUNTER_PLORT 6 72 13.5 -118"; sleep 1
+agree "money before" currency; money=$(last host '\] currency '); from_now PUDDLE_PLORT # no slime around here makes these, and none eats them
+tell host "placedrone $SITE"; tell guest "spawn PUDDLE_PLORT 6 72 13.5 -118"; sleep 1
 tell host "dronewater
-droneprog $SITE m.drone.target.identifiable.hunter_plort m.drone.source.name.free_range m.drone.destination.name.plort_market"
-carries 'HUNTER_PLORTx[2-6]'; agree "drone's cargo" cargo
+droneprog $SITE m.drone.target.identifiable.puddle_plort m.drone.source.name.free_range m.drone.destination.name.plort_market"
+carries 'PUDDLE_PLORTx[2-6]'; agree "drone's cargo" cargo
 carries '^empty$'; agree "drone's cargo after selling" cargo; agree "money the drone made" currency
 (($(last host '\] currency ') > money)) || fail "the drone sold nothing"
-tell guest "spawn HUNTER_PLORT 3 72 13.5 -118"; carries HUNTER_PLORT
+tell guest "spawn PUDDLE_PLORT 3 72 13.5 -118"; carries PUDDLE_PLORT
 tell guest "undrone $SITE"; agree "drones after taking it down" cargo "no drones"
-agree "money after taking it down" currency; tell host "price HUNTER_PLORT"; ran
-gained HUNTER_PLORT $((9 - ($(last host '\] currency ') - money) / $(last host '\] price ')))
+agree "money after taking it down" currency; tell host "price PUDDLE_PLORT"; ran
+gained PUDDLE_PLORT $((9 - ($(last host '\] currency ') - money) / $(last host '\] price ')))
 
 echo "== a treasure pod"
 from_now DEEP_BRINE_CRAFT LAVA_DUST_CRAFT
