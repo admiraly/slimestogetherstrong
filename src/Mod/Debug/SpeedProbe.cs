@@ -94,7 +94,7 @@ namespace SRMultiplayer.Debugging
                     PacketFormat.Of(type).WriteFields(after, packet);
                     PacketFormat.Of(type).ReadFields(new NetIncomingMessage(NetIncomingMessageType.Data) { Data = after.Data, LengthBits = after.LengthBits }, read);
                     bool same = before.LengthBits == after.LengthBits && before.Data.Take(before.LengthBytes).SequenceEqual(after.Data.Take(after.LengthBytes))
-                        && fields.All(f => f.FieldType == typeof(Quaternion) ? Quaternion.Angle((Quaternion)f.GetValue(packet), (Quaternion)f.GetValue(read)) < 0.5f : Equals(f.GetValue(packet), f.GetValue(read)));
+                        && fields.All(f => f.FieldType == typeof(Quaternion) ? Quaternion.Angle((Quaternion)f.GetValue(packet), (Quaternion)f.GetValue(read)) < 0.1f : Equals(f.GetValue(packet), f.GetValue(read)));
                     if (same) continue;
                     wrong++;
                     AutoTest.Out($"packets {type.Name} differs");

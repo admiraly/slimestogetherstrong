@@ -210,7 +210,8 @@ namespace SRMultiplayer
             // scale value to uMin->uMax
             float outValue = valueRelative * rangeUint + minUint;
 
-            return (uint)outValue;
+            // to the nearest: rounding down would turn an object a bit further each time it is sent on
+            return (uint)(outValue + 0.5f);
         }
 
         /// <summary>
