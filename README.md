@@ -11,6 +11,25 @@ The goal is the original game with flawless multiplayer and strong quality-of-li
 - The mod builds and runs on the native Linux build of the game, without Proton.
 - A host and a guest can play together in the automated test, which runs both on one PC.
 
+## Installing
+
+You need Slime Rancher from Steam, in its Linux version. Everyone who plays along does the same:
+
+1. Close the game. Download `SlimesTogetherStrong-…-linux.tar.gz` from the
+   [releases](https://github.com/admiraly/slimestogetherstrong/releases) and unpack it.
+2. Open a terminal in the unpacked folder and run `./install`. It finds the game in Steam, downloads the mod loader
+   [SRML](https://github.com/SlimeRancherModding/SRML) from its own release page and adds both to the game. If it can't
+   find the game, give it the folder: `./install "/path/to/Slime Rancher"`.
+3. Start the game from Steam as always. *Multiplayer* is in the main menu and in the pause menu.
+
+Your worlds stay as they are, but copy `~/.config/unity3d/Monomi Park/Slime Rancher` somewhere before the first start
+anyway: that is where the game keeps them.
+
+- **A new version of the mod**: do the same with the new download.
+- **After an update of the game**, or when Steam has verified its files: run `./install` again.
+- **Removing it**: delete `SRML/Mods/SlimesTogetherStrong.dll` in the game's folder. To remove the mod loader too, delete the
+  `SRML` folder and let Steam verify the game's files.
+
 ## What it adds to the game
 
 - **Two more vacpack slots** for everyone, from the start. They hold what the normal slots hold and grow with the tank
@@ -92,7 +111,8 @@ To go back to one:
 | Folder | What it is |
 |---|---|
 | `src/Mod` | The mod, loaded by [SRML](https://github.com/SlimeRancherModding/SRML) 0.2.1c |
-| `tools/Setup` | Installs SRML into a copy of the game on Linux |
+| `tools/Setup` | The installer: puts SRML and the mod into the game |
+| `tools/release.sh` | Packs the mod and the installer for players |
 | `tests/coop.sh` | Runs a silent host and guest on one PC and checks that they play together |
 | `tests/items.sh` | The same for items, crops, storage and money: nothing may get lost or doubled |
 | `tests/join.sh` | What a joining guest gets, also with another one at the same time, and what the host refuses |
@@ -117,15 +137,15 @@ To go back to one:
 
 ## Building
 
-You need Slime Rancher, the .NET 10 SDK and SRML's official `SRMLInstaller.exe`
-([0.2.1c](https://github.com/SlimeRancherModding/SRML/releases/tag/v0.2.1)). Work on a copy of the game folder, not
-your Steam install.
+You need Slime Rancher and the .NET 10 SDK. Work on a copy of the game folder, not your Steam install.
 
 ```sh
-dotnet run --project tools/Setup -- /path/to/game-copy /path/to/SRMLInstaller.exe
-dotnet build src/Mod/SlimesTogetherStrong.csproj -c Release -p:GameDir=/path/to/game-copy
+dotnet run --project tools/Setup -- /path/to/game-copy
+dotnet build src/Mod -c Release -p:GameDir=/path/to/game-copy
 cp src/Mod/bin/Release/SlimesTogetherStrong.dll /path/to/game-copy/SRML/Mods/
 ```
+
+`tools/release.sh /path/to/game-copy` packs what players download into `dist`.
 
 ## Credits and licence
 
