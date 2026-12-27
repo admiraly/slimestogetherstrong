@@ -112,6 +112,7 @@ namespace SRMultiplayer.Networking
                 config.EnableUPnP = UPnPEnabled && !AutoTest.Active; // tests must never open a port on a real router
                 config.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
                 config.EnableMessageType(NetIncomingMessageType.DiscoveryRequest);
+                config.SuppressUnreliableUnorderedAcks = true; // nothing waits for them, and a full window would drop positions before they are sent; both sides must agree
                 AutoTest.ApplyLag(config);
 
                 var server = new NetServer(config);

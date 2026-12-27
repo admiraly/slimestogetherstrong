@@ -42,6 +42,7 @@ namespace SRMultiplayer.Networking
             NetPeerConfiguration config = new NetPeerConfiguration(Globals.NetworkAppId);
             config.EnableMessageType(NetIncomingMessageType.DiscoveryResponse);
 
+            config.SuppressUnreliableUnorderedAcks = true; // nothing waits for them, and a full window would drop positions before they are sent; both sides must agree
             AutoTest.ApplyLag(config);
             m_Client = new NetClient(config);
             m_Client.Start();
