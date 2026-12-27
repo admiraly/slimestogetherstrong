@@ -31,6 +31,12 @@ namespace SRMultiplayer
             else File.Move(temp, path);
         }
 
+        /// <summary>Returns once everything written to this file so far is on the disk.</summary>
+        public static void Flush(string path)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite)) stream.Flush(true);
+        }
+
         /// <summary>Copies a file and returns only once the copy is on the disk.</summary>
         public static void Copy(string from, string to)
         {

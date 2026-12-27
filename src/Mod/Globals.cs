@@ -51,7 +51,6 @@ namespace SRMultiplayer
         public static bool GameLoaded;
         public static bool ClientLoaded;
         public static bool DisableAchievements;
-        public static string HostSaveName;
         public static PauseState PauseState;
         public static Dictionary<string, SECTR_AudioCue> Audios = new Dictionary<string, SECTR_AudioCue>();
         public static ActorTable Actors = new ActorTable();

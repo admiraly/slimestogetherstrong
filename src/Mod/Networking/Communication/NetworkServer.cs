@@ -87,7 +87,7 @@ namespace SRMultiplayer.Networking
             NetworkPlayer.RememberAll();
             Status = ServerStatus.Stopped;
             m_PortMapper?.Stop();
-            m_Server.Shutdown("goodbye");
+            m_Server.Shutdown("The host closed the game or stopped hosting.");
             m_Server = null;
         }
 
@@ -347,7 +347,6 @@ namespace SRMultiplayer.Networking
             hail.Write(id);
             hail.Write(Globals.PartyID.ToByteArray());
             hail.Write((byte)SRSingleton<SceneContext>.Instance.GameModel.currGameMode);
-            hail.Write(SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName());
             connection.Approve(hail);
         }
 

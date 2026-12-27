@@ -13,7 +13,7 @@ namespace SRMultiplayer.Patches
     {
         static void Postfix(IntroUI __instance)
         {
-            if (Globals.IsMultiplayer)
+            if (Globals.IsMultiplayer || AutoSaveDirector_SaveGame.IsGuestWorld(SRSingleton<GameContext>.Instance.AutoSaveDirector)) // a guest's world, even when the host was lost while it loaded
             {
                 GameObject.Destroy(__instance.gameObject);
             }

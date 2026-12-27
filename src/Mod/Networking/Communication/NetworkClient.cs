@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using UnityEngine;
@@ -80,6 +81,11 @@ namespace SRMultiplayer.Networking
                 return;
             }
             if (IPAddress.IPv6Loopback.Equals(address)) address = IPAddress.Loopback;
+            if (address.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                Fail($"{host} can only be reached over IPv6, which doesn't work here. Ask the host for an IPv4 address.");
+                return;
+            }
 
             m_JoinName = name;
             m_JoinAddress = Settings.FormatAddress(host, port);
@@ -181,7 +187,7 @@ namespace SRMultiplayer.Networking
                                 Status = ConnectionStatus.Disconnected;
                                 if (SceneManager.GetActiveScene().buildIndex == 3)
                                 {
-                                    SceneManager.LoadScene(2);
+                                    SRSingleton<SRMP>.Instance.ReturnToMainMenu();
                                 }
                             }
                         }
@@ -221,7 +227,6 @@ namespace SRMultiplayer.Networking
             Globals.LocalPlayer = NetworkHandlerClient.AddPlayer(Globals.LocalID, Globals.Username);
             Globals.PartyID = new Guid(hail.ReadBytes(16));
             var gameMode = (PlayerState.GameMode)hail.ReadByte();
-            Globals.HostSaveName = hail.ReadString();
 
             SRSingleton<GameContext>.Instance.AutoSaveDirector.LoadNewGame(Patches.AutoSaveDirector_SaveGame.GuestWorldName, Identifiable.Id.GOLD_SLIME, gameMode, () =>
             {

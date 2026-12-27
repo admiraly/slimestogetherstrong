@@ -144,4 +144,14 @@ public class ConnectionTests : IDisposable
             host.Shutdown("");
         }
     }
+
+    [Theory]
+    [InlineData("2001:db8::1 192.0.2.1 192.0.2.2", "192.0.2.1")]
+    [InlineData("2001:db8::1 2001:db8::2", "2001:db8::1")]
+    [InlineData("", null)]
+    public void A_name_with_both_kinds_of_address_is_joined_over_IPv4(string addresses, string? expected)
+    {
+        var all = addresses.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(IPAddress.Parse).ToArray();
+        Assert.Equal(expected, NetUtility.PreferIPv4(all)?.ToString());
+    }
 }

@@ -1132,9 +1132,18 @@ namespace SRMultiplayer.Networking
 
         private static void OnLandPlotSiloTake(PacketLandPlotSiloTake packet, NetworkPlayer player)
         {
+            Require.Known((RegionRegistry.RegionSetId)packet.RegionSet);
             if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo) && ammo.GetSlotName(packet.Slot) == (Identifiable.Id)packet.Ident)
             {
-                Globals.Announce(() => ammo.Decrement(packet.Slot));
+                // The item is in the world from here on, so when the guest's connection dies now it lies in front of the storage.
+                Globals.Announce(() =>
+                {
+                    ammo.Decrement(packet.Slot);
+                    var prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab((Identifiable.Id)packet.Ident);
+                    var item = SRBehaviour.InstantiateActor(prefab, (RegionRegistry.RegionSetId)packet.RegionSet, packet.Position, packet.Rotation).GetComponent<NetworkActor>();
+                    item.GiveTo(player.ID);
+                    packet.Actor = item.ID;
+                });
                 packet.Send(player);
             }
         }

@@ -12,6 +12,17 @@ using UnityEngine;
 
 namespace SRMultiplayer.Patches
 {
+    [HarmonyPatch(typeof(FileStorageProvider))]
+    [HarmonyPatch("StoreGameData")]
+    class FileStorageProvider_StoreGameData
+    {
+        // The guests' files are on the disk once written. If the world weren't, a power cut could leave guests newer than their world.
+        static void Postfix(FileStorageProvider __instance, string name)
+        {
+            if (Globals.IsServer) SafeFile.Flush(__instance.GetFullFilePath(name));
+        }
+    }
+
     [HarmonyPatch(typeof(AutoSaveDirector))]
     [HarmonyPatch("SaveGame")]
     class AutoSaveDirector_SaveGame

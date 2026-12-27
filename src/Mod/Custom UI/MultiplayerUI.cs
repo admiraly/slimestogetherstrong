@@ -166,7 +166,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
     /// </summary>
     private void ShowPendingError()
     {
-        if (error == ConnectError.None) return;
+        if (error == ConnectError.None || SRSingleton<GameContext>.Instance.AutoSaveDirector.IsLoadingGame()) return; // the menu behind the loading screen is about to go
         if (MultiplayerScreen.Current == null && FindObjectOfType<MainMenuUI>() == null) return;
         string text = error == ConnectError.Kicked ? "The host removed you from the game." : errorMessage;
         error = ConnectError.None;

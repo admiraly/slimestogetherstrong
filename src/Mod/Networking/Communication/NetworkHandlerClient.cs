@@ -1328,11 +1328,10 @@ namespace SRMultiplayer.Networking
 
         private static void OnLandPlotSiloTake(PacketLandPlotSiloTake packet)
         {
-            Globals.Announce(() =>
+            if (Globals.Actors.TryGetValue(packet.Actor, out NetworkActor item) && item.IsLocal)
             {
-                var item = SRBehaviour.InstantiateActor(SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab((Identifiable.Id)packet.Ident), (RegionRegistry.RegionSetId)packet.RegionSet, packet.Position, packet.Rotation);
                 SRSingleton<SceneContext>.Instance.Player.GetComponentInChildren<WeaponVacuum>().ForceJoint(item.GetComponent<Vacuumable>());
-            });
+            }
         }
 
         private static void OnLandPlotSiloAmmoAdd(PacketLandPlotSiloAmmoAdd packet)
@@ -2049,7 +2048,6 @@ namespace SRMultiplayer.Networking
                         if (netRegion.Owner == 0 && netRegion.Region.root.activeInHierarchy) netRegion.TakeOwnership();
                     }
                     SRMP.Log("Received all data, multiplayer fully loaded!", "CLIENT");
-                    VacpackSlot.ImportOldPlayerFile(SRSingleton<SceneContext>.Instance.PlayerState, Globals.HostSaveName);
                 }
                 else if (!player.HasLoaded)
                 {

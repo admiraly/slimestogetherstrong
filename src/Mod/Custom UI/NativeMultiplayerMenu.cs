@@ -376,7 +376,6 @@ namespace SRMultiplayer
             HostPortField();
             UPnPButton();
             var saves = SRSingleton<GameContext>.Instance.AutoSaveDirector.AvailableGamesByGameName()
-                .Where(g => g.Key != Patches.AutoSaveDirector_SaveGame.GuestWorldName)
                 .Select(g => g.Value.OrderByDescending(s => s.saveTimestamp).First())
                 .Where(s => !s.isInvalid)
                 .OrderByDescending(s => s.saveTimestamp).Take(8).ToList();

@@ -40,7 +40,10 @@ join() { # [nth time]: the guest joins and has received the whole world
   send guest "join 127.0.0.1:${JOIN_PORT:-$PORT} $CODE"
   await guest 'multiplayer fully loaded' 60 "${1:-1}" || exit 1
 }
-send() { printf '%s\n' "$2" >"$RUN/$1/cmd.tmp" && mv "$RUN/$1/cmd.tmp" "$RUN/$1/cmd"; } # name, test commands (see AutoTest.cs), one per line
+send() { # name, test commands (see AutoTest.cs), one per line: after the game has read the ones before
+  local i; for i in {1..100}; do [[ -e $RUN/$1/cmd ]] || break; sleep 0.05; done
+  printf '%s\n' "$2" >"$RUN/$1/cmd.tmp" && mv "$RUN/$1/cmd.tmp" "$RUN/$1/cmd"
+}
 await() { # name, regex, seconds, [nth match]: returns as soon as the log has it
   local end=$((SECONDS + $3)) n
   until n=$(grep -cE "$2" "$RUN/$1/player.log" 2>/dev/null); ((n >= ${4:-1})); do

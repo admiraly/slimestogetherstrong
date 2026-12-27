@@ -3,6 +3,7 @@ using MonomiPark.SlimeRancher.Regions;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -190,6 +191,18 @@ namespace SRMultiplayer
         }
 
         /// <summary>
+        /// Leaves the world for the main menu, once the game is done loading it. Leaving earlier breaks off the game's own loading
+        /// halfway: it then thinks it is loading for good and never loads another save.
+        /// </summary>
+        public void ReturnToMainMenu() => StartCoroutine(ReturnToMainMenuWhenLoaded());
+
+        private static IEnumerator ReturnToMainMenuWhenLoaded()
+        {
+            yield return new WaitWhile(SRSingleton<GameContext>.Instance.AutoSaveDirector.IsLoadingGame);
+            if (SceneManager.GetActiveScene().buildIndex == 3) SceneManager.LoadScene(2);
+        }
+
+        /// <summary>
         /// Handle the user loading into the multiplayer game
         /// </summary>
         private void OnGameLoaded()
@@ -198,7 +211,7 @@ namespace SRMultiplayer
             {
                 // The connection dropped during the loading screen. This empty world is never saved, so don't let anyone play in it.
                 SRMP.Log("Lost the host while loading: back to the main menu");
-                SceneManager.LoadScene(2);
+                ReturnToMainMenu();
                 return;
             }
 
@@ -253,6 +266,7 @@ namespace SRMultiplayer
             SRMP.Log($"Loaded the game in {stopwatch.ElapsedMilliseconds}ms");
         }
 
+        private const int KeepLogs = 20;
         private static readonly object s_LogLock = new object();
         private static StreamWriter s_LogWriter;
 
@@ -280,6 +294,7 @@ namespace SRMultiplayer
                         // The process id keeps two copies of the game started in the same second from sharing a file.
                         var folder = Path.Combine(ModDataPath, "Logs");
                         Directory.CreateDirectory(folder);
+                        foreach (var old in new DirectoryInfo(folder).GetFiles("log-*.txt").OrderByDescending(f => f.Name, StringComparer.Ordinal).Skip(KeepLogs - 1)) old.Delete();
                         s_LogWriter = new StreamWriter(Path.Combine(folder, $"log-{now:yyyy-MM-dd_HH-mm-ss}-{System.Diagnostics.Process.GetCurrentProcess().Id}.txt"));
                     }
                     s_LogWriter.WriteLine(line);

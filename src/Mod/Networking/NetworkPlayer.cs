@@ -65,6 +65,7 @@ namespace SRMultiplayer.Networking
         private float m_ActualWeaponY;
         private readonly PlaybackBuffer m_Playback = new PlaybackBuffer(); // other players' characters are drawn from this
         private float m_NewestWeaponAngle; // the vacpack pitch in degrees, as last reported
+        private bool m_PoseKnown; // from the player itself or its stored file
         private Animator m_Animator;
         private GameObject m_Camera;
         private SECTR_PointSource m_VacAudio;
@@ -181,6 +182,7 @@ namespace SRMultiplayer.Networking
         public void AddSample(double sendTime, Vector3 position, float rotation, float weaponAngle)
         {
             m_NewestWeaponAngle = weaponAngle;
+            m_PoseKnown = true;
             if (m_Playback.Add(sendTime, position, Quaternion.Euler(0, rotation, 0), weaponAngle, transform.position))
             {
                 transform.position = position;
@@ -194,6 +196,7 @@ namespace SRMultiplayer.Networking
             transform.position = position;
             transform.eulerAngles = new Vector3(0, rotation, 0);
             m_NewestWeaponAngle = weaponAngle;
+            m_PoseKnown = true;
             m_ActualWeaponY = WeaponAnimatorValue(weaponAngle);
             m_Playback.Restart(position, transform.rotation, weaponAngle);
         }
@@ -330,6 +333,8 @@ namespace SRMultiplayer.Networking
 
         internal void Remember()
         {
+            if (!m_PoseKnown) return; // here for the first time and gone again before saying where: they start like any new guest next time
+
             Unsaved[UUID] = new NetworkPlayerSave()
             {
                 LastUsername = Username,

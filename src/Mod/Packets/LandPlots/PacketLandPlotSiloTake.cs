@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SRMultiplayer.Packets
 {
-    /// <summary>A guest asks for an item from a storage slot. The host takes it out and sends this back, then the guest gets the item.</summary>
+    /// <summary>A guest asks for an item from a storage slot. The host takes it out, gives it to the guest and sends this back, then the guest's vacpack pulls it in.</summary>
     [Packet(PacketType.LandPlotSiloTake)]
     public class PacketLandPlotSiloTake : Packet
     {
@@ -13,6 +13,7 @@ namespace SRMultiplayer.Packets
         public byte RegionSet;
         public Vector3 Position;
         public Quaternion Rotation;
+        public int Actor; // in the answer: the item
 
         public PacketLandPlotSiloTake() { }
         public PacketLandPlotSiloTake(NetIncomingMessage im) { Deserialize(im); }

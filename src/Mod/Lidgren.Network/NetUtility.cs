@@ -163,6 +163,15 @@ namespace Lidgren.Network
 			}
 		}
 
+		/// <summary>
+		/// The first IPv4 address, as the sockets here are IPv4 only; without one, the first IPv6 address
+		/// </summary>
+		public static NetAddress PreferIPv4(NetAddress[] addresses)
+		{
+			return Array.Find(addresses, a => a.AddressFamily == AddressFamily.InterNetwork)
+				?? Array.Find(addresses, a => a.AddressFamily == AddressFamily.InterNetworkV6);
+		}
+
         /// <summary>
 		/// Get IPv4 address from notation (xxx.xxx.xxx.xxx) or hostname
 		/// </summary>
@@ -184,15 +193,7 @@ namespace Lidgren.Network
 			// ok must be a host name
 			try
 			{
-				var addresses = Dns.GetHostAddresses(ipOrHost);
-				if (addresses == null)
-					return null;
-				foreach (var address in addresses)
-				{
-					if (address.AddressFamily == AddressFamily.InterNetwork || address.AddressFamily == AddressFamily.InterNetworkV6)
-						return address;
-				}
-				return null;
+				return PreferIPv4(Dns.GetHostAddresses(ipOrHost));
 			}
 			catch (SocketException ex)
 			{
