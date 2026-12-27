@@ -64,11 +64,11 @@ in_place() { # what, type, how many: every actor of the type is at the same plac
   ((shared >= $3 && off == 0)) && echo "ok   $1" || fail "$1"
 }
 fail() { echo "FAIL $1"; fails=$((fails + 1)); }
-finish() { # shows both sides' test output, counts errors in their logs as failures and ends the test
+finish() { # shows both sides' test output, counts errors in their logs as failures (but not those matching EXPECTED) and ends the test
   local n errors
   for n in host guest; do
     echo "--- $n"; grep AUTOTEST "$RUN/$n/player.log" | tail -n +3 | cut -c1-240 | tail -40
-    errors=$(grep -E '(Exception|Error)' "$RUN/$n/player.log" | cut -c1-200 | sort | uniq -c | sort -rn | head -15)
+    errors=$(grep -E '(Exception|Error)' "$RUN/$n/player.log" | grep -vE "${EXPECTED:-^$}" | cut -c1-200 | sort | uniq -c | sort -rn | head -15)
     [[ -z $errors ]] && echo "ok   $n: no errors in its log" || { fail "$n: errors in its log"; echo "$errors"; }
   done
   ((fails)) && echo "FAILED: $fails" || echo PASSED
