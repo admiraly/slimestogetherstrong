@@ -69,6 +69,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.LandPlotSiloAmmoAdd: OnLandPlotSiloAmmoAdd(new PacketLandPlotSiloAmmoAdd(im), player); break;
                 case PacketType.LandPlotSiloAmmoRemove: OnLandPlotSiloAmmoRemove(new PacketLandPlotSiloAmmoRemove(im), player); break;
                 case PacketType.LandPlotSiloAmmoClear: OnLandPlotSiloAmmoClear(new PacketLandPlotSiloAmmoClear(im), player); break;
+                case PacketType.LandPlotSiloTake: OnLandPlotSiloTake(new PacketLandPlotSiloTake(im), player); break;
                 //FX
                 case PacketType.GlobalFX: OnGlobalFX(new PacketGlobalFX(im), player); break;
                 case PacketType.IncinerateFX: OnIncinerateFX(new PacketIncinerateFX(im), player); break;
@@ -1050,6 +1051,7 @@ namespace SRMultiplayer.Networking
             if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo))
             {
                 ammo.Clear(packet.Slot);
+                ammo.SendSlot(packet.Slot, player);
             }
             else
             {
@@ -1079,7 +1081,16 @@ namespace SRMultiplayer.Networking
             //}
             if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo))
             {
-                ammo.Decrement(packet.Slot, packet.Count);
+                bool taken = ammo.Slots[packet.Slot] != null;
+                if (taken)
+                {
+                    ammo.Decrement(packet.Slot, packet.Count);
+                }
+                ammo.SendSlot(packet.Slot, player);
+                if (!taken)
+                {
+                    return;
+                }
             }
             else
             {
@@ -1109,13 +1120,28 @@ namespace SRMultiplayer.Networking
             //}
             if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo))
             {
-                ammo.MaybeAddToSpecificSlot((Identifiable.Id)packet.Ident, null, packet.Slot, packet.Count, packet.Overflow);
+                bool added = ammo.MaybeAddToSpecificSlot((Identifiable.Id)packet.Ident, null, packet.Slot, packet.Count, packet.Overflow);
+                ammo.SendSlot(packet.Slot, player);
+                if (!added) // someone else filled it first
+                {
+                    ammo.GiveBack((Identifiable.Id)packet.Ident, packet.Slot, packet.Count);
+                    return;
+                }
             }
             else
             {
                 SRMP.Log("NetworkAmmo not found for add: " + packet.ID);
             }
             packet.SendToAllExcept(player);
+        }
+
+        private static void OnLandPlotSiloTake(PacketLandPlotSiloTake packet, NetworkPlayer player)
+        {
+            if (NetworkAmmo.All.TryGetValue(packet.ID, out NetworkAmmo ammo) && ammo.GetSlotName(packet.Slot) == (Identifiable.Id)packet.Ident)
+            {
+                Globals.Announce(() => ammo.Decrement(packet.Slot));
+                packet.Send(player);
+            }
         }
 
         private static void OnLandPlotStartCollection(PacketLandPlotStartCollection packet, NetworkPlayer player)

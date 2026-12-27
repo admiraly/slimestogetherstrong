@@ -29,6 +29,20 @@ namespace SRMultiplayer
         public static byte LocalID;
         public static NetworkPlayer LocalPlayer;
         public static bool HandlePacket;
+        /// <summary>Does something for a packet the way a player here would do it, so that the other players hear of it.</summary>
+        public static void Announce(Action action)
+        {
+            bool handling = HandlePacket;
+            HandlePacket = false;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                HandlePacket = handling;
+            }
+        }
         public static Guid PartyID;
         // Null-safe: game code patched by the mod can run before the network objects exist.
         public static bool IsClient { get { return NetworkClient.Instance != null && NetworkClient.Instance.Status == NetworkClient.ConnectionStatus.Connected; } }

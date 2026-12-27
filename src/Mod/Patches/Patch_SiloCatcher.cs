@@ -65,6 +65,32 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("Remove")]
     class SiloCatcher_Remove
     {
+        /// <summary>A guest asks the host for an item from a storage slot: another player may be taking the last one at the same moment.</summary>
+        static bool Prefix(SiloCatcher __instance, ref bool __result, ref Identifiable.Id id)
+        {
+            if (!Globals.IsClient || Globals.HandlePacket || __instance.storageSilo == null) return true;
+
+            __result = false;
+            id = Identifiable.Id.NONE;
+            var ammo = (NetworkAmmo)__instance.storageSilo.GetRelevantAmmo();
+            if (ammo.GetSlotName(__instance.slotIdx) != Identifiable.Id.NONE)
+            {
+                var from = __instance.transform.position;
+                new PacketLandPlotSiloTake()
+                {
+                    ID = ammo.ID,
+                    Slot = __instance.slotIdx,
+                    Ident = (ushort)ammo.GetSlotName(__instance.slotIdx),
+                    RegionSet = (byte)__instance.region.setId,
+                    Position = from + (__instance.vac.siloActivator.transform.position - from).normalized * SiloCatcher.EJECT_DIST,
+                    Rotation = __instance.transform.rotation
+                }.Send();
+                __instance.nextEject = Time.time + SiloCatcher.EJECT_RATE / __instance.accelerationOutput.Factor;
+                __instance.accelerationOutput.OnTriggered();
+            }
+            return false;
+        }
+
         static void Postfix(SiloCatcher __instance, ref bool __result, ref Identifiable.Id id)
         {
             if (!Globals.IsMultiplayer || Globals.HandlePacket) return;

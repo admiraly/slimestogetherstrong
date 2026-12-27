@@ -74,6 +74,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.LandPlotSiloAmmoAdd: OnLandPlotSiloAmmoAdd(new PacketLandPlotSiloAmmoAdd(im)); break;
                 case PacketType.LandPlotSiloAmmoRemove: OnLandPlotSiloAmmoRemove(new PacketLandPlotSiloAmmoRemove(im)); break;
                 case PacketType.LandPlotSiloAmmoClear: OnLandPlotSiloAmmoClear(new PacketLandPlotSiloAmmoClear(im)); break;
+                case PacketType.LandPlotSiloTake: OnLandPlotSiloTake(new PacketLandPlotSiloTake(im)); break;
                 //World
                 case PacketType.WorldData: OnWorldData(new PacketWorldData(im)); break;
                 case PacketType.WorldTime: OnWorldTime(new PacketWorldTime(im)); break;
@@ -1317,6 +1318,15 @@ namespace SRMultiplayer.Networking
             //    var storage = SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots()[packet.ID].gameObj.GetComponentsInChildren<SiloCatcher>().First(c => c.type == (SiloCatcher.Type)packet.Type).storageSilo;
             //    storage.ammo.Decrement(packet.Slot, packet.Count);
             //}
+        }
+
+        private static void OnLandPlotSiloTake(PacketLandPlotSiloTake packet)
+        {
+            Globals.Announce(() =>
+            {
+                var item = SRBehaviour.InstantiateActor(SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab((Identifiable.Id)packet.Ident), (RegionRegistry.RegionSetId)packet.RegionSet, packet.Position, packet.Rotation);
+                SRSingleton<SceneContext>.Instance.Player.GetComponentInChildren<WeaponVacuum>().ForceJoint(item.GetComponent<Vacuumable>());
+            });
         }
 
         private static void OnLandPlotSiloAmmoAdd(PacketLandPlotSiloAmmoAdd packet)

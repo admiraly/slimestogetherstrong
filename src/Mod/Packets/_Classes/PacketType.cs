@@ -116,6 +116,7 @@
         PlayerChat,
         PlayerVacpack,
         PlayerTeleport,
+        LandPlotSiloTake,
         SpawnResources,
         SpawnResourceWater,
     }

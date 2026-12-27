@@ -1,4 +1,6 @@
-﻿using System;
+﻿using MonomiPark.SlimeRancher.Regions;
+using SRMultiplayer.Packets;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -29,6 +31,45 @@ namespace SRMultiplayer.Networking
             ID += "-" + silo.name;
 
             All[ID] = this;
+        }
+
+        /// <summary>Host only: tells a guest what the slot holds. The guest changed its own copy before it knew what others had done to the slot.</summary>
+        public void SendSlot(int slot, NetworkPlayer player)
+        {
+            new PacketLandPlotSiloAmmoClear()
+            {
+                ID = ID,
+                Type = (byte)Silo.type,
+                Slot = slot
+            }.Send(player);
+            if (Slots[slot] != null)
+            {
+                new PacketLandPlotSiloAmmoAdd()
+                {
+                    ID = ID,
+                    Type = (byte)Silo.type,
+                    Ident = (ushort)Slots[slot].id,
+                    Slot = slot,
+                    Count = Slots[slot].count,
+                    Overflow = true,
+                    Emotions = Slots[slot].emotions
+                }.Send(player);
+            }
+        }
+
+        /// <summary>Host only: puts items that didn't fit back into the world, in front of the storage.</summary>
+        public void GiveBack(Identifiable.Id id, int slot, int count)
+        {
+            var opening = Silo.GetComponentsInChildren<SiloCatcher>(true).OrderByDescending(c => c.slotIdx == slot).First().transform;
+            var prefab = SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab(id);
+            var regionSet = Silo.gameObject.GetInParent<Region>().setId;
+            Globals.Announce(() =>
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    SRBehaviour.InstantiateActor(prefab, regionSet, opening.position + opening.forward * 2f, opening.rotation);
+                }
+            });
         }
 
         private T GetInParent<T>(GameObject obj)
