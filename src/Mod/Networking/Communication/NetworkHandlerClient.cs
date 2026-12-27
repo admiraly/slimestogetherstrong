@@ -1556,19 +1556,8 @@ namespace SRMultiplayer.Networking
                 //SRMP.Log($"Upgrade {plotObj.name} with {upgrade}", "CLIENT");
                 if (plotObj != null && !landPlot.HasUpgrade(upgrade))
                 {
-                    if (plotObj.activeInHierarchy)
-                    {
-                        plotObj.GetComponentInChildren<LandPlot>(true).AddUpgrade(upgrade);
-                        GameObject.FindObjectOfType<LandPlotUI>()?.RebuildUI();
-                    }
-                    else
-                    {
-                        landPlot.upgrades.Add(upgrade);
-                        foreach (PlotUpgrader plotUpgrader in plotObj.GetComponentsInChildren<PlotUpgrader>(true))
-                        {
-                            plotUpgrader.Apply(upgrade);
-                        }
-                    }
+                    NetworkRegion.WhileAwake(Globals.LandPlots[packet.ID].Region, () => plotObj.GetComponentInChildren<LandPlot>(true).AddUpgrade(upgrade));
+                    GameObject.FindObjectOfType<LandPlotUI>()?.RebuildUI();
                 }
             }
         }
