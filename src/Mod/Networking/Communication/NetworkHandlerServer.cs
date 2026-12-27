@@ -56,6 +56,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.ActorFeral: OnActorFeral(new PacketActorFeral(im), player); break;
                 case PacketType.ActorGlitch: OnActorGlitch(new PacketActorGlitch(im), player); break;
                 case PacketType.ActorFX: OnActorFX(new PacketActorFX(im), player); break;
+                case PacketType.ActorHit: OnActorHit(new PacketActorHit(im), player); break;
                 //Region
                 case PacketType.RegionOwner: OnRegionOwner(new PacketRegionOwner(im), player); break;
                 case PacketType.SpawnResources: OnSpawnResources(new PacketSpawnResources(im), player); break;
@@ -1598,6 +1599,13 @@ namespace SRMultiplayer.Networking
             if (NetworkActorFX.OwnerOnly((PacketActorFX.FXType)packet.Type) && !(known && netActor.Owner == player.ID)) return;
             if (known && !NetworkActorFX.InReach(netActor, packet)) return;
             if (known) NetworkActorFX.Apply(netActor, packet);
+            packet.SendToAllExcept(player);
+        }
+
+        private static void OnActorHit(PacketActorHit packet, NetworkPlayer player)
+        {
+            packet.Player = player.ID;
+            SlimeHits.Receive(packet);
             packet.SendToAllExcept(player);
         }
 

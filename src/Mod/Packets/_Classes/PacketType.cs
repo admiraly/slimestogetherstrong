@@ -145,6 +145,7 @@
         GadgetPickUp,
         SpawnerTrigger,
         LandPlotFeed,
+        ActorHit,
         PlayerBitten,
         LandPlotSiloContent,
     }

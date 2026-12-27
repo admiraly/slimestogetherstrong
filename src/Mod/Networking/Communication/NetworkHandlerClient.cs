@@ -66,6 +66,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.ActorFeral: OnActorFeral(new PacketActorFeral(im)); break;
                 case PacketType.ActorGlitch: OnActorGlitch(new PacketActorGlitch(im)); break;
                 case PacketType.ActorFX: OnActorFX(new PacketActorFX(im)); break;
+                case PacketType.ActorHit: SlimeHits.Receive(new PacketActorHit(im)); break;
                 //LandPlots
                 case PacketType.LandPlots: OnLandPlots(new PacketLandplots(im)); break;
                 case PacketType.LandPlotSiloInsert: OnLandPlotSiloInsert(new PacketLandPlotSiloInsert(im)); break;
