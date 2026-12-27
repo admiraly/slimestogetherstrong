@@ -24,7 +24,7 @@ namespace SRMultiplayer.Debugging
             {
                 case "lab": // to Viktor's lab, with all it takes to use the terminal there
                     Scene.ProgressDirector.model.progressDict[ProgressDirector.ProgressType.UNLOCK_SLIMULATIONS] = 1;
-                    for (int i = 0; i < 4; i++) Scene.PlayerState.Ammo.Clear(i);
+                    Scene.PlayerState.Ammo.Clear(slot => slot != Features.SlotOrder.Water);
                     WorldProbe.GoTo("VIKTOR_LAB", Terminal.destinationTransform.position);
                     break;
                 case "terminal": // press its button

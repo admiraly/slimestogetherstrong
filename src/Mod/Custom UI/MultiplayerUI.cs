@@ -1,19 +1,20 @@
 ﻿using UnityEngine;
 using SRMultiplayer;
+using SRMultiplayer.Features;
 using UnityEngine.SceneManagement;
 using System.Globalization;
 using SRMultiplayer.Networking;
 
 /// <summary>
 /// Shows connection errors in the game's own dialogs, hosts a save picked on the main menu once it loads,
-/// and draws a small fallback panel (F4) with the username, IP and port, in case the Multiplayer screen
+/// and draws a small fallback panel (F4, unless changed in the controls) with the username, IP and port, in case the Multiplayer screen
 /// in the menus can't be used.
 /// </summary>
 public class MultiplayerUI : SRSingleton<MultiplayerUI>
 {
     private Rect windowRect = new Rect(Screen.width - 320, 20, 300, 380);
     private Vector2 playersScroll = Vector2.zero;
-    private bool visible; // the Multiplayer screen in the menus replaces this panel; F4 shows it
+    private bool visible; // the Multiplayer screen in the menus replaces this panel; a key shows it
     private float hostAt = -1;
     private ConnectError error;
     private string errorMessage;
@@ -49,7 +50,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         ShowPendingError();
         HostPickedSave();
 
-        if (Input.GetKeyDown(KeyCode.F4))
+        if (Controls.WasPressed(Controls.Panel))
         {
             visible = !visible;
             username = Globals.Username;
@@ -61,7 +62,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         if (!visible || SceneManager.GetActiveScene().buildIndex < 2) return;
         windowRect.x = Mathf.Clamp(windowRect.x, 0, Mathf.Max(0, Screen.width - windowRect.width));
         windowRect.y = Mathf.Clamp(windowRect.y, 0, Mathf.Max(0, Screen.height - windowRect.height));
-        windowRect = GUILayout.Window(0x4D53, windowRect, Window, "Slimes Together Strong " + Globals.Version + " (F4)");
+        windowRect = GUILayout.Window(0x4D53, windowRect, Window, "Slimes Together Strong " + Globals.Version + (Controls.KeyName(Controls.Panel) is string key ? $" ({key})" : ""));
     }
 
     private void Window(int id)

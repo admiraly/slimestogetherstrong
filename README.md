@@ -11,6 +11,14 @@ The goal is the original game with flawless multiplayer and strong quality-of-li
 - The mod builds and runs on the native Linux build of the game, without Proton.
 - A host and a guest can play together in the automated test, which runs both on one PC.
 
+## What it adds to the game
+
+- **Two more vacpack slots** for everyone, from the start. They hold what the normal slots hold and grow with the tank
+  upgrades. Keys 5 and 6; the water slot moves to 7. Without the mod the world still loads, only what was in these two
+  slots is lost.
+
+Every key and controller button of the mod can be changed in the game's own controls menu.
+
 ## Playing over the internet
 
 One of you hosts, the others join. The world and its save stay on the host's PC.
@@ -67,6 +75,7 @@ To go back to one:
 | `tests/rewards.sh` | Whether rewards and world events happen once for the whole party, also when both players trigger them in the same moment |
 | `tests/clock.sh` | Sleeping and dying at the same time: both clocks end at the later time |
 | `tests/slimulation.sh` | Viktor's Slimulation: the same for everyone inside, and only made up anew when nobody is |
+| `tests/vacpack.sh` | The two extra vacpack slots, also in the save file and without the mod, and choosing other keys |
 | `tests/lost.sh` | The host or the guest is gone at the worst moment: while the guest loads, right after, and with an item on its way out of a silo |
 | `tests/upnp.sh` | Whether the mod gets a router to open the port and to close it again; `tests/router.py` is the router |
 | `tests/Unit` | Tests that don't need the game: `dotnet test tests/Unit` |

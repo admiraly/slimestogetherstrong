@@ -1,4 +1,5 @@
 using HarmonyLib;
+using SRMultiplayer.Features;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 using System;
@@ -18,7 +19,7 @@ namespace SRMultiplayer.Patches
         static void Postfix(PlayerState __instance)
         {
             Dictionary<PlayerState.AmmoMode, Ammo> dictionary = new Dictionary<PlayerState.AmmoMode, Ammo>(PlayerState.AmmoModeComparer.Instance);
-            dictionary.Add(PlayerState.AmmoMode.DEFAULT, new NetworkPlayerAmmo(0, __instance.GetPotentialAmmo(), 5, 4, PlayerState.PLAYER_AMMO_PREDS, new Func<Identifiable.Id, int, int>(__instance.GetMaxAmmo_Default)));
+            dictionary.Add(PlayerState.AmmoMode.DEFAULT, new NetworkPlayerAmmo(0, __instance.GetPotentialAmmo(), SlotOrder.Count, SlotOrder.Water, ExtraSlots.Accepted, new Func<Identifiable.Id, int, int>(__instance.GetMaxAmmo_Default)));
             HashSet<Identifiable.Id> hashSet = new HashSet<Identifiable.Id>(Identifiable.idComparer);
             hashSet.Add(Identifiable.Id.QUICKSILVER_PLORT);
             hashSet.Add(Identifiable.Id.VALLEY_AMMO_1);

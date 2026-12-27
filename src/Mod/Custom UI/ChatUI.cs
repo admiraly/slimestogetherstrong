@@ -3,6 +3,7 @@ using System.Collections;
 using System;
 using System.Collections.Generic;
 using SRMultiplayer;
+using SRMultiplayer.Features;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
 
@@ -47,8 +48,8 @@ public class ChatUI : SRSingleton<ChatUI>
             useGUILayout = false;
             return;
         }
-        //if enter is pressed start chat typing mode
-        if (Input.GetKeyUp(KeyCode.Return))
+        //the key for it starts chat typing mode once it's let go of, so that it isn't typed
+        if (Controls.WasReleased(Controls.Chat) && !openChat)
         {
             StartCoroutine(FocusChat());
         }
@@ -89,10 +90,10 @@ public class ChatUI : SRSingleton<ChatUI>
 
             //watch for changes to the text input
             Event e = Event.current;
-            if (e.rawType == EventType.KeyUp && e.keyCode == KeyCode.Return)
+            if (e.rawType == EventType.KeyUp && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter))
             {
                 //on send close chat
-                openChat = !openChat;
+                openChat = false;
                 if (!string.IsNullOrWhiteSpace(message))
                 {
                     //if server send message to all plauers
@@ -164,13 +165,13 @@ public class ChatUI : SRSingleton<ChatUI>
     }
 
     /// <summary>
-    /// Trigger focus on the chat box for when the uer hits enter
+    /// Trigger focus on the chat box for when the user wants to type
     /// </summary>
     private IEnumerator FocusChat()
     {
         yield return new WaitForEndOfFrame();
         yield return new WaitForEndOfFrame();
-        openChat = !openChat;
+        openChat = true;
         GUI.FocusControl("ChatInput");
     }
 

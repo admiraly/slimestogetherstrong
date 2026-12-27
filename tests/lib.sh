@@ -53,6 +53,27 @@ await() { # name, regex, seconds, [nth match]: returns as soon as the log has it
   echo "ok   $1: $2 (${SECONDS}s)"
 }
 last() { grep -E "$2" "$RUN/$1/player.log" | tail -1 | sed -E "s/.*$2//; s/ +$//"; } # name, regex: what follows the last match
+ask() { # name, command: its result, without the command's name
+  local log="$RUN/$1/player.log" n line i
+  n=$(wc -l <"$log"); send "$1" "$2"
+  for i in {1..40}; do
+    line=$(tail -n +$((n + 1)) "$log" | grep -F "[AUTOTEST] ${2%% *} " | tail -1)
+    [[ -n $line ]] && { sed -E "s/.*AUTOTEST\] ${2%% *} //; s/ +$//" <<<"$line"; return; }
+    sleep 0.1
+  done
+}
+marks=0
+arrived() { # returns once each side has handled all the other sent before
+  while [[ -e $RUN/host/cmd || -e $RUN/guest/cmd ]]; do sleep 0.05; done
+  send guest "mark $((++marks))"
+  await guest "mark $marks is back" 60 >/dev/null || { echo "FAIL guest: a message to the host didn't come back"; exit 1; }
+}
+settle() { arrived; sleep "$1"; arrived; } # seconds the game itself needs for what it's doing
+at_once() { # host's command, guest's command: both run in the same moment
+  local t=$(($(date +%s%3N) + 1200)); t=${t:0:-3}.${t: -3} # in seconds
+  send host "at $t $1"; send guest "at $t $2"
+  sleep 1.4
+}
 same() { [[ -n $2 && $2 == "$3" ]] && echo "ok   $1: $2" || fail "$1: '$2' and '$3'"; } # what, one value, the other
 places() { grep -oE "place $2#.*" "$RUN/$1/player.log" | sed -E 's/[^#]*#(\S+) (\S+) (\S+) (\S+) owner=(\S+).*/\1 \2 \3 \4 \5/' | LC_ALL=C sort; } # name, type: actor ID, position and owner
 in_place() { # what, type, how many: every actor of the type is at the same place in both games

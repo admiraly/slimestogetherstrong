@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InControl;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace SRMultiplayer.Features
+{
+    /// <summary>
+    /// The mod's own actions. They are among the game's: its controls menus show them, for the keyboard, the mouse and controllers, and it keeps
+    /// what the player chose with its own keys. Without the mod the game skips them.
+    /// </summary>
+    public static class Controls
+    {
+        /// <summary>The second extra vacpack slot, and the water slot. The first extra slot is on the game's key for slot 5.</summary>
+        public static PlayerAction Slot6 { get; private set; }
+        public static PlayerAction Slot7 { get; private set; }
+        public static PlayerAction Chat { get; private set; }
+        public static PlayerAction Panel { get; private set; }
+
+        private static readonly Dictionary<PlayerAction, string> s_Labels = new Dictionary<PlayerAction, string>();
+        private static readonly Dictionary<PlayerAction, KeyState> s_States = new Dictionary<PlayerAction, KeyState>();
+
+        private class KeyState
+        {
+            public int Frame;
+            public bool IsDown, WasDown;
+        }
+
+        internal static void Create()
+        {
+            Slot6 = Add("SlimesTogetherSlot6", null, Key.Key6);
+            Slot7 = Add("SlimesTogetherSlot7", null, Key.Key7);
+            Chat = Add("SlimesTogetherChat", "Chat", Key.Return);
+            Panel = Add("SlimesTogetherPanel", "Multiplayer Panel", Key.F4);
+        }
+
+        private static PlayerAction Add(string name, string label, Key key)
+        {
+            var action = new PlayerAction(name, SRInput.Actions);
+            action.AddDefaultBinding(key);
+            s_Labels.Add(action, label);
+            return action;
+        }
+
+        /// <summary>
+        /// Adds the mod's lines to a controls menu while the game makes its own: the slots after the game's last one, the others at the end.
+        /// </summary>
+        internal static void AddLines(string after, MessageBundle texts, Action<string, PlayerAction> addLine)
+        {
+            if (after == "key.slot_5")
+            {
+                addLine(MessageUtil.Taint(texts.Get(after).Replace("5", "6")), Slot6);
+                addLine(MessageUtil.Taint(texts.Get(after).Replace("5", "7")), Slot7);
+            }
+            else if (after == "key.pedia")
+            {
+                foreach (var action in s_Labels.Where(a => a.Value != null)) addLine(MessageUtil.Taint(action.Value), action.Key);
+            }
+        }
+
+        /// <summary>
+        /// The player's keys have been loaded. Where they never chose a key for one of the mod's actions, its default must not take a key that
+        /// they already use for something else.
+        /// </summary>
+        internal static void OnKeysLoaded(ICollection<string> chosen)
+        {
+            foreach (var action in s_Labels.Keys.Where(a => !chosen.Contains(a.Name)))
+            {
+                foreach (var binding in action.Bindings.ToList())
+                {
+                    if (SRInput.Actions.Actions.Any(other => other != action && other != SRInput.Actions.accept && other.HasBinding(binding))) action.RemoveBinding(binding); // accept: does nothing in this game
+                }
+            }
+        }
+
+        /// <summary>Whether it was pressed in this frame, also in a menu, where the game only looks at its own menu keys. Ask in every frame.</summary>
+        public static bool WasPressed(PlayerAction action) => Read(action, out var state) && state.IsDown && !state.WasDown;
+
+        /// <summary>Whether it was let go of in this frame, see WasPressed.</summary>
+        public static bool WasReleased(PlayerAction action) => Read(action, out var state) && !state.IsDown && state.WasDown;
+
+        private static bool IsTyping
+        {
+            get
+            {
+                var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+                return selected != null && ((selected.TryGetComponent(out TMP_InputField field) && field.isFocused) || (selected.TryGetComponent(out InputField old) && old.isFocused));
+            }
+        }
+
+        private static bool Read(PlayerAction action, out KeyState state)
+        {
+            if (!s_States.TryGetValue(action, out state)) s_States.Add(action, state = new KeyState() { Frame = -1 });
+            if (state.Frame != Time.frameCount)
+            {
+                bool isDown = false;
+                foreach (var binding in action.Bindings) isDown |= binding.GetState(InputManager.ActiveDevice);
+                state.WasDown = state.Frame == Time.frameCount - 1 ? state.IsDown : isDown;
+                state.IsDown = isDown;
+                state.Frame = Time.frameCount;
+            }
+            return !TabByMenuKeys.disabledForBinding && !IsTyping; // disabledForBinding: the player is choosing a key
+        }
+
+        /// <summary>What the player has to press, as the game writes it, or null if they chose none.</summary>
+        public static string KeyName(PlayerAction action)
+        {
+            string key = InputDirector.UsingGamepad() ? SRInput.GetButtonKey(action, SRInput.ButtonType.GAMEPAD) : null;
+            key = key ?? SRInput.GetButtonKey(action, SRInput.ButtonType.PRIMARY) ?? SRInput.GetButtonKey(action, SRInput.ButtonType.SECONDARY);
+            return key == null ? null : XlateKeyText.XlateKey(key);
+        }
+    }
+}

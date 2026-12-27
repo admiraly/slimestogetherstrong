@@ -7,28 +7,7 @@ RANCH='92 15 -105' OGDEN='905 5 482' NUTS='-975 2 772' PINK='-104 1 12' ROCK='22
 CRATES=CRATE_REEF_01,CRATE_QUARRY_01,CRATE_MOSS_01,CRATE_DESERT_01,CRATE_RUINS_01,CRATE_WILDS_01,CRATE_PARTY_01 # on holidays the game replaces some crates with party crates
 EXCHANGE=1158486649 OGDENS_EXCHANGE=-1520775564 PINK_GORDO=gordo1686430858 ROCK_GORDO=gordo1831887310 PHOSPHOR_GORDO=gordo1173217994 REEF_SITE=site1300003534
 
-ask() { # name, command: its result, without the command's name
-  local log="$RUN/$1/player.log" n line i
-  n=$(wc -l <"$log"); send "$1" "$2"
-  for i in {1..40}; do
-    line=$(tail -n +$((n + 1)) "$log" | grep -F "[AUTOTEST] ${2%% *} " | tail -1)
-    [[ -n $line ]] && { sed -E "s/.*AUTOTEST\] ${2%% *} //; s/ +$//" <<<"$line"; return; }
-    sleep 0.1
-  done
-}
 total() { local n; n=$(ask "$1" "actors $2"); echo "${n#* }"; } # name, item: how many are in the world
-marks=0
-arrived() { # returns once each side has handled all the other sent before
-  while [[ -e $RUN/host/cmd || -e $RUN/guest/cmd ]]; do sleep 0.05; done
-  send guest "mark $((++marks))"
-  await guest "mark $marks is back" 60 >/dev/null || { echo "FAIL guest: a message to the host didn't come back"; exit 1; }
-}
-settle() { arrived; sleep "$1"; arrived; } # seconds the game itself needs for what it's doing
-at_once() { # host's command, guest's command: both run in the same moment
-  local t=$(($(date +%s%3N) + 1200)); t=${t:0:-3}.${t: -3} # in seconds
-  send host "at $t $1"; send guest "at $t $2"
-  sleep 1.4
-}
 go() { send "$1" "tp $2"; } # name, place
 expect() { [[ $2 == "$3" ]] && echo "ok   $1: $2" || fail "$1: '$2' instead of '$3'"; } # what, value, right value
 expect_both() { expect "$1 (host)" "$(ask host "$2")" "$3"; expect "$1 (guest)" "$(ask guest "$2")" "$3"; } # what, command, right result

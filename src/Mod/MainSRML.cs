@@ -42,6 +42,7 @@ namespace SRMultiplayer
             m_GameObject.AddComponent<AutoTest>(); // test harness: only active with -srmp-* options
             GameObject.DontDestroyOnLoad(m_GameObject);
 
+            Features.Controls.Create();
             HarmonyPatcher.GetInstance().PatchAll(Assembly.GetExecutingAssembly());
             Patches.ApplicationQuitGuard.Install();
 

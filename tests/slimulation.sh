@@ -4,27 +4,6 @@
 # Usage: tests/slimulation.sh [-srmp-lag MS] [-srmp-loss FRACTION]   (extra options go to both games; see tests/lib.sh for the setup)
 . "$(dirname "$0")/lib.sh"
 
-ask() { # name, command: its result, without the command's name
-  local log="$RUN/$1/player.log" n line i
-  n=$(wc -l <"$log"); send "$1" "$2"
-  for i in {1..40}; do
-    line=$(tail -n +$((n + 1)) "$log" | grep -F "[AUTOTEST] ${2%% *} " | tail -1)
-    [[ -n $line ]] && { sed -E "s/.*AUTOTEST\] ${2%% *} //; s/ +$//" <<<"$line"; return; }
-    sleep 0.1
-  done
-}
-marks=0
-arrived() { # returns once each side has handled all the other sent before
-  while [[ -e $RUN/host/cmd || -e $RUN/guest/cmd ]]; do sleep 0.05; done
-  send guest "mark $((++marks))"
-  await guest "mark $marks is back" 60 >/dev/null || { echo "FAIL guest: a message to the host didn't come back"; exit 1; }
-}
-settle() { arrived; sleep "$1"; arrived; } # seconds the game itself needs for what it's doing
-at_once() { # host's command, guest's command: both run in the same moment
-  local t=$(($(date +%s%3N) + 1200)); t=${t:0:-3}.${t: -3} # in seconds
-  send host "at $t $1"; send guest "at $t $2"
-  sleep 1.4
-}
 enter() { send "$1" lab; sleep 2; send "$1" terminal; is_inside "$1" True; } # name: through the terminal in the lab
 leave() { send "$1" wayout; is_inside "$1" False; } # name
 is_inside() { # name, True|False: once the way there is over
