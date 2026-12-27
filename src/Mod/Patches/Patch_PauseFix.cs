@@ -151,18 +151,6 @@ namespace SRMultiplayer.Patches
         }
     }
 
-    [HarmonyPatch(typeof(ResourceCycle))]
-    [HarmonyPatch("RegistryUpdate")]
-    class FIX_ResourceCycle_RegistryUpdate
-    {
-        static bool Prefix()
-        {
-            if (!Globals.IsMultiplayer) return true;
-
-            return true; // Globals.PauseState == PauseState.Playing;
-        }
-    }
-
     [HarmonyPatch(typeof(UIDetector))]
     [HarmonyPatch("InteractionEnabled")]
     class FIX_UIDetector_InteractionEnabled
