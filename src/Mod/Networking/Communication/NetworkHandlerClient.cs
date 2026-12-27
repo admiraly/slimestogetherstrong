@@ -1979,6 +1979,7 @@ namespace SRMultiplayer.Networking
                         player.Spawn();
                     }
                 }
+                Globals.LocalPlayer.AnnouncePosition(); // the host ignored any sent before it knew this player had loaded
             }
         }
 

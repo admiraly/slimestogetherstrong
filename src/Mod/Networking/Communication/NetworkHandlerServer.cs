@@ -1653,7 +1653,7 @@ namespace SRMultiplayer.Networking
                 netPlayer.AddSample(packet.SendTime, packet.Position, packet.Rotation, packet.WeaponY);
                 netPlayer.CurrentRegionSet = (RegionRegistry.RegionSetId)packet.RegionSet;
                 packet.ID = netPlayer.ID;
-                packet.SendToAllExcept(netPlayer, NetDeliveryMethod.Unreliable);
+                packet.SendToAllExcept(netPlayer, NetDeliveryMethod.ReliableSequenced, netPlayer.ID);
             }
         }
 
@@ -1764,6 +1764,7 @@ namespace SRMultiplayer.Networking
 
             packet.ID = player.ID;
             packet.SendToAll();
+            Globals.LocalPlayer.AnnouncePosition();
         }
         #endregion
     }

@@ -121,7 +121,7 @@ namespace SRMultiplayer.Networking
                             RegionSet = (byte)SRSingleton<SceneContext>.Instance.PlayerState.model.currRegionSetId,
                             WeaponY = m_WeaponVacuum.transform.eulerAngles.x,
                             SendTime = PlaybackBuffer.OwnerNow
-                        }.Send();
+                        }.Send(NetDeliveryMethod.ReliableSequenced, ID); // the last position always arrives, older ones never hold anything up; every player has a channel
                     }
                     m_Animator.SetFloat("MoveX", SRInput.Actions.horizontal);
                     m_Animator.SetFloat("MoveY", SRInput.Actions.vertical);
@@ -169,6 +169,12 @@ namespace SRMultiplayer.Networking
                 angle -= 360;
 
             return (1 - (Mathf.InverseLerp(-90, 90, angle) * 2)) + 0.1f;
+        }
+
+        /// <summary>Sends this player's position again although it stands still, for someone who just loaded in.</summary>
+        internal void AnnouncePosition()
+        {
+            m_ActualPosition = Vector3.positiveInfinity;
         }
 
         /// <summary>Adds a pose this player sent, stamped with its own clock.</summary>
