@@ -1,4 +1,5 @@
-﻿using System;
+﻿using SRMultiplayer.Packets;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,68 +20,44 @@ namespace SRMultiplayer.Networking
             Globals.Gordos.Remove(ID);
         }
 
-        public void Eat(Vector3 position, Quaternion rotation)
+        /// <summary>Another player fed this gordo. Returns false if it had already eaten enough, so nobody else has to hear about it.</summary>
+        public bool Feed(PacketGordoEat packet)
         {
+            if (!Gordo.CanEat()) return false;
+
             if (Gordo.eatFX != null)
             {
-                SRBehaviour.SpawnAndPlayFX(Gordo.eatFX, position, rotation);
+                SRBehaviour.SpawnAndPlayFX(Gordo.eatFX, packet.Position, packet.Rotation);
             }
             if (Gordo.eatCue != null)
             {
-                SECTR_AudioSystem.Play(Gordo.eatCue, position, false);
+                SECTR_AudioSystem.Play(Gordo.eatCue, packet.Position, false);
             }
+            if (packet.Favorite)
+            {
+                SRBehaviour.SpawnAndPlayFX(Gordo.EatFavoriteFX, packet.Position, packet.Rotation);
+            }
+            Gordo.SetEatenCount(Gordo.GetEatenCount() + packet.Count);
+            if (Gordo.GetEatenCount() >= Gordo.GetTargetCount())
+            {
+                Gordo.ReachedTarget();
+            }
+            return true;
         }
 
-        public void Burst()
+        /// <summary>Guests only: the puffs the game shows where the rewards appear. The rewards themselves come from the host.</summary>
+        public void ShowRewards()
         {
-            //if object is in active mark the reach target
-            if (gameObject.activeInHierarchy)
+            var colors = SlimeUtil.GetColors(gameObject, Identifiable.GetId(gameObject), true);
+            foreach (var spawn in GordoRewardsBase.spawns)
             {
-                StartCoroutine(ReachedTarget());
-            }
-            else
-            {
-                //if not just dismiss the gordo completely
-                Gordo.gameObject.SetActive(false);
-                Gordo.SetEatenCount(-1);
-            }
-        }
-
-        //process the gordo burst reaction
-        private IEnumerator ReachedTarget()
-        {
-            //start the burst and begin sounds and animations
-            Gordo.WillStartBurst();
-            Gordo.GetComponent<GordoFaceAnimator>().SetTrigger("Strain");
-            SECTR_AudioSystem.Play(Gordo.strainCue, Gordo.transform.position, false);
-            //wait for amination/sounds to finish
-            yield return new WaitForSeconds(2f);
-            SECTR_AudioSystem.Play(Gordo.burstCue, Gordo.transform.position, false);
-
-            //if the gordo has a destroy effect process it
-            if (Gordo.destroyFX != null)
-            {
-                //play the spawn behavior for destroy events for the gordo that is bursting
-                GameObject gameObject = SRBehaviour.SpawnAndPlayFX(Gordo.destroyFX, Gordo.transform.position + Vector3.up * 2f, Gordo.transform.rotation);
-                //get the gordo slime type
-                Identifiable component = Gordo.gameObject.GetComponent<Identifiable>();
-                //get the color of the current gordo
-                Color[] colors = SlimeUtil.GetColors(Gordo.gameObject, (component != null) ? component.id : Identifiable.Id.NONE, true);
-                //get the slime children spawned by the gordo
-                RecolorSlimeMaterial[] componentsInChildren = gameObject.GetComponentsInChildren<RecolorSlimeMaterial>();
-                for (int i = 0; i < componentsInChildren.Length; i++)
+                var puff = SRBehaviour.SpawnAndPlayFX(GetComponent<GordoRewardsBase>().slimeSpawnFXPrefab, transform.position + spawn * GordoRewardsBase.SPAWN_RAD + GordoRewardsBase.SPAWN_OFFSET,
+                    spawn == Vector3.zero ? Quaternion.identity : Quaternion.LookRotation(spawn, Vector3.up));
+                foreach (var material in puff.GetComponentsInChildren<RecolorSlimeMaterial>())
                 {
-                    //foreach slime in the count spawned by the gordo, set their coloring
-                    componentsInChildren[i].SetColors(colors[0], colors[1], colors[2]);
+                    material.SetColors(colors[0], colors[1], colors[2]);
                 }
             }
-            //trigger the burst completed event
-            Gordo.DidCompleteBurst();
-
-            //despawn the bursted gordo from game
-            Gordo.gameObject.SetActive(false);
-            Gordo.SetEatenCount(-1);
-            yield break;
         }
     }
 }

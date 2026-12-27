@@ -29,7 +29,7 @@ namespace SRMultiplayer.Packets
             foreach(var gordo in Gordos)
             {
                 om.Write(gordo.ID);
-                om.Write(gordo.Model.gordoEatenCount);
+                om.Write(gordo.Model.gordoEatenCount < gordo.Model.targetCount ? gordo.Model.gordoEatenCount : GordoEat.ALREADY_BURST_FLAG); // a full one is bursting right now
                 om.Write(gordo.Model.fashions.Count);
                 foreach(var fashion in gordo.Model.fashions)
                 {

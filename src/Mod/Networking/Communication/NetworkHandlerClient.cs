@@ -947,16 +947,7 @@ namespace SRMultiplayer.Networking
             }
             if (netGordo != null)
             {
-                netGordo.Eat(packet.Position, packet.Rotation);
-                netGordo.Gordo.SetEatenCount(netGordo.Gordo.GetEatenCount() + packet.Count);
-                if (packet.Favorite)
-                {
-                    SRBehaviour.SpawnAndPlayFX(netGordo.Gordo.EatFavoriteFX, packet.Position, packet.Rotation);
-                }
-                if (netGordo.Gordo.GetEatenCount() >= netGordo.Gordo.GetTargetCount())
-                {
-                    netGordo.Burst();
-                }
+                netGordo.Feed(packet);
             }
         }
 

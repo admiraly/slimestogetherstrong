@@ -292,20 +292,10 @@ namespace SRMultiplayer.Networking
                     netGordo = netSite.GetComponentInChildren<NetworkGordo>(true);
                 }
             }
-            if (netGordo != null)
+            if (netGordo != null && netGordo.Feed(packet))
             {
-                netGordo.Eat(packet.Position, packet.Rotation);
-                netGordo.Gordo.SetEatenCount(netGordo.Gordo.GetEatenCount() + packet.Count);
-                if (packet.Favorite)
-                {
-                    SRBehaviour.SpawnAndPlayFX(netGordo.Gordo.EatFavoriteFX, packet.Position, packet.Rotation);
-                }
-                if (netGordo.Gordo.GetEatenCount() >= netGordo.Gordo.GetTargetCount())
-                {
-                    netGordo.Burst();
-                }
+                packet.SendToAllExcept(player);
             }
-            packet.SendToAllExcept(player);
         }
         #endregion
 
