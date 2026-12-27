@@ -693,6 +693,7 @@ namespace SRMultiplayer.Networking
                 if (packet.Made)
                 {
                     director.AddGadget(definition.id);
+                    SRSingleton<SceneContext>.Instance.AchievementsDirector.AddToStat(AchievementsDirector.GameIntStat.FABRICATED_GADGETS, 1);
                     if (definition.buyInPairs)
                     {
                         director.AddGadget(definition.id);
@@ -2034,6 +2035,11 @@ namespace SRMultiplayer.Networking
                 Contents = SRSingleton<SceneContext>.Instance.GameModel.decorizer.contents.ToDictionary(c => c.Key, v => v.Value),
                 Settings = SRSingleton<SceneContext>.Instance.GameModel.decorizer.settings.ToDictionary(s => s.Key, v => (ushort)v.Value.selected)
             }.Send(player, NetDeliveryMethod.ReliableOrdered));
+
+            Try("send the number of gadgets", player, () => new PacketGadgetsFabricated()
+            {
+                Count = SRSingleton<SceneContext>.Instance.AchievementsDirector.GetGameIntStat(AchievementsDirector.GameIntStat.FABRICATED_GADGETS)
+            }.Send(player));
 
             Try("send Viktor's storages", player, () =>
             {

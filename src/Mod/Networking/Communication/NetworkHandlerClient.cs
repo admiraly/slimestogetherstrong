@@ -142,6 +142,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.GadgetAddBlueprint: OnGadgetAddBlueprint(new PacketGadgetAddBlueprint(im)); break;
                 case PacketType.GadgetSpend: OnGadgetSpend(new PacketGadgetSpend(im)); break;
                 case PacketType.GadgetSpawn: OnGadgetSpawn(new PacketGadgetSpawn(im)); break;
+                case PacketType.GadgetsFabricated: OnGadgetsFabricated(new PacketGadgetsFabricated(im)); break;
                 case PacketType.GadgetExtractorUpdate: OnGadgetExtractorUpdate(new PacketGadgetExtractorUpdate(im)); break;
                 case PacketType.GadgetTurrets: OnGadgetTurrets(new PacketGadgetTurrets(im)); break;
                 case PacketType.GadgetSnareAttach: OnGadgetSnareAttach(new PacketGadgetSnareAttach(im)); break;
@@ -801,10 +802,6 @@ namespace SRMultiplayer.Networking
 
         private static void OnGadgetFabricate(PacketGadgetFabricate packet)
         {
-            if (packet.Made)
-            {
-                SRSingleton<SceneContext>.Instance.AchievementsDirector.AddToStat(AchievementsDirector.GameIntStat.FABRICATED_GADGETS, 1);
-            }
             var ui = GameObject.FindObjectOfType<FabricateGadgetUI>();
             if (ui == null)
             {
@@ -823,6 +820,12 @@ namespace SRMultiplayer.Networking
                 ui.PlayErrorCue();
                 ui.Error(SRSingleton<SceneContext>.Instance.GadgetDirector.CanAddGadget(definition) ? FabricateGadgetUI.ERR_INSUF_CRAFT_RESOURCES : FabricateGadgetUI.ERR_CANNOT_ADD_GADGET);
             }
+        }
+
+        private static void OnGadgetsFabricated(PacketGadgetsFabricated packet)
+        {
+            var director = SRSingleton<SceneContext>.Instance.AchievementsDirector;
+            director.AddToStat(AchievementsDirector.GameIntStat.FABRICATED_GADGETS, packet.Count - director.GetGameIntStat(AchievementsDirector.GameIntStat.FABRICATED_GADGETS));
         }
 
         private static void OnGadgetRotation(PacketGadgetRotation packet)

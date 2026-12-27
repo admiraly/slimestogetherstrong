@@ -143,5 +143,6 @@
         Ping,
         WorldViktorStorage,
         TreasurePodPrize,
+        GadgetsFabricated,
     }
 }
