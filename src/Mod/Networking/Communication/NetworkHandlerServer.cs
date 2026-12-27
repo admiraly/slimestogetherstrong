@@ -1764,9 +1764,9 @@ namespace SRMultiplayer.Networking
                 }).ToList()
             }.Send(player, NetDeliveryMethod.ReliableOrdered);
 
-            player.HasLoaded = true;
             player.Spawn();
             player.Load();
+            player.HasLoaded = true; // from here on the guest is saved, so not before what was stored has been read
 
             packet.ID = player.ID;
             packet.SendToAll();
