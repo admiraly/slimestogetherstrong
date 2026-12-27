@@ -107,7 +107,7 @@ namespace Lidgren.Network
 			m_sendBufferSize = 131071;
 			m_acceptIncomingConnections = false;
 			m_maximumConnections = 32;
-			m_defaultOutgoingMessageCapacity = 16;
+			m_defaultOutgoingMessageCapacity = 64;
 			m_pingInterval = 4.0f;
 			m_connectionTimeout = 25.0f;
 			m_useMessageRecycling = true;
