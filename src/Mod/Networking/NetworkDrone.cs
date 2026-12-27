@@ -67,7 +67,7 @@ namespace SRMultiplayer.Networking
                 if (m_MovementUpdateTimer <= 0)
                 {
                     m_MovementUpdateTimer = Mathf.Max(m_MovementUpdateTimer + PlaybackBuffer.SendInterval, 0f); // keeps step instead of resetting; a hitch doesn't queue up sends
-                    if (Vector3.Distance(m_LastSentPosition, transform.position) > 0.1f || Vector3.Distance(m_LastSentRotation.eulerAngles, transform.eulerAngles) > 0.1f)
+                    if (Vector3.Distance(m_LastSentPosition, transform.position) > 0.1f || Quaternion.Angle(m_LastSentRotation, transform.rotation) > 1f)
                     {
                         m_LastSentPosition = transform.position;
                         m_LastSentRotation = transform.rotation;
