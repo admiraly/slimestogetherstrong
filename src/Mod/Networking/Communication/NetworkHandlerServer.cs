@@ -1334,6 +1334,7 @@ namespace SRMultiplayer.Networking
                 }
                 else if (packet.Owner != 0 && netRegion.Owner == 0)
                 {
+                    packet.Owner = player.ID;
                     netRegion.SetOwnership(packet.Owner);
                     packet.SendToAll();
                 }
@@ -1503,6 +1504,7 @@ namespace SRMultiplayer.Networking
                 }
                 else if (packet.Owner != 0)
                 {
+                    packet.Owner = player.ID;
                     netActor.SetOwnership(packet.Owner);
                     packet.SendToAll();
                 }
