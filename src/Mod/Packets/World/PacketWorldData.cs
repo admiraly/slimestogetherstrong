@@ -87,13 +87,6 @@ namespace SRMultiplayer.Packets
                 om.Write(data.Value);
             }
 
-            om.Write(GadgetsModel.placedGadgetCounts.Count);
-            foreach (var data in GadgetsModel.placedGadgetCounts)
-            {
-                om.Write((ushort)data.Key);
-                om.Write(data.Value);
-            }
-
             om.Write(MapUnlocks.Count);
             foreach (var map in MapUnlocks)
             {
@@ -214,12 +207,6 @@ namespace SRMultiplayer.Packets
             for (int i = 0; i < count; i++)
             {
                 GadgetsModel.craftMatCounts.Add((Identifiable.Id)im.ReadUInt16(), im.ReadInt32());
-            }
-
-            count = im.ReadCount();
-            for (int i = 0; i < count; i++)
-            {
-                GadgetsModel.placedGadgetCounts.Add((Gadget.Id)im.ReadUInt16(), im.ReadInt32());
             }
 
             MapUnlocks = new List<byte>();
