@@ -29,6 +29,8 @@ namespace SRMultiplayer.Networking
         private int m_StillRounds;
         private bool m_SentAtRest;
         private readonly PlaybackBuffer m_Playback = new PlaybackBuffer();
+        private Vector3 m_DrawnPosition;
+        private Quaternion m_DrawnRotation;
         private RemoteSlimeCues m_Cues; // slimes only
         private Dictionary<SlimeEmotions.Emotion, float> m_PreviousEmotions = new Dictionary<SlimeEmotions.Emotion, float>();
 
@@ -104,11 +106,6 @@ namespace SRMultiplayer.Networking
             }
             else
             {
-                if (m_Rigidbody != null)
-                {
-                    m_Rigidbody.velocity = Vector3.zero;
-                }
-
                 DrawFromBuffer();
             }
         }
@@ -141,8 +138,18 @@ namespace SRMultiplayer.Networking
         private void DrawFromBuffer()
         {
             m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation, out _);
-            transform.position = position;
-            transform.rotation = rotation;
+            // Physics still acts on its body, so one that stands still is put back when it was moved. Otherwise it is left alone, or it could never fall asleep.
+            var place = transform;
+            if (position != m_DrawnPosition || rotation != m_DrawnRotation || (place.position - position).sqrMagnitude > 1e-6f || Quaternion.Angle(place.rotation, rotation) > 0.1f)
+            {
+                m_DrawnPosition = position;
+                m_DrawnRotation = rotation;
+                place.SetPositionAndRotation(position, rotation);
+                if (m_Rigidbody != null)
+                {
+                    m_Rigidbody.velocity = Vector3.zero;
+                }
+            }
             m_Cues?.Step(position, Time.unscaledDeltaTime);
 #if DEBUG
             Debugging.ActorProbe.Sample(this);
