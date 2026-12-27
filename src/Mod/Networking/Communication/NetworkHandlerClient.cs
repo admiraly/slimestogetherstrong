@@ -1756,12 +1756,12 @@ namespace SRMultiplayer.Networking
                                 resourceCycle.SetInitState(actorData.ProduceModel.state, actorData.ProduceModel.progressTime);
                             }
                         }
-                        if (actorData.PlortModel != null)
+                        if (actorData.PlortDestroyTime.HasValue)
                         {
                             var plortDestroy = actorObj.GetComponentInChildren<DestroyPlortAfterTime>(true);
                             if (plortDestroy != null)
                             {
-                                plortDestroy.plortModel.destroyTime = actorData.PlortModel.destroyTime;
+                                plortDestroy.plortModel.destroyTime = actorData.PlortDestroyTime.Value;
                             }
                         }
                         if (actorData.AnimalModel != null)

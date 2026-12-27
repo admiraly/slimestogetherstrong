@@ -24,7 +24,7 @@ namespace SRMultiplayer.Packets
             public SlimeModel SlimeModel;
             public ProduceModel ProduceModel;
             public AnimalModel AnimalModel;
-            public PlortModel PlortModel;
+            public double? PlortDestroyTime;
         }
         public List<ActorData> Actors { get; set; }
 
@@ -79,10 +79,10 @@ namespace SRMultiplayer.Packets
                     }
                 }
 
-                om.Write(actorData.PlortModel != null);
-                if (actorData.PlortModel != null)
+                om.Write(actorData.PlortDestroyTime.HasValue);
+                if (actorData.PlortDestroyTime.HasValue)
                 {
-                    om.Write(actorData.PlortModel.destroyTime);
+                    om.Write(actorData.PlortDestroyTime.Value);
                 }
             }
         }
@@ -140,8 +140,7 @@ namespace SRMultiplayer.Packets
                 }
                 if (im.ReadBoolean())
                 {
-                    actorData.PlortModel = new PlortModel(0, Identifiable.Id.NONE, MonomiPark.SlimeRancher.Regions.RegionRegistry.RegionSetId.HOME, new GameObject());
-                    actorData.PlortModel.destroyTime = im.ReadDouble();
+                    actorData.PlortDestroyTime = im.ReadDouble();
                 }
 
                 Actors.Add(actorData);
