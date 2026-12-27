@@ -1689,7 +1689,9 @@ namespace SRMultiplayer.Networking
 
         private static void OnPlayerLoaded(PacketPlayerLoaded packet, NetworkPlayer player)
         {
-            new PacketWorldData()
+            if (player.HasLoaded) return;
+
+            Try("send the world data", player, () => new PacketWorldData()
             {
                 Seed = SRSingleton<SceneContext>.Instance.EconomyDirector.worldModel.econSeed,
                 Prices = SRSingleton<SceneContext>.Instance.EconomyDirector.currValueMap.ToDictionary(k => (ushort)k.Key, v => v.Value),
@@ -1706,56 +1708,56 @@ namespace SRMultiplayer.Networking
                 PediaUnlocks = SRSingleton<SceneContext>.Instance.PediaDirector.pediaModel.unlocked.Select(u => (ushort)u).ToList(),
                 Mails = SRSingleton<SceneContext>.Instance.MailDirector.model.allMail,
                 LemonTrees = Globals.LemonTrees
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketWorldDecorizer()
+            Try("send the decorizer", player, () => new PacketWorldDecorizer()
             {
                 Contents = SRSingleton<SceneContext>.Instance.GameModel.decorizer.contents.ToDictionary(c => c.Key, v => v.Value),
                 Settings = SRSingleton<SceneContext>.Instance.GameModel.decorizer.settings.ToDictionary(s => s.Key, v => (ushort)v.Value.selected)
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketLandplots()
+            Try("send the land plots", player, () => new PacketLandplots()
             {
                 LandPlots = Globals.LandPlots.Values.Where(l => l.Plot.model != null).Select(l => new PacketLandplots.LandPlotData() { ID = l.Location.id, Model = l.Plot.model }).ToList()
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketGordos()
+            Try("send the gordos", player, () => new PacketGordos()
             {
                 Gordos = Globals.Gordos.Values.Where(g => g.Gordo.gordoModel != null).Select(g => new PacketGordos.GordoData() { ID = g.Gordo.id, Model = g.Gordo.gordoModel }).ToList()
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketAccessDoors()
+            Try("send the access doors", player, () => new PacketAccessDoors()
             {
                 Doors = Globals.AccessDoors.Values.Select(d => new PacketAccessDoors.AccessDoorData() { ID = d.Door.id, Model = d.Door.model }).ToList()
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketPuzzleSlots()
+            Try("send the puzzle slots", player, () => new PacketPuzzleSlots()
             {
                 PuzzleSlots = Globals.PuzzleSlots.Values.Select(p => new PacketPuzzleSlots.PuzzleSlotData() { ID = p.Slot.id, Model = p.Slot.model }).ToList()
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketWorldSwitches()
+            Try("send the switches", player, () => new PacketWorldSwitches()
             {
                 Switches = Globals.Switches.Values.Select(s => new PacketWorldSwitches.WorldSwitchData() { ID = s.Switch.id, Model = s.Switch.model }).ToList()
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketTreasurePods()
+            Try("send the treasure pods", player, () => new PacketTreasurePods()
             {
                 TreasurePods = Globals.TreasurePods.Values.Select(p => new PacketTreasurePods.TreasurePodData() { ID = p.Pod.id, Model = p.Pod.model }).ToList()
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketOasis()
+            Try("send the oases", player, () => new PacketOasis()
             {
                 Oasis = SRSingleton<SceneContext>.Instance.GameModel.AllOases().Values.Select(o => new PacketOasis.OasisData() { ID = o.gameObj.GetComponent<Oasis>().id, Model = o }).ToList()
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketExchangeOffers()
+            Try("send the exchange offers", player, () => new PacketExchangeOffers()
             {
                 pendingOfferRancherIds = SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.pendingOfferRancherIds,
                 Offers = SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers.Select(o => new PacketExchangeOffers.OfferData() { Type = (byte)o.Key, Offer = o.Value }).ToList()
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            new PacketGadgets()
+            Try("send the gadgets", player, () => new PacketGadgets()
             {
                 Gadgets = Globals.GadgetSites.Values.Where(g => g.Site.model.attached != null).Select(g => new PacketGadgets.GadgetSiteData()
                 {
@@ -1765,15 +1767,40 @@ namespace SRMultiplayer.Networking
                     yRotation = g.Site.model.attached.transform.localEulerAngles.y,
                     Model = g.Site.model.attached
                 }).ToList()
-            }.Send(player, NetDeliveryMethod.ReliableOrdered);
+            }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
-            player.Spawn();
-            player.Load();
-            player.HasLoaded = true; // from here on the guest is saved, so not before what was stored has been read
+            foreach (var netRegion in Globals.Regions.Values.Where(r => r.Owner != 0))
+            {
+                new PacketRegionOwner() { ID = netRegion.ID, Owner = netRegion.Owner }.Send(player);
+            }
+
+            Try("show the character", player, player.Spawn);
+            if (!Try("restore the position and vacpack", player, player.Load))
+            {
+                // Playing on with an empty vacpack would overwrite the stored one at the world's next save.
+                player.Connection.Disconnect("The host couldn't restore your position and vacpack. They are still stored: the host's log says what went wrong.");
+                return;
+            }
+            player.HasLoaded = true; // from here on the guest is saved
 
             packet.ID = player.ID;
             packet.SendToAll();
             Globals.LocalPlayer.AnnouncePosition();
+        }
+
+        /// <summary>Does one step of letting a guest in, and tells whether it worked. If not, the guest still gets the rest of the world.</summary>
+        private static bool Try(string step, NetworkPlayer player, Action action)
+        {
+            try
+            {
+                action();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                SRMP.Log($"Could not {step} for {player}: {ex}", "SERVER");
+                return false;
+            }
         }
         #endregion
     }

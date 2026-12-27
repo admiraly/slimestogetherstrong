@@ -160,6 +160,29 @@ namespace SRMultiplayer.Networking
             }
         }
 
+        /// <summary>
+        /// Applies each entry of the host's world on its own: one that can't be applied must not cost the guest the others.
+        /// </summary>
+        private static void ApplyEach<T>(IEnumerable<T> entries, Func<T, string> name, Action<T> apply)
+        {
+            foreach (var entry in entries)
+            {
+                Apply(name(entry), () => apply(entry));
+            }
+        }
+
+        private static void Apply(string what, Action apply)
+        {
+            try
+            {
+                apply();
+            }
+            catch (Exception ex)
+            {
+                SRMP.Log($"Could not apply the host's {what}: {ex}", "CLIENT");
+            }
+        }
+
         #region Race
         private static void OnRaceTrigger(PacketRaceTrigger packet)
         {
@@ -323,7 +346,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnOasis(PacketOasis packet)
         {
-            foreach (var oasisData in packet.Oasis)
+            ApplyEach(packet.Oasis, o => "oasis " + o.ID, oasisData =>
             {
                 if (SRSingleton<SceneContext>.Instance.GameModel.AllOases().TryGetValue(oasisData.ID, out OasisModel model))
                 {
@@ -332,7 +355,7 @@ namespace SRMultiplayer.Networking
                     model.Init();
                     model.NotifyParticipants();
                 }
-            }
+            });
         }
         #endregion
 
@@ -417,11 +440,11 @@ namespace SRMultiplayer.Networking
         {
             SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.pendingOfferRancherIds = packet.pendingOfferRancherIds;
             SRSingleton<SceneContext>.Instance.ExchangeDirector.OfferDidChange();
-            foreach (var offerData in packet.Offers)
+            ApplyEach(packet.Offers, o => "exchange offer " + o.Type, offerData =>
             {
                 SRSingleton<SceneContext>.Instance.ExchangeDirector.worldModel.currOffers[(ExchangeDirector.OfferType)offerData.Type] = offerData.Offer;
                 SRSingleton<SceneContext>.Instance.ExchangeDirector.OfferDidChange();
-            }
+            });
         }
         #endregion
 
@@ -437,7 +460,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnTreasurePods(PacketTreasurePods packet)
         {
-            foreach (var pod in packet.TreasurePods)
+            ApplyEach(packet.TreasurePods, p => "treasure pod " + p.ID, pod =>
             {
                 if (SRSingleton<SceneContext>.Instance.GameModel.AllPods().TryGetValue(pod.ID, out TreasurePodModel model))
                 {
@@ -446,7 +469,7 @@ namespace SRMultiplayer.Networking
                     model.Init();
                     model.NotifyParticipants();
                 }
-            }
+            });
         }
         #endregion
 
@@ -904,14 +927,14 @@ namespace SRMultiplayer.Networking
 
         private static void OnPuzzleSlots(PacketPuzzleSlots packet)
         {
-            foreach (var puzzleSlotData in packet.PuzzleSlots)
+            ApplyEach(packet.PuzzleSlots, p => "puzzle slot " + p.ID, puzzleSlotData =>
             {
                 if (SRSingleton<SceneContext>.Instance.GameModel.AllSlots().TryGetValue(puzzleSlotData.ID, out PuzzleSlotModel model))
                 {
                     model.filled = puzzleSlotData.Model.filled;
                     model.NotifyParticipants();
                 }
-            }
+            });
         }
         #endregion
 
@@ -942,7 +965,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnGordos(PacketGordos packet)
         {
-            foreach (var gordoData in packet.Gordos)
+            ApplyEach(packet.Gordos, g => "gordo " + g.ID, gordoData =>
             {
                 if (SRSingleton<SceneContext>.Instance.GameModel.AllGordos().TryGetValue(gordoData.ID, out GordoModel model))
                 {
@@ -952,7 +975,7 @@ namespace SRMultiplayer.Networking
                     model.Init();
                     model.NotifyParticipants();
                 }
-            }
+            });
         }
         #endregion
 
@@ -982,7 +1005,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnAccessDoors(PacketAccessDoors packet)
         {
-            foreach (var doorData in packet.Doors)
+            ApplyEach(packet.Doors, d => "door " + d.ID, doorData =>
             {
                 if (SRSingleton<SceneContext>.Instance.GameModel.AllDoors().TryGetValue(doorData.ID, out AccessDoorModel model))
                 {
@@ -993,7 +1016,7 @@ namespace SRMultiplayer.Networking
                         model.NotifyParticipants();
                     }
                 }
-            }
+            });
         }
         #endregion
 
@@ -1109,7 +1132,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnWorldSwitches(PacketWorldSwitches packet)
         {
-            foreach (var switchData in packet.Switches)
+            ApplyEach(packet.Switches, w => "switch " + w.ID, switchData =>
             {
                 if (SRSingleton<SceneContext>.Instance.GameModel.AllSwitches().TryGetValue(switchData.ID, out MasterSwitchModel model))
                 {
@@ -1117,7 +1140,7 @@ namespace SRMultiplayer.Networking
                     model.NotifyParticipants();
                     model.gameObj.GetComponent<WorldStateMasterSwitch>().firstUpdate = true;
                 }
-            }
+            });
         }
 
         private static void OnWorldSelectPalette(PacketWorldSelectPalette packet)
@@ -1185,10 +1208,10 @@ namespace SRMultiplayer.Networking
             SRSingleton<SceneContext>.Instance.GameModel.player.SetCurrency(packet.Currency);
             SRSingleton<SceneContext>.Instance.TimeDirector.worldModel.worldTime = packet.WorldTime;
             SRSingleton<SceneContext>.Instance.GameModel.player.SetUnlockedZoneMaps(packet.MapUnlocks.Select(m => (ZoneDirector.Zone)m).ToList());
-            foreach (var progress in packet.Progress)
+            ApplyEach(packet.Progress, p => "progress " + p.Key, progress =>
             {
                 SRSingleton<SceneContext>.Instance.ProgressDirector.SetProgress((ProgressDirector.ProgressType)progress.Key, progress.Value);
-            }
+            });
             SRSingleton<SceneContext>.Instance.GadgetDirector.model.blueprints = packet.GadgetsModel.blueprints;
             SRSingleton<SceneContext>.Instance.GadgetDirector.model.blueprintLockData = packet.GadgetsModel.blueprintLockData;
             SRSingleton<SceneContext>.Instance.GadgetDirector.model.availBlueprints = packet.GadgetsModel.availBlueprints;
@@ -1196,10 +1219,10 @@ namespace SRMultiplayer.Networking
             SRSingleton<SceneContext>.Instance.GadgetDirector.model.gadgets = packet.GadgetsModel.gadgets;
             SRSingleton<SceneContext>.Instance.GadgetDirector.model.craftMatCounts = packet.GadgetsModel.craftMatCounts;
             SRSingleton<SceneContext>.Instance.GadgetDirector.model.placedGadgetCounts = packet.GadgetsModel.placedGadgetCounts;
-            foreach (var pal in packet.Palette)
+            ApplyEach(packet.Palette, p => "palette " + p.Key, pal =>
             {
                 SRSingleton<SceneContext>.Instance.GameModel.GetRanchModel().SelectPalette((RanchDirector.PaletteType)pal.Key, (RanchDirector.Palette)pal.Value);
-            }
+            });
             foreach (var upgrade in packet.AvailUpgrades.Select(u => (PlayerState.Upgrade)u))
             {
                 if (!SRSingleton<SceneContext>.Instance.PlayerState.model.availUpgrades.Contains(upgrade))
@@ -1208,35 +1231,35 @@ namespace SRMultiplayer.Networking
                 }
                 SRSingleton<SceneContext>.Instance.PlayerState.model.upgradeLocks.Remove(upgrade);
             }
-            SRSingleton<SceneContext>.Instance.PlayerState.model.SetUpgrades(packet.Upgrades.Select(u => (PlayerState.Upgrade)u).ToList());
-            SRSingleton<SceneContext>.Instance.PediaDirector.Unlock(packet.PediaUnlocks.Select(u => (PediaDirector.Id)u).ToArray());
+            Apply("upgrades", () => SRSingleton<SceneContext>.Instance.PlayerState.model.SetUpgrades(packet.Upgrades.Select(u => (PlayerState.Upgrade)u).ToList()));
+            Apply("pedia", () => SRSingleton<SceneContext>.Instance.PediaDirector.Unlock(packet.PediaUnlocks.Select(u => (PediaDirector.Id)u).ToArray()));
 
             SRSingleton<SceneContext>.Instance.EconomyDirector.worldModel.econSeed = packet.Seed;
-            foreach (var data in packet.Prices)
+            ApplyEach(packet.Prices, d => "price " + d.Key, data =>
             {
                 SRSingleton<SceneContext>.Instance.EconomyDirector.currValueMap[(Identifiable.Id)data.Key].currValue = data.Value.currValue;
                 SRSingleton<SceneContext>.Instance.EconomyDirector.currValueMap[(Identifiable.Id)data.Key].prevValue = data.Value.prevValue;
-            }
+            });
             foreach (var data in packet.Saturation)
             {
                 SRSingleton<SceneContext>.Instance.EconomyDirector.worldModel.marketSaturation[(Identifiable.Id)data.Key] = data.Value;
             }
-            SRSingleton<SceneContext>.Instance.EconomyDirector.didUpdateDelegate?.Invoke();
+            Apply("market display", () => SRSingleton<SceneContext>.Instance.EconomyDirector.didUpdateDelegate?.Invoke());
 
             SRSingleton<SceneContext>.Instance.MailDirector.model.Reset();
-            foreach (var mail in packet.Mails)
+            ApplyEach(packet.Mails, m => "mail " + m.key, mail =>
             {
                 SRSingleton<SceneContext>.Instance.MailDirector.model.AddMail(mail);
-            }
-            SRSingleton<SceneContext>.Instance.MailDirector.model.MailListChanged();
+            });
+            Apply("mail list", () => SRSingleton<SceneContext>.Instance.MailDirector.model.MailListChanged());
 
-            foreach (var mapDataEntry in Resources.FindObjectsOfTypeAll<MapDataEntry>())
+            ApplyEach(Resources.FindObjectsOfTypeAll<MapDataEntry>(), m => "map " + m, mapDataEntry =>
             {
                 if (mapDataEntry != null && mapDataEntry.hologram != null && mapDataEntry.collider != null && mapDataEntry.activeFx != null)
                 {
                     mapDataEntry.UpdateHologramState();
                 }
-            }
+            });
 
             var phaseSiteDirector = GameObject.FindObjectOfType<PhaseSiteDirector>();
             if (phaseSiteDirector != null)
@@ -1508,7 +1531,7 @@ namespace SRMultiplayer.Networking
 
         private static void OnLandPlots(PacketLandplots packet)
         {
-            foreach (var plotData in packet.LandPlots)
+            ApplyEach(packet.LandPlots, l => "land plot " + l.ID, plotData =>
             {
                 if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(plotData.ID, out LandPlotModel model))
                 {
@@ -1547,7 +1570,7 @@ namespace SRMultiplayer.Networking
                         model.NotifyParticipants();
                     }
                 }
-            }
+            });
         }
         #endregion
 
