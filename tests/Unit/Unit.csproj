@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The parts of the mod that need neither the game nor Unity, compiled from the same source files. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>annotations</Nullable>
+    <IsPackable>false</IsPackable>
+    <!-- Asserts stay off even in Debug test runs: what matters is what players' Release builds do. -->
+    <DefineConstants>__CONSTRAINED__</DefineConstants>
+    <DisableImplicitConfigurationDefines>true</DisableImplicitConfigurationDefines>
+    <NoWarn>SYSLIB0021;SYSLIB0023;CA2022;CS3021;CS0114;CS0618;SYSLIB0014;CS0414;CS0168;CS0649;CS0169;CS0219</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Mod/Lidgren.Network/**/*.cs" Exclude="../../src/Mod/Lidgren.Network/Platform/PlatformUnityExtras.cs" LinkBase="Lidgren" />
+    <Compile Include="../../src/Mod/Networking/JoinCode.cs;../../src/Mod/Networking/JoinRequest.cs;../../src/Mod/Utils/SafeFile.cs;../../src/Mod/Utils/PrivateNetwork.cs" LinkBase="Mod" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+</Project>
