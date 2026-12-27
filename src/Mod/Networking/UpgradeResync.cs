@@ -1,5 +1,6 @@
 using SRMultiplayer.Packets;
 using System;
+using System.Collections;
 using System.Linq;
 using UnityEngine;
 
@@ -34,7 +35,7 @@ namespace SRMultiplayer.Networking
 
             float now = Time.realtimeSinceStartup;
             if (now >= m_NextPlayer) { m_NextPlayer = now + PlayerInterval; SendPlayerUpgrades(); }
-            if (now >= m_NextPlot) { m_NextPlot = now + PlotInterval; SendPlotUpgrades(); }
+            if (now >= m_NextPlot) { m_NextPlot = now + PlotInterval; StartCoroutine(SendPlotUpgrades()); }
         }
 
         public static void SendPlayerUpgrades()
@@ -51,20 +52,20 @@ namespace SRMultiplayer.Networking
             catch (Exception e) { SRMP.Log("Upgrade resync failed: " + e.Message); }
         }
 
-        public static void SendPlotUpgrades()
+        // One plot per frame: a grown ranch has more upgrades than Lidgren's window has room for, and everything else would wait behind them.
+        private static IEnumerator SendPlotUpgrades()
         {
-            try
+            int n = 0;
+            foreach (var kv in SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().ToList())
             {
-                int n = 0;
-                foreach (var kv in SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().ToList())
-                    foreach (var upgrade in kv.Value.upgrades.ToList())
-                    {
-                        new PacketLandPlotUpgrade() { ID = kv.Key, Upgrade = (byte)upgrade }.Send();
-                        n++;
-                    }
-                SRMP.Log($"Plot upgrade resync: sent {n}");
+                foreach (var upgrade in kv.Value.upgrades.ToList())
+                {
+                    new PacketLandPlotUpgrade() { ID = kv.Key, Upgrade = (byte)upgrade }.Send();
+                    n++;
+                }
+                yield return null;
             }
-            catch (Exception e) { SRMP.Log("Plot upgrade resync failed: " + e.Message); }
+            SRMP.Log($"Plot upgrade resync: sent {n}");
         }
     }
 }
