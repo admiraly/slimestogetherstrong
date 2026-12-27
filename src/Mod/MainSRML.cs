@@ -37,6 +37,7 @@ namespace SRMultiplayer
             if (LaunchOptions.ShowConsole && Application.platform == RuntimePlatform.WindowsPlayer)
                 m_GameObject.AddComponent<SRMPConsole>();
             m_GameObject.AddComponent<UpgradeResync>();
+            m_GameObject.AddComponent<ActorPositionSender>();
             m_GameObject.AddComponent<LaunchOptions>();
             m_GameObject.AddComponent<AutoTest>(); // test harness: only active with -srmp-* options
             GameObject.DontDestroyOnLoad(m_GameObject);

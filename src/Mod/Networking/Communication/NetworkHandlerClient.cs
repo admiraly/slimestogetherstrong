@@ -47,7 +47,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.ActorSpawn: OnActorSpawn(new PacketActorSpawn(im)); break;
                 case PacketType.ActorDestroy: OnActorDestroy(new PacketActorDestroy(im)); break;
                 case PacketType.ActorOwner: OnActorOwner(new PacketActorOwner(im)); break;
-                case PacketType.ActorPosition: OnActorPosition(new PacketActorPosition(im)); break;
+                case PacketType.ActorPosition: OnActorPositions(new PacketActorPositions(im)); break;
                 case PacketType.ActorResourceAttach: OnActorResourceAttach(new PacketActorResourceAttach(im)); break;
                 case PacketType.ActorResourceState: OnActorResourceState(new PacketActorResourceState(im)); break;
                 case PacketType.ActorReproduceTime: OnActorReproduceTime(new PacketActorReproduceTime(im)); break;
@@ -1684,11 +1684,14 @@ namespace SRMultiplayer.Networking
             }
         }
 
-        private static void OnActorPosition(PacketActorPosition packet)
+        private static void OnActorPositions(PacketActorPositions packet)
         {
-            if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
+            foreach (var pose in packet.Poses)
             {
-                netActor.AddSample(packet.SendTime, packet.Owner, packet.Position, packet.Rotation);
+                if (Globals.Actors.TryGetValue(pose.ID, out NetworkActor netActor))
+                {
+                    netActor.AddSample(packet.SendTime, packet.Owner, pose.Position, pose.Rotation);
+                }
             }
         }
 

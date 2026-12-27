@@ -40,7 +40,7 @@ namespace SRMultiplayer.Networking
                 //Actors
                 case PacketType.ActorSpawn: OnActorSpawn(new PacketActorSpawn(im), player); break;
                 case PacketType.ActorDestroy: OnActorDestroy(new PacketActorDestroy(im), player); break;
-                case PacketType.ActorPosition: OnActorPosition(new PacketActorPosition(im), player); break;
+                case PacketType.ActorPosition: OnActorPositions(new PacketActorPositions(im), player); break;
                 case PacketType.ActorOwner: OnActorOwner(new PacketActorOwner(im), player); break;
                 case PacketType.ActorResourceAttach: OnActorResourceAttach(new PacketActorResourceAttach(im), player); break;
                 case PacketType.ActorResourceState: OnActorResourceState(new PacketActorResourceState(im), player); break;
@@ -1468,16 +1468,23 @@ namespace SRMultiplayer.Networking
             }
         }
 
-        private static void OnActorPosition(PacketActorPosition packet, NetworkPlayer player)
+        private static void OnActorPositions(PacketActorPositions packet, NetworkPlayer player)
         {
-            if (Globals.Actors.TryGetValue(packet.ID, out NetworkActor netActor))
+            for (int i = packet.Poses.Count - 1; i >= 0; i--)
             {
-                if (netActor.Owner == player.ID)
+                var pose = packet.Poses[i];
+                if (Globals.Actors.TryGetValue(pose.ID, out NetworkActor netActor) && netActor.Owner == player.ID)
                 {
-                    netActor.AddSample(packet.SendTime, packet.Owner, packet.Position, packet.Rotation);
-
-                    packet.SendToAllExcept(player, NetDeliveryMethod.Unreliable);
+                    netActor.AddSample(packet.SendTime, packet.Owner, pose.Position, pose.Rotation);
                 }
+                else
+                {
+                    packet.Poses.RemoveAt(i);
+                }
+            }
+            if (packet.Poses.Count > 0)
+            {
+                packet.SendToAllExcept(player, packet.Delivery);
             }
         }
 

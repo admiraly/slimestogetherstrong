@@ -75,6 +75,7 @@ namespace SRMultiplayer.Debugging
             m_Packets++;
             m_TotalPackets++;
             var from = im.SenderConnection;
+            if (im.DeliveryMethod != NetDeliveryMethod.Unreliable) return; // numbered separately
             if (m_NewestSequence.TryGetValue(from, out int newest) && NetUtility.RelativeSequenceNumber(im.m_sequenceNumber, newest) < 0)
             {
                 m_OutOfOrder++;

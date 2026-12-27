@@ -23,9 +23,11 @@ namespace SRMultiplayer.Networking
 
         private Rigidbody m_Rigidbody;
         private RegionMember m_RegionMember;
-        private float m_MovementUpdateTimer;
+        private const int RoundsToRest = 3; // this long within the sending threshold and it has stopped
         private Vector3 m_LastSentPosition;
         private Quaternion m_LastSentRotation;
+        private int m_StillRounds;
+        private bool m_SentAtRest;
         private readonly PlaybackBuffer m_Playback = new PlaybackBuffer();
         private RemoteSlimeCues m_Cues; // slimes only
         private Dictionary<SlimeEmotions.Emotion, float> m_PreviousEmotions = new Dictionary<SlimeEmotions.Emotion, float>();
@@ -51,8 +53,6 @@ namespace SRMultiplayer.Networking
             m_PreviousEmotions.Add(SlimeEmotions.Emotion.AGITATION, 0);
             m_PreviousEmotions.Add(SlimeEmotions.Emotion.FEAR, 0);
             m_PreviousEmotions.Add(SlimeEmotions.Emotion.HUNGER, 0);
-
-            m_MovementUpdateTimer = UnityEngine.Random.Range(0f, PlaybackBuffer.SendInterval); // so actors don't all send in the same frame
         }
 
         private void OnEnable()
@@ -76,23 +76,11 @@ namespace SRMultiplayer.Networking
         {
             if (IsLocal)
             {
-                m_MovementUpdateTimer -= Time.deltaTime;
-                if (m_MovementUpdateTimer <= 0)
+                if (ActorPositionSender.Due)
                 {
-                    m_MovementUpdateTimer = Mathf.Max(m_MovementUpdateTimer + PlaybackBuffer.SendInterval, 0f); // keeps step instead of resetting; a hitch doesn't queue up sends
-                    if (Vector3.Distance(m_LastSentPosition, transform.position) > 0.1f || Vector3.Distance(m_LastSentRotation.eulerAngles, transform.eulerAngles) > 0.1f)
+                    if (ActorPositionSender.IsTurnOf(ID, m_RegionMember))
                     {
-                        m_LastSentPosition = transform.position;
-                        m_LastSentRotation = transform.rotation;
-
-                        new PacketActorPosition()
-                        {
-                            ID = ID,
-                            Owner = Owner,
-                            SendTime = PlaybackBuffer.OwnerNow,
-                            Position = transform.position,
-                            Rotation = transform.rotation
-                        }.Send(Lidgren.Network.NetDeliveryMethod.Unreliable);
+                        SendPose();
                     }
 
                     if (SlimeEat != null &&
@@ -125,6 +113,31 @@ namespace SRMultiplayer.Networking
             }
         }
 
+        // Small movements aren't sent, and a moving pose may get lost. So once it stops, its exact pose follows in a message that can't.
+        private void SendPose()
+        {
+            var position = transform.position;
+            var rotation = transform.rotation;
+            var moved = Vector3.Distance(m_LastSentPosition, position);
+            if (moved > 0.1f || Quaternion.Angle(m_LastSentRotation, rotation) > 1f)
+            {
+                m_StillRounds = 0;
+                m_SentAtRest = false;
+            }
+            else if ((m_SentAtRest && moved < 0.01f) || ++m_StillRounds < RoundsToRest)
+            {
+                return;
+            }
+            else
+            {
+                m_StillRounds = 0;
+                m_SentAtRest = true;
+            }
+            m_LastSentPosition = position;
+            m_LastSentRotation = rotation;
+            ActorPositionSender.Add(ID, position, rotation, m_SentAtRest);
+        }
+
         private void DrawFromBuffer()
         {
             m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation, out _);
@@ -142,6 +155,8 @@ namespace SRMultiplayer.Networking
             m_Cues?.Restart();
             m_LastSentPosition = position;
             m_LastSentRotation = rotation;
+            m_StillRounds = 0;
+            m_SentAtRest = false;
         }
 
         /// <summary>Puts the actor at this pose at once (spawn, region snapshot) and restarts playback from it.</summary>
