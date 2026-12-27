@@ -2,18 +2,19 @@
 # A test sources this, starts the games, checks things with await and same, and ends with finish.
 #   STS_GAME   a copy of the game with SRML and a Debug build of the mod installed
 #   STS_SAVES  a folder with a copy of a save to host; it is copied again, never written to
-#   STS_PORT   the UDP port to play on
+#   STS_PORT   the UDP port to play on; runs at the same time each need their own port and their own copy of the game
+#   STS_RUNS   how many runs may go on at once (about 3 processor cores and 4 GB of memory each)
 set -uo pipefail
 DEV=${STS_DEV:-$HOME/.local/share/slimestogetherstrong-dev}
-GAME=${STS_GAME:-$DEV/game}; PORT=${STS_PORT:-16500}; SAVES=${STS_SAVES:-$DEV/saves}; RUN=$(mktemp -d "$DEV/run-XXXXXX")
+GAME=${STS_GAME:-$DEV/game}; PORT=${STS_PORT:-16500}; RUNS=${STS_RUNS:-3}; SAVES=${STS_SAVES:-$DEV/saves}; RUN=$(mktemp -d "$DEV/run-XXXXXX")
 CODE=ABCDEFGH GUEST_ID=5757ac1e-0000-4000-8000-000000000001
 pids=(); fails=0
 # Batch mode still plays sound, so keep the test games away from the real sound server and give ALSA a silent device.
 printf 'pcm.!default { type null }\nctl.!default { type null }\n' >"$RUN/silent.conf"
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; echo "logs: $RUN"; }
 trap cleanup EXIT
-# One run at a time: more would slow the games down until the tests time out.
-exec 9>"$DEV/running"; flock 9
+# A few runs at a time: more would slow the games down until the tests time out.
+until for i in $(seq "$RUNS"); do exec 9>"$DEV/running-$i"; flock -n 9 && break; done; do sleep 1; done
 SECONDS=0
 
 start() { # name, options...
