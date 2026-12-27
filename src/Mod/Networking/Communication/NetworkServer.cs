@@ -109,7 +109,7 @@ namespace SRMultiplayer.Networking
                 NetPeerConfiguration config = new NetPeerConfiguration(Globals.NetworkAppId);
                 config.Port = p;
                 config.MaximumConnections = MaxGuests;
-                config.EnableUPnP = UPnPEnabled && !AutoTest.Active; // tests must never open a port on a real router
+                config.EnableUPnP = UPnPEnabled && (!AutoTest.Active || AutoTest.UPnP); // tests must never open a port on a real router
                 config.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
                 config.EnableMessageType(NetIncomingMessageType.DiscoveryRequest);
                 config.SuppressUnreliableUnorderedAcks = true; // nothing waits for them, and a full window would drop positions before they are sent; both sides must agree

@@ -20,6 +20,12 @@ One of you hosts, the others join. The world and its save stay on the host's PC.
 2. The host clicks *Host this game* and sends the others their public IP address and the **join code** shown there.
 3. The others type both once. The game remembers them.
 
+If the host's PC has a firewall of its own, it must let UDP port 16500 in. Otherwise it blocks the others, and also the
+router's answer when the mod asks it to open the port. For the usual ones:
+
+- ufw (Ubuntu, Mint): `sudo ufw allow 16500/udp`
+- firewalld (Fedora, openSUSE): `sudo firewall-cmd --permanent --add-port=16500/udp`, then `sudo firewall-cmd --reload`
+
 The join code keeps strangers out: without it the host refuses the connection. It stays the same every time you host.
 
 **If the host can't open a port** (common on Starlink, mobile internet and shared IPv4 addresses), let someone who can
@@ -60,6 +66,7 @@ To go back to one:
 | `tests/rest.sh` | Whether things that come to rest during a connection dropout end up at the same place for both players; `tests/badnet.py` is the bad connection |
 | `tests/rewards.sh` | Whether rewards and world events happen once for the whole party, also when both players trigger them in the same moment |
 | `tests/lost.sh` | The host or the guest is gone at the worst moment: while the guest loads, right after, and with an item on its way out of a silo |
+| `tests/upnp.sh` | Whether the mod gets a router to open the port and to close it again; `tests/router.py` is the router |
 | `tests/Unit` | Tests that don't need the game: `dotnet test tests/Unit` |
 
 ## Building

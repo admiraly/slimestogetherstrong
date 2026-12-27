@@ -427,7 +427,7 @@ namespace SRMultiplayer
                 default:
                     Text(server.PortMapping == PortMapper.MappingStatus.Off
                         ? $"UPnP is off. For friends over the internet, forward UDP port {port} on your router to this PC, or use a VPN like Tailscale."
-                        : $"Your router didn't open the port. For friends over the internet, forward UDP port {port} on your router to this PC, or use a VPN like Tailscale.");
+                        : $"Your router didn't open the port. If this PC has a firewall, let UDP port {port} in and host again. Otherwise, for friends over the internet, forward that port on your router to this PC, or use a VPN like Tailscale.");
                     Button("Playing over the internet (help)", () => Application.OpenURL(NativeMultiplayerMenu.InternetPlayHelp));
                     break;
             }

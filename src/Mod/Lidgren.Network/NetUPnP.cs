@@ -45,6 +45,7 @@ namespace Lidgren.Network
 		private ManualResetEvent m_discoveryComplete = new ManualResetEvent(false);
 
 		internal double m_discoveryResponseDeadline;
+		private double m_nextSearch;
 
 		private UPnPStatus m_status;
 
@@ -62,36 +63,57 @@ namespace Lidgren.Network
 			m_discoveryResponseDeadline = double.MinValue;
 		}
 
-		internal void Discover(NetPeer peer)
+		// Only sets it going: the network thread does the sending
+		internal void Discover()
 		{
-			string str =
-"M-SEARCH * HTTP/1.1\r\n" +
-"HOST: 239.255.255.250:1900\r\n" +
-"ST:upnp:rootdevice\r\n" +
-"MAN:\"ssdp:discover\"\r\n" +
-"MX:3\r\n\r\n";
-
+			m_peer.LogDebug("Attempting UPnP discovery");
 			m_discoveryResponseDeadline = NetTime.Now + 6.0; // arbitrarily chosen number, router gets 6 seconds to respond
 			m_status = UPnPStatus.Discovering;
+		}
 
-			byte[] arr = System.Text.Encoding.UTF8.GetBytes(str);
+		// To the group UPnP devices listen to, and as a broadcast for the odd router that only hears those. Only routers are asked, not every device.
+		private void Search()
+		{
+			byte[] arr = System.Text.Encoding.UTF8.GetBytes(
+				"M-SEARCH * HTTP/1.1\r\n" +
+				"HOST: 239.255.255.250:1900\r\n" +
+				"MAN: \"ssdp:discover\"\r\n" +
+				"MX: 2\r\n" +
+				"ST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n\r\n");
 
-			m_peer.LogDebug("Attempting UPnP discovery");
-			peer.Socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Broadcast, true);
-			peer.RawSend(arr, 0, arr.Length, new NetEndPoint(NetUtility.GetBroadcastAddress(), 1900));
-			peer.Socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Broadcast, false);
+			m_peer.RawSend(arr, 0, arr.Length, new NetEndPoint(new IPAddress(new byte[] { 239, 255, 255, 250 }), 1900));
+			m_peer.Socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Broadcast, true);
+			m_peer.RawSend(arr, 0, arr.Length, new NetEndPoint(NetUtility.GetBroadcastAddress() ?? IPAddress.Broadcast, 1900));
+			m_peer.Socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Broadcast, false);
 		}
 
 	    internal void CheckForDiscoveryTimeout()
 	    {
-	        if ((m_status != UPnPStatus.Discovering) || (NetTime.Now < m_discoveryResponseDeadline))
+	        if (m_status != UPnPStatus.Discovering)
                 return;
+	        if (NetTime.Now < m_discoveryResponseDeadline)
+	        {
+	            if (NetTime.Now < m_nextSearch)
+	                return;
+	            m_nextSearch = NetTime.Now + 2.0; // messages can get lost
+	            try
+	            {
+	                Search();
+	            }
+	            catch (Exception ex)
+	            {
+	                m_peer.LogWarning("UPnP search failed: " + ex.Message);
+	            }
+	            return;
+	        }
 	        m_peer.LogDebug("UPnP discovery timed out");
 	        m_status = UPnPStatus.NotAvailable;
 	    }
 
 		internal void ExtractServiceUrl(string resp, IPAddress sender)
 		{
+			if (m_status == UPnPStatus.Available) // it answers every search
+				return;
 #if !DEBUG
 			try
 			{

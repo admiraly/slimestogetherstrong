@@ -457,7 +457,7 @@ namespace Lidgren.Network
 			{
 				// is this an UPnP response?
 				string resp = System.Text.Encoding.UTF8.GetString(m_receiveBuffer, 0, bytesReceived);
-				if (resp.Contains("upnp:rootdevice") || resp.Contains("UPnP/1.0"))
+				if (resp.Contains("InternetGatewayDevice"))
 				{
 					try
 					{

@@ -31,6 +31,9 @@ namespace SRMultiplayer
 
         public static bool Active { get; private set; }
 
+        /// <summary>Test builds only: ask the router to open the port in this run, for a test that has its own router (-srmp-upnp).</summary>
+        public static bool UPnP { get; private set; }
+
         /// <summary>The join code for this run, or null to use the stored one.</summary>
         public static string HostCode { get; private set; }
 
@@ -81,6 +84,7 @@ namespace SRMultiplayer
 #if DEBUG
             var protocol = Arg(args, "-srmp-protocol");
             if (protocol != null) Globals.ProtocolNumber = int.Parse(protocol);
+            UPnP = args.Contains("-srmp-upnp");
 #endif
             m_HostPort = Arg(args, "-srmp-host");
             m_Save = Arg(args, "-srmp-save");

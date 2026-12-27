@@ -164,7 +164,7 @@ namespace Lidgren.Network
 
 			// send upnp discovery
 			if (m_upnp != null)
-				m_upnp.Discover(this);
+				m_upnp.Discover();
 
 			// allow some time for network thread to start up in case they call Connect() or UPnP calls immediately
 			NetUtility.Sleep(50);
