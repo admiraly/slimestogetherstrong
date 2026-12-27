@@ -58,6 +58,8 @@ namespace SRMultiplayer.Networking
 #if DEBUG
             if (AutoTest.Active) SRMP.Log($"apply {type} count={packet.Count} on #{packet.ID}", "ACTORFX");
 #endif
+            // Asleep here, where nobody sees it: most effects can't even start. The other two last until it wakes.
+            if (!netActor.gameObject.activeInHierarchy && type != PacketActorFX.FXType.SeekingFood && type != PacketActorFX.FXType.Stealth) return;
 
             if (type == PacketActorFX.FXType.FaceTrigger)
             {
