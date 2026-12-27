@@ -130,7 +130,7 @@ namespace SRMultiplayer.Debugging
             foreach (var kv in m_Players.ToList())
             {
                 if (kv.Key == null) continue;
-                var drawn = new PlayerDrawn { Position = kv.Key.transform.position, Yaw = kv.Key.transform.eulerAngles.y, Aim = kv.Key.GetWeaponLocation() };
+                var drawn = new PlayerDrawn { Position = kv.Key.transform.position, Yaw = kv.Key.transform.eulerAngles.y, Aim = kv.Key.AimForTests };
                 var moved = drawn.Position - kv.Value.Position;
                 m_MaxPlayerSpeed = Mathf.Max(m_MaxPlayerSpeed, new Vector2(moved.x, moved.z).magnitude / Time.unscaledDeltaTime);
                 m_MaxYawRate = Mathf.Max(m_MaxYawRate, Mathf.Abs(Mathf.DeltaAngle(kv.Value.Yaw, drawn.Yaw)) / Time.unscaledDeltaTime);
@@ -171,7 +171,7 @@ namespace SRMultiplayer.Debugging
             foreach (var added in turrets.Except(m_DrawnTurrets.Keys)) m_DrawnTurrets[added] = added.rotation;
             var others = Globals.Players.Values.Where(p => !p.IsLocal && p.PlayerObj != null).ToList();
             foreach (var gone in m_Players.Keys.Except(others).ToList()) m_Players.Remove(gone);
-            foreach (var added in others.Except(m_Players.Keys)) m_Players[added] = new PlayerDrawn { Position = added.transform.position, Yaw = added.transform.eulerAngles.y, Aim = added.GetWeaponLocation() };
+            foreach (var added in others.Except(m_Players.Keys)) m_Players[added] = new PlayerDrawn { Position = added.transform.position, Yaw = added.transform.eulerAngles.y, Aim = added.AimForTests };
         }
 
         private static void Log()

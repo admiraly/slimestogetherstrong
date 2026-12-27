@@ -2074,9 +2074,6 @@ namespace SRMultiplayer.Networking
                     case PacketPlayerFX.FXType.Airburst:
                         player.Airburst();
                         break;
-                    case PacketPlayerFX.FXType.DestroyOnVac:
-
-                        break;
                     case PacketPlayerFX.FXType.JetpackAudio:
                         player.SetJetpackAudio(packet.Enable);
                         break;
@@ -2131,10 +2128,7 @@ namespace SRMultiplayer.Networking
             {
                 if (packet.OnLoad)
                 {
-                    var weapon = SRSingleton<SceneContext>.Instance.player.GetComponentInChildren<WeaponVacuum>().transform;
-                    var euler = weapon.eulerAngles;
-                    euler.x = packet.WeaponY;
-                    weapon.eulerAngles = euler;
+                    SRSingleton<SceneContext>.Instance.player.GetComponentInChildren<vp_FPCamera>().SetRotation(new Vector2(Mathf.DeltaAngle(0, packet.WeaponY), packet.Rotation));
                     SRMP.Log("Player is being placed where the host's save left them", "CLIENT");
                 }
                 else

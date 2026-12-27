@@ -62,12 +62,12 @@ namespace SRMultiplayer.Networking
         private float m_MovementUpdateTimer;
         private Vector3 m_ActualPosition; // where we render
         private float m_ActualRotation;
+        private vp_FPCamera m_View;
         private float m_ActualWeaponY;
         private readonly PlaybackBuffer m_Playback = new PlaybackBuffer(); // other players' characters are drawn from this
-        private float m_NewestWeaponAngle; // the vacpack pitch in degrees, as last reported
+        private float m_NewestWeaponAngle; // how far down the player looks in degrees, as last reported
         private bool m_PoseKnown; // from the player itself or its stored file
         private Animator m_Animator;
-        private GameObject m_Camera;
         private SECTR_PointSource m_VacAudio;
         private SECTR_PointSource m_JetpackAudio;
         private SECTR_AudioCue m_VacStartCue;
@@ -90,7 +90,6 @@ namespace SRMultiplayer.Networking
         public GameObject ShootFX;
         public GameObject CaptureFX;
         public GameObject CaptureFailedFX;
-        public GameObject DestroyOnVacFX;
         public Transform VacTransform;
         public List<NetworkRegion> Regions = new List<NetworkRegion>();
         public float airBurstRadius;
@@ -107,11 +106,11 @@ namespace SRMultiplayer.Networking
                 {
                     if (Vector3.Distance(m_ActualPosition, SRSingleton<SceneContext>.Instance.Player.transform.position) > 0.1f || 
                         !Utils.CloseEnoughForMe(m_ActualRotation, SRSingleton<SceneContext>.Instance.Player.transform.eulerAngles.y, 0.1f) ||
-                        !Utils.CloseEnoughForMe(m_ActualWeaponY, m_WeaponVacuum.transform.eulerAngles.x, 0.1f))
+                        !Utils.CloseEnoughForMe(m_ActualWeaponY, m_View.Pitch, 0.1f)) // not the vacpack's own angle: it sways while the player stands still
                     {
                         m_ActualPosition = SRSingleton<SceneContext>.Instance.Player.transform.position;
                         m_ActualRotation = SRSingleton<SceneContext>.Instance.Player.transform.eulerAngles.y;
-                        m_ActualWeaponY = m_WeaponVacuum.transform.eulerAngles.x;
+                        m_ActualWeaponY = m_View.Pitch;
 
                         m_MovementUpdateTimer = 0.1f;
                         new PacketPlayerPosition()
@@ -120,7 +119,7 @@ namespace SRMultiplayer.Networking
                             Position = SRSingleton<SceneContext>.Instance.Player.transform.position,
                             Rotation = SRSingleton<SceneContext>.Instance.Player.transform.eulerAngles.y,
                             RegionSet = (byte)SRSingleton<SceneContext>.Instance.PlayerState.model.currRegionSetId,
-                            WeaponY = m_WeaponVacuum.transform.eulerAngles.x,
+                            WeaponY = m_ActualWeaponY,
                             SendTime = PlaybackBuffer.OwnerNow
                         }.Send(NetDeliveryMethod.ReliableSequenced, ID); // the last position always arrives, older ones never hold anything up; every player has a channel
                     }
@@ -148,10 +147,11 @@ namespace SRMultiplayer.Networking
             }
         }
 
-        public float GetWeaponLocation()
-        {
-            return m_ActualWeaponY;
-        } 
+#if DEBUG
+        internal float AimForTests => m_ActualWeaponY;
+        internal bool VacHeardForTests => m_VacAudioActive;
+        internal double BehindForTests => m_Playback.BehindForTests;
+#endif
 
         private void OnAnimatorIK()
         {
@@ -216,6 +216,7 @@ namespace SRMultiplayer.Networking
             StartCoroutine(SetupAnimator());
 
             m_WeaponVacuum = SRSingleton<SceneContext>.Instance.player.GetComponentInChildren<WeaponVacuum>();
+            m_View = SRSingleton<SceneContext>.Instance.player.GetComponentInChildren<vp_FPCamera>();
 
             if (!IsLocal)
             {
@@ -248,7 +249,6 @@ namespace SRMultiplayer.Networking
                 AirBurstFX = m_WeaponVacuum.airBurstFX;
                 CaptureFailedFX = m_WeaponVacuum.captureFailedFX;
                 CaptureFX = m_WeaponVacuum.captureFX;
-                DestroyOnVacFX = m_WeaponVacuum.destroyOnVacFX;
                 ShootFX = m_WeaponVacuum.shootFX;
                 VacFX = GameObject.Instantiate(m_WeaponVacuum.vacFX, VacTransform, false);
                 VacFX.transform.localScale = new Vector3(.05f, .05f, .05f);
@@ -298,14 +298,6 @@ namespace SRMultiplayer.Networking
                     collider.enabled = false;
                 }
 
-                var cameraObj = new GameObject("Camera");
-                cameraObj.transform.SetParent(PlayerObj.transform);
-                cameraObj.transform.localPosition = new Vector3(0, 3, -4);
-                cameraObj.transform.localEulerAngles = new Vector3(20, 0, 0);
-                cameraObj.AddComponent<Camera>();
-                cameraObj.SetActive(false);
-
-                m_Camera = cameraObj;
             }
 
             PlayerObj.SetActive(true);
@@ -339,7 +331,7 @@ namespace SRMultiplayer.Networking
             {
                 LastUsername = Username,
                 RegionSet = (byte)CurrentRegionSet,
-                WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
+                WeaponY = m_NewestWeaponAngle,
                 PositionX = transform.position.x,
                 PositionY = transform.position.y,
                 PositionZ = transform.position.z,
@@ -395,7 +387,7 @@ namespace SRMultiplayer.Networking
                 ID = ID,
                 Position = transform.position,
                 Rotation = transform.eulerAngles.y,
-                WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
+                WeaponY = m_NewestWeaponAngle,
                 RegionSet = (byte)CurrentRegionSet,
                 OnLoad = true
             }.Send(this);
@@ -506,19 +498,6 @@ namespace SRMultiplayer.Networking
                 m_JetpackAudio.Play();
             }
             m_JetpackAudioActive = active;
-        }
-
-        internal void ToggleThirdPerson(bool enable)
-        {
-            foreach (var renderer in SRSingleton<SceneContext>.Instance.Player.GetComponentsInChildren<Renderer>())
-            {
-                renderer.enabled = !enable;
-            }
-            foreach (var renderer in PlayerObj.GetComponentsInChildren<Renderer>())
-            {
-                renderer.enabled = enable;
-            }
-            m_Camera.SetActive(enable);
         }
 
         public override bool Equals(object other)

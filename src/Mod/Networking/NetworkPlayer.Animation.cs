@@ -62,8 +62,6 @@ namespace SRMultiplayer.Networking
                     continue;
                 }
 
-                //NetOutgoingMessage writer = CreateMessage();
-
                 //add the object to the writer but dont send it yet
                 var packet = new PacketPlayerAnimation()
                 {
@@ -115,8 +113,6 @@ namespace SRMultiplayer.Networking
             if (Mathf.Abs(previousSpeed - newSpeed) > 0.001f)
             {
                 previousSpeed = newSpeed;
-                //NetOutgoingMessage writer = CreateMessage();
-
                 //add the object to the writer but dont send it yet
                 var packet = new PacketPlayerAnimation()
                 {
@@ -313,18 +309,6 @@ namespace SRMultiplayer.Networking
                         m_Animator.SetBool(par.nameHash, newBoolValue.Value);
                 }
             }
-        }
-
-        NetOutgoingMessage CreateMessage()
-        {
-            if (Globals.IsClient) return NetworkClient.Instance.CreateMessage();
-            else return NetworkServer.Instance.CreateMessage();
-        }
-
-        void Send(NetOutgoingMessage om)
-        {
-            if (Globals.IsClient) NetworkClient.Instance.Send(om, NetDeliveryMethod.ReliableOrdered, 0);
-            else NetworkServer.Instance.SendToAll(om);
         }
     }
 }

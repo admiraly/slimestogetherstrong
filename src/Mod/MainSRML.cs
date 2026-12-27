@@ -37,12 +37,11 @@ namespace SRMultiplayer
             m_GameObject.AddComponent<ChatUI>();
             m_GameObject.AddComponent<Features.StorageOverview>();
             m_GameObject.AddComponent<Features.RanchAlerts>();
-            if (LaunchOptions.ShowConsole && Application.platform == RuntimePlatform.WindowsPlayer)
-                m_GameObject.AddComponent<SRMPConsole>();
-            m_GameObject.AddComponent<UpgradeResync>();
             m_GameObject.AddComponent<ActorPositionSender>();
             m_GameObject.AddComponent<LaunchOptions>();
-            m_GameObject.AddComponent<AutoTest>(); // test harness: only active with -srmp-* options
+#if DEBUG
+            m_GameObject.AddComponent<AutoTest>();
+#endif
             GameObject.DontDestroyOnLoad(m_GameObject);
 
             Features.Controls.Create();

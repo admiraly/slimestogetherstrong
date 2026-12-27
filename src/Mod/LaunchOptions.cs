@@ -11,7 +11,6 @@ namespace SRMultiplayer
     ///   -sts-join HOST[:PORT]   join that game as soon as the main menu is up
     ///   -sts-code CODE         the host's join code for -sts-join (default: the last one used)
     ///   -sts-port PORT          the port for -sts-join when HOST has none, and the port to host on (saved)
-    ///   -sts-console            open the debug console window
     /// </summary>
     public class LaunchOptions : MonoBehaviour
     {
@@ -19,8 +18,6 @@ namespace SRMultiplayer
         private int m_JoinPort;
         private string m_JoinCode;
         private float m_MenuSince = -1;
-
-        public static bool ShowConsole => Array.IndexOf(Environment.GetCommandLineArgs(), "-sts-console") >= 0;
 
         private static string Arg(string[] args, string name)
         {

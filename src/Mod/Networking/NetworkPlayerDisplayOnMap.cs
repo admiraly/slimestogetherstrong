@@ -106,12 +106,5 @@ namespace SRMultiplayer.Networking
             }
             return result;
         }
-
-        private bool IsInHiddenCell()
-        {
-            return (from r in Member.regions
-                    where r.cellDir.notShownOnMap
-                    select r).Count<Region>() > 0;
-        }
     }
 }

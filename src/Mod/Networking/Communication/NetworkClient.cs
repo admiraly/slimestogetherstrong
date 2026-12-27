@@ -44,7 +44,9 @@ namespace SRMultiplayer.Networking
             config.EnableMessageType(NetIncomingMessageType.DiscoveryResponse);
 
             config.SuppressUnreliableUnorderedAcks = true; // nothing waits for them, and a full window would drop positions before they are sent; both sides must agree
+#if DEBUG
             AutoTest.ApplyLag(config);
+#endif
             m_Client = new NetClient(config);
             m_Client.Start();
         }

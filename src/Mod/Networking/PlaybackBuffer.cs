@@ -14,7 +14,8 @@ namespace SRMultiplayer.Networking
         public const float SendInterval = 0.1f;
         private const double PlaybackDelay = 0.2; // how far in the past the pose is drawn
         private const double DriftTolerance = 0.1; // how far playback may be off its delay before it speeds up or slows down
-        private const double CatchUpSpeed = 1.02;
+        private const double CatchUpRate = 0.5; // how much faster it plays for each second it is behind: a few seconds later it is up to date again
+        private const double MaxCatchUp = 0.3;
         private const double SlowDownSpeed = 0.96;
         private const double SnapBehind = 1.0; // seconds behind the newest sample before the pose snaps to it
         private const float SnapDistance = 10f;
@@ -98,9 +99,13 @@ namespace SRMultiplayer.Networking
             }
 
             var drift = sendTime - m_PlaybackTime - PlaybackDelay;
-            m_PlaybackSpeed = drift > DriftTolerance ? CatchUpSpeed : drift < -DriftTolerance ? SlowDownSpeed : 1;
+            m_PlaybackSpeed = drift > DriftTolerance ? 1 + Math.Min(drift * CatchUpRate, MaxCatchUp) : drift < -DriftTolerance ? SlowDownSpeed : 1;
             return snapped;
         }
+
+#if DEBUG
+        internal double BehindForTests => m_Samples.Count == 0 ? 0 : m_Samples[m_Samples.Count - 1].Time - m_PlaybackTime;
+#endif
 
         /// <summary>Moves playback on by this much real time and gives the pose to draw.</summary>
         public void Draw(float unscaledDeltaTime, out Vector3 position, out Quaternion rotation, out float aim)

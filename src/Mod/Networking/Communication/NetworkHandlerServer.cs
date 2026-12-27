@@ -1863,9 +1863,6 @@ namespace SRMultiplayer.Networking
                 case PacketPlayerFX.FXType.Airburst:
                     player.Airburst();
                     break;
-                case PacketPlayerFX.FXType.DestroyOnVac:
-
-                    break;
                 case PacketPlayerFX.FXType.JetpackAudio:
                     player.SetJetpackAudio(packet.Enable);
                     break;

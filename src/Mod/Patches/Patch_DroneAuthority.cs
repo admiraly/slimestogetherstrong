@@ -36,18 +36,20 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch(typeof(DroneSubbehaviourPlexer), "RegistryFixedUpdate")]
     static class DroneSubbehaviourPlexer_RegistryFixedUpdate
     {
-        /// <summary>Test diagnostics: how many owner-side ticks each drone has run.</summary>
+        static bool Prefix(DroneSubbehaviourPlexer __instance) => DroneAuthority.IsOwnedHere(__instance);
+
+#if DEBUG
+        /// <summary>How many owner-side ticks each drone has run.</summary>
         internal static readonly System.Collections.Generic.Dictionary<int, int> Ticks = new System.Collections.Generic.Dictionary<int, int>();
 
-        static bool Prefix(DroneSubbehaviourPlexer __instance)
+        static void Postfix(DroneSubbehaviourPlexer __instance, bool __runOriginal)
         {
-            if (!DroneAuthority.IsOwnedHere(__instance)) return false;
-            if (!AutoTest.Active) return true;
+            if (!__runOriginal) return;
             var id = __instance.GetInstanceID();
             Ticks.TryGetValue(id, out var n);
             Ticks[id] = n + 1;
-            return true;
         }
+#endif
     }
 
     [HarmonyPatch(typeof(Drone), "OnRegionsChanged")]

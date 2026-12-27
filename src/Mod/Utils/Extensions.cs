@@ -134,28 +134,6 @@ namespace SRMultiplayer
             return cons;
         }
 
-        public static void SendToAllInRegions(this Packet packet, NetworkPlayer player, bool includeSelf, NetDeliveryMethod method = NetDeliveryMethod.ReliableOrdered, int sequence = 0)
-        {
-            if (!Globals.IsServer)
-            {
-                SRMP.Log("Trying to send packet as server while not server");
-                return;
-            }
-
-            List<NetConnection> cons = new List<NetConnection>();
-            foreach(var netRegion in player.Regions)
-            {
-                foreach(var p in netRegion.Players)
-                {
-                    if(p.ID != player.ID && p.Connection != null && !cons.Contains(p.Connection))
-                    {
-                        cons.Add(p.Connection);
-                    }
-                }
-            }
-            NetworkServer.Instance.SendTo(packet, cons, method, sequence);
-        }
-
         public static void SendToAllExcept(this Packet packet, NetworkPlayer player, NetDeliveryMethod method = NetDeliveryMethod.ReliableOrdered, int sequence = 0)
         {
             if (!Globals.IsServer)
@@ -221,23 +199,6 @@ namespace SRMultiplayer
         public static string GetGameObjectPath(this GameObject transform, bool withID = true)
         {
             return GetGameObjectPath(transform.transform, withID);
-        }
-
-        public static bool GetBit(this byte b, int bitNumber)
-        {
-            return (b & (1 << bitNumber)) != 0;
-        }
-
-        public static byte SetBit(this byte b, int position, bool value)
-        {
-            if(value)
-            {
-                return (byte)(b | (1 << position));
-            }
-            else
-            {
-                return (byte)(b & ~(1 << position));
-            }
         }
 
         public static Transform FindDisabled(this Transform transform, string name)

@@ -55,7 +55,9 @@ namespace SRMultiplayer.Networking
         internal static void Apply(NetworkActor netActor, PacketActorFX packet)
         {
             var type = (PacketActorFX.FXType)packet.Type;
+#if DEBUG
             if (AutoTest.Active) SRMP.Log($"apply {type} count={packet.Count} on #{packet.ID}", "ACTORFX");
+#endif
 
             if (type == PacketActorFX.FXType.FaceTrigger)
             {
@@ -74,7 +76,9 @@ namespace SRMultiplayer.Networking
                     var stealth = netActor.GetComponentInChildren<SlimeStealth>();
                     if (stealth == null) return;
                     stealth.SetStealth(on);
+#if DEBUG
                     if (AutoTest.Active) SRMP.Log($"cue {(on ? "cloak" : "decloak")} playing={stealth.slimeAudio.source != null && stealth.slimeAudio.source.IsPlaying}", "ACTORFX");
+#endif
                     return;
                 case PacketActorFX.FXType.RockMode:
                     netActor.GetComponentInChildren<Animator>()?.SetBool(RockModeId, on);
@@ -197,7 +201,9 @@ namespace SRMultiplayer.Networking
         {
             if (audio == null) return;
             audio.Play(cue);
+#if DEBUG
             if (AutoTest.Active) SRMP.Log($"cue {(cue == null ? "none" : cue.name)} playing={audio.source != null && audio.source.IsPlaying}", "ACTORFX");
+#endif
         }
 
         /// <summary>

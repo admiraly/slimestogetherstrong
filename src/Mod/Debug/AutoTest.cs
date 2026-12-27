@@ -513,7 +513,7 @@ namespace SRMultiplayer
                 case "tpplayer": // tpplayer NAME x y z: send the teleport message the console's tp sends (the console isn't attached on the Mac)
                     {
                         var target = Globals.Players.Values.First(p => p.Username.Equals(a[1], StringComparison.OrdinalIgnoreCase));
-                        var teleport = new PacketPlayerTeleport() { ID = target.ID, Position = V(a, 2), Rotation = 90f, WeaponY = target.GetWeaponLocation(), RegionSet = (byte)scene.GameModel.player.currRegionSetId };
+                        var teleport = new PacketPlayerTeleport() { ID = target.ID, Position = V(a, 2), Rotation = 90f, WeaponY = 0f, RegionSet = (byte)scene.GameModel.player.currRegionSetId };
                         if (Globals.IsServer && !target.IsLocal) teleport.Send(target);
                         else teleport.Send();
                         break;
@@ -681,9 +681,6 @@ namespace SRMultiplayer
                 case "money": // money AMOUNT: earn it, as selling plorts does, or spend it when it's negative
                     int amount = int.Parse(a[1]);
                     if (amount < 0) scene.PlayerState.SpendCurrency(-amount); else scene.PlayerState.AddCurrency(amount);
-                    break;
-                case "console": // pass through to the SRMP console (cheat money 100, sleep 2, ...)
-                    GetComponent<SRMPConsole>().RunCommand(string.Join(" ", a.Skip(1)));
                     break;
                 case "vac": // the vacpack's slots, both modes
                     foreach (var mode in scene.PlayerState.model.ammoDict)

@@ -64,7 +64,10 @@ namespace SRMultiplayer
             {
                 if (s_HostCode == null)
                 {
-                    s_HostCode = AutoTest.HostCode ?? PlayerPrefs.GetString(HostCodeKey, "");
+                    s_HostCode = PlayerPrefs.GetString(HostCodeKey, "");
+#if DEBUG
+                    s_HostCode = AutoTest.HostCode ?? s_HostCode;
+#endif
                     if (!Networking.JoinCode.IsValid(s_HostCode))
                     {
                         s_HostCode = Networking.JoinCode.Create();

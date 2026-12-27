@@ -19,7 +19,6 @@ namespace SRMultiplayer.Features
         public static PlayerAction Slot6 { get; private set; }
         public static PlayerAction Slot7 { get; private set; }
         public static PlayerAction Chat { get; private set; }
-        public static PlayerAction Panel { get; private set; }
         public static PlayerAction Storage { get; private set; }
         public static PlayerAction Ping { get; private set; }
         public static PlayerAction MapPin { get; private set; }
@@ -50,7 +49,6 @@ namespace SRMultiplayer.Features
             Slot6 = Add("SlimesTogetherSlot6", null, SRInput.Actions, new KeyBindingSource(Key.Key6));
             Slot7 = Add("SlimesTogetherSlot7", null, SRInput.Actions, new KeyBindingSource(Key.Key7));
             Chat = Add("SlimesTogetherChat", "Chat", SRInput.Actions, new KeyBindingSource(Key.Return));
-            Panel = Add("SlimesTogetherPanel", "Multiplayer Panel", SRInput.Actions, new KeyBindingSource(Key.F4));
             Storage = Add("SlimesTogetherStorage", "Storage Overview", SRInput.Actions, new KeyBindingSource(Key.Tab), InputControlType.Back, InputControlType.Select, InputControlType.TouchPadButton); // the same button on different controllers
             Ping = Add("SlimesTogetherPing", "Ping", SRInput.Actions, new KeyBindingSource(Key.V), InputControlType.DPadLeft);
             MapPin = Add("SlimesTogetherMapPin", "Map Pin", s_Map, new MouseBindingSource(Mouse.RightButton), InputControlType.Action1);

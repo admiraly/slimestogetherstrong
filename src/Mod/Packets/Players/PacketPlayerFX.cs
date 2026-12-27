@@ -18,7 +18,6 @@ namespace SRMultiplayer.Packets
             CaptureFailed,
             Capture,
             Shoot,
-            DestroyOnVac,
             JetpackAudio,
         }
 

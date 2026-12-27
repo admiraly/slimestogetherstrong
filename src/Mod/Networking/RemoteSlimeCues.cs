@@ -102,7 +102,9 @@ namespace SRMultiplayer.Networking
         private void Jump()
         {
             if (m_Audio == null) return;
+#if DEBUG
             if (AutoTest.Active) SRMP.Log($"jump #{m_Slime.GetComponent<NetworkActor>().ID} vy={m_Velocity.y:0.0}", "SLIMECUES");
+#endif
             m_Audio.Play(m_Audio.slimeSounds.jumpCue);
             m_Audio.Play(m_Audio.slimeSounds.voiceJumpCue);
         }
@@ -130,7 +132,9 @@ namespace SRMultiplayer.Networking
             if (speed <= SplatOnImpact.SPLAT_THRESHOLD) return;
 
             m_NextSplatTime = m_Time + SplatCooldown;
+#if DEBUG
             if (AutoTest.Active) SRMP.Log($"splat #{m_Slime.GetComponent<NetworkActor>().ID} speed={speed:0.0} was={m_VelocityOneWindowAgo} now={m_Velocity} normal={hit.normal} at {hit.point}", "SLIMECUES");
+#endif
 
             var penWall = hit.collider.gameObject.layer == m_Impact.penWallLayer;
             var facing = Quaternion.LookRotation(hit.normal);

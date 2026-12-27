@@ -109,11 +109,14 @@ namespace SRMultiplayer.Networking
                 NetPeerConfiguration config = new NetPeerConfiguration(Globals.NetworkAppId);
                 config.Port = p;
                 config.MaximumConnections = MaxGuests;
-                config.EnableUPnP = UPnPEnabled && (!AutoTest.Active || AutoTest.UPnP); // tests must never open a port on a real router
+                config.EnableUPnP = UPnPEnabled;
                 config.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
                 config.EnableMessageType(NetIncomingMessageType.DiscoveryRequest);
                 config.SuppressUnreliableUnorderedAcks = true; // nothing waits for them, and a full window would drop positions before they are sent; both sides must agree
+#if DEBUG
                 AutoTest.ApplyLag(config);
+                config.EnableUPnP &= !AutoTest.Active || AutoTest.UPnP; // tests must never open a port on a real router
+#endif
 
                 var server = new NetServer(config);
                 try
@@ -169,10 +172,6 @@ namespace SRMultiplayer.Networking
             {
                 var netLandPlot = landPlot.gameObj.GetComponent<NetworkLandplot>();
                 netLandPlot.Plot = landPlot.gameObj.GetComponentInChildren<LandPlot>(true);
-            }
-            foreach (TutorialDirector.Id tut in (TutorialDirector.Id[])Enum.GetValues(typeof(TutorialDirector.Id)))
-            {
-                SRSingleton<SceneContext>.Instance.TutorialDirector.tutModel.completedIds.Add(tut);
             }
         }
 

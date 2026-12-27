@@ -43,10 +43,6 @@ namespace SRMultiplayer
             }
             //load up the Player moment animator for the Beatrix model
             Globals.BeatrixController = myLoadedAssetBundle.LoadAsset<RuntimeAnimatorController>("Controller");
-
-            //unused prefab menus, these menus functions are handled in the floating gui
-            //Globals.IngameMultiplayerMenuPrefab = myLoadedAssetBundle.LoadAsset<GameObject>("IngameMultiplayerMenu");
-            //Globals.MainMultiplayerMenuPrefab = myLoadedAssetBundle.LoadAsset<GameObject>("MainMultiplayerMenu");
         }
         /// <summary>
         /// Subscriber to the Applicaiton log and process it on to the Mods console
@@ -63,12 +59,6 @@ namespace SRMultiplayer
                 if (!string.IsNullOrEmpty(stackTrace))
                     SRMP.Log(stackTrace);
             }
-        }
-
-        private void Start()
-        {
-            //var menuObj = Instantiate(Globals.MainMultiplayerMenuPrefab, null, false);
-            //menuObj.AddComponent<NetworkClientUI>();
         }
 
         /// <summary>
@@ -144,9 +134,6 @@ namespace SRMultiplayer
         /// </summary>
         private void OnMainMenuLoaded()
         {
-            //var menuObj = Instantiate(Globals.MainMultiplayerMenuPrefab, null, false);
-            //menuObj.AddComponent<NetworkClientUI>();
-
             //innitialize all necessary global variables
             Globals.LocalID = 0;
             Globals.DisableAchievements = false;
@@ -252,12 +239,6 @@ namespace SRMultiplayer
                     }
                 }
                 new PacketPlayerLoaded().Send();
-            }
-            else
-            {
-                //var hostMenuObj = Instantiate(Globals.IngameMultiplayerMenuPrefab, SRSingleton<PauseMenu>.Instance.transform, true);
-                //hostMenuObj.AddComponent<NetworkHostUI>();
-                //hostMenuObj.SetActive(false);
             }
 
             Globals.PauseState = PauseState.Playing;
