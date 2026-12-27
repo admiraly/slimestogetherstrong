@@ -739,6 +739,12 @@ namespace SRMultiplayer
                 case "pause": // open the pause menu, as pressing Esc does
                     SRSingleton<PauseMenu>.Instance.PauseGame();
                     break;
+                case "shot": // shot FILE: save a picture of the screen (needs a game that draws, so not -nographics)
+                    ScreenCapture.CaptureScreenshot(a[1]);
+                    break;
+                case "chat": // chat TEXT: send a chat message, as typing it does
+                    new PacketPlayerChat() { message = string.Join(" ", a.Skip(1)) }.Send();
+                    break;
                 case "menu": // leave to the main menu like PauseMenu.Quit does (without the save step)
                     SRSingleton<SceneContext>.Instance.OnSessionEnded();
                     SceneManager.LoadScene("MainMenu");
