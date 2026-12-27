@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace SRMultiplayer.Networking
 {
     [Serializable]
-    public struct NetworkPlayerSave
+    public class NetworkPlayerSave
     {
         public string LastUsername;
         public float PositionX;

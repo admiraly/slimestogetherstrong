@@ -311,46 +311,76 @@ namespace SRMultiplayer.Networking
             new PacketPlayerVacpack() { Slots = JsonConvert.SerializeObject(slots) }.Send();
         }
 
+        /// <summary>Where the host keeps each guest's position and vacpack for the game being played.</summary>
+        internal static string SaveFolder => Path.Combine(SRMP.ModDataPath, SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName());
+
+        private string SavePath => Path.Combine(SaveFolder, UUID.ToString() + ".json");
+
+        /// <summary>
+        /// Stores this guest on the host. Never throws: it runs inside the game's own save and while a guest is leaving,
+        /// and a full disk must not stop either.
+        /// </summary>
         internal void Save()
         {
-            var path = Path.Combine(SRMP.ModDataPath, SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName(), UUID.ToString() + ".json");
-            File.WriteAllText(path, JsonConvert.SerializeObject(new NetworkPlayerSave()
+            try
             {
-                LastUsername = Username,
-                RegionSet = (byte)CurrentRegionSet,
-                WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
-                PositionX = transform.position.x,
-                PositionY = transform.position.y,
-                PositionZ = transform.position.z,
-                Rotation = transform.eulerAngles.y,
-                Vacpack = Vacpack
-            }));
+                SafeFile.WriteAllText(SavePath, JsonConvert.SerializeObject(new NetworkPlayerSave()
+                {
+                    LastUsername = Username,
+                    RegionSet = (byte)CurrentRegionSet,
+                    WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
+                    PositionX = transform.position.x,
+                    PositionY = transform.position.y,
+                    PositionZ = transform.position.z,
+                    Rotation = transform.eulerAngles.y,
+                    Vacpack = Vacpack
+                }));
+            }
+            catch (Exception e)
+            {
+                SRMP.Log($"Couldn't save {this}: {e}");
+            }
         }
 
         internal void Load()
         {
-            var path = Path.Combine(SRMP.ModDataPath, SRSingleton<GameContext>.Instance.AutoSaveDirector.SavedGame.GetName(), UUID.ToString() + ".json");
-            if (File.Exists(path))
-            {
-                var playerSave = JsonConvert.DeserializeObject<NetworkPlayerSave>(File.ReadAllText(path));
-                PlaceAt(new Vector3(playerSave.PositionX, playerSave.PositionY, playerSave.PositionZ), playerSave.Rotation, playerSave.WeaponY);
-                CurrentRegionSet = (RegionRegistry.RegionSetId)playerSave.RegionSet;
-                Vacpack = playerSave.Vacpack;
-                // Sent before PacketPlayerLoaded on the same ordered channel: the guest applies it before it starts reporting its own vacpack.
-                if (Vacpack != null)
-                {
-                    new PacketPlayerVacpack() { Slots = JsonConvert.SerializeObject(Vacpack) }.Send(this);
-                }
+            var playerSave = ReadSave(SavePath) ?? ReadSave(SafeFile.BackupOf(SavePath));
+            if (playerSave == null) return;
 
-                new PacketPlayerTeleport()
-                {
-                    ID = ID,
-                    Position = transform.position,
-                    Rotation = transform.eulerAngles.y,
-                    WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
-                    RegionSet = (byte)CurrentRegionSet,
-                    OnLoad = true
-                }.Send(this);
+            PlaceAt(new Vector3(playerSave.PositionX, playerSave.PositionY, playerSave.PositionZ), playerSave.Rotation, playerSave.WeaponY);
+            CurrentRegionSet = (RegionRegistry.RegionSetId)playerSave.RegionSet;
+            Vacpack = playerSave.Vacpack;
+            // Sent before PacketPlayerLoaded on the same ordered channel: the guest applies it before it starts reporting its own vacpack.
+            if (Vacpack != null)
+            {
+                new PacketPlayerVacpack() { Slots = JsonConvert.SerializeObject(Vacpack) }.Send(this);
+            }
+
+            new PacketPlayerTeleport()
+            {
+                ID = ID,
+                Position = transform.position,
+                Rotation = transform.eulerAngles.y,
+                WeaponY = WeaponAnimatorValue(m_NewestWeaponAngle),
+                RegionSet = (byte)CurrentRegionSet,
+                OnLoad = true
+            }.Send(this);
+        }
+
+        /// <summary>Reads a stored guest, or null if there is none. A file that can't be read is set aside, never overwritten.</summary>
+        private static NetworkPlayerSave ReadSave(string path)
+        {
+            if (!File.Exists(path)) return null;
+            try
+            {
+                return JsonConvert.DeserializeObject<NetworkPlayerSave>(File.ReadAllText(path));
+            }
+            catch (Exception e)
+            {
+                var aside = path + ".bad-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                SRMP.Log($"Couldn't read {path}, keeping it as {aside}: {e.Message}");
+                File.Move(path, aside);
+                return null;
             }
         }
 
