@@ -134,6 +134,29 @@ namespace SRMultiplayer.Debugging
                 case "liquid": // whether the game takes the player for being under water
                     AutoTest.Out($"liquid water={Scene.AmbianceDirector.waterCount} sea={Scene.AmbianceDirector.seaCount} under={Scene.Player.GetComponentInChildren<vp_FPPlayerEventHandler>().Underwater.Active}");
                     break;
+                case "vacuums": // vacuums NAME: whether this other player seems to be vacuuming
+                    {
+                        var other = Globals.Players.Values.First(p => p.Username == a[1]);
+                        AutoTest.Out($"vacuums heard={other.VacHeardForTests} seen={other.VacFX.activeSelf}");
+                        break;
+                    }
+                case "behind": // behind NAME: how many hundredths of a second behind its newest pose this other player is drawn
+                    AutoTest.Out($"behind {Globals.Players.Values.First(p => p.Username == a[1]).BehindForTests * 100:0}");
+                    break;
+                case "chatstate":
+                    AutoTest.Out("chatstate " + ChatUI.Instance.ForTests());
+                    break;
+                case "tutorials": // tutorials [ID]: show this one if it's time for it; prints how many are done in this world and whether one is on the screen
+                    if (a.Length > 1) Scene.TutorialDirector.MaybeShowPopup((TutorialDirector.Id)System.Enum.Parse(typeof(TutorialDirector.Id), a[1]));
+                    AutoTest.Out($"tutorials {Scene.TutorialDirector.tutModel.completedIds.Count} {(Scene.TutorialDirector.currPopup == null ? "none" : "one")} on the screen");
+                    break;
+                case "view": // view [PITCH YAW]: look this way; prints which way the player looks
+                    {
+                        var camera = Scene.Player.GetComponentInChildren<vp_FPCamera>();
+                        if (a.Length > 1) camera.SetRotation(new Vector2(Number(a[1]), Number(a[2])));
+                        AutoTest.Out($"view {camera.Angle.x:0} {Mathf.Repeat(camera.Angle.y, 360):0}");
+                        break;
+                    }
                 case "hold": // hold ACTION: press its key, a made-up one that takes the same way as a real one
                     {
                         var key = new HeldKey();

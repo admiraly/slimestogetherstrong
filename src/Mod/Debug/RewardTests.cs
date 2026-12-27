@@ -260,8 +260,7 @@ namespace SRMultiplayer.Debugging
 
         private static IEnumerator AwaitMark(string text)
         {
-            var messages = (List<ChatUI.ChatMessage>)AccessTools.Field(typeof(ChatUI), "messages").GetValue(ChatUI.Instance);
-            while (!messages.Any(m => m.Text.EndsWith("mark " + text))) yield return null;
+            while (!ChatUI.Instance.HasForTests("mark " + text)) yield return null;
             AutoTest.Out($"mark {text} is back");
         }
 

@@ -36,13 +36,21 @@ The goal is the original game with flawless multiplayer and strong quality-of-li
 
 Every key and controller button of the mod can be changed in the game's own controls menu.
 
+## Playing together
+
+- The world belongs to all of you: money, upgrades, storage, progress and mail are shared. Each player has their own vacpack.
+- Menus don't pause the game. When one of you sleeps or is knocked out, the time passes for everyone.
+- Enter opens the chat, Enter sends, Escape closes it. The key can be changed like the others.
+- Tutorials don't come up while you play together. They wait until you play that world alone.
+
 ## Playing over the internet
 
 One of you hosts, the others join. The world and its save stay on the host's PC.
 
 1. The host opens **UDP port 16500** in their router and forwards it to their PC. If the router supports UPnP and it's
    switched on in the game's Multiplayer screen, the mod does this by itself.
-2. The host clicks *Host this game* and sends the others their public IP address and the **join code** shown there.
+2. The host clicks *Host this game* and sends the others their public IP address and the **join code** shown there. If UPnP
+   opened the port, the screen shows the address too. Otherwise a web search for "what is my IP address" does.
 3. The others type both once. The game remembers them.
 
 If the host's PC has a firewall of its own, it must let UDP port 16500 in. Otherwise it blocks the others, and also the
@@ -50,6 +58,9 @@ router's answer when the mod asks it to open the port. For the usual ones:
 
 - ufw (Ubuntu, Mint): `sudo ufw allow 16500/udp`
 - firewalld (Fedora, openSUSE): `sudo firewall-cmd --permanent --add-port=16500/udp`, then `sudo firewall-cmd --reload`
+
+Everyone needs the same version of this mod, the same other SRML mods and the same DLC. The host's PC says what differs when
+someone can't join.
 
 The join code keeps strangers out: without it the host refuses the connection. It stays the same every time you host.
 
@@ -99,6 +110,7 @@ To go back to one:
 | `tests/pins.sh` | The pins on the map, also after leaving and after loading the world again |
 | `tests/teleport.sh` | The teleports on the map: arriving next to the other player, on safe ground, and when they must not work |
 | `tests/ping.sh` | The ping: name, distance, following what moves, and the sound |
+| `tests/menus.sh` | Vacuuming, the chat and tutorials when a menu is open or a player is knocked out, and that a returning guest looks where they looked |
 | `tests/lost.sh` | The host or the guest is gone at the worst moment: while the guest loads, right after, and with an item on its way out of a silo |
 | `tests/upnp.sh` | Whether the mod gets a router to open the port and to close it again; `tests/router.py` is the router |
 | `tests/Unit` | Tests that don't need the game: `dotnet test tests/Unit` |

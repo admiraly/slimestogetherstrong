@@ -13,5 +13,8 @@ Slimes Together Strong stands on other people's work. `src/Mod` started as a cop
 | [Harmony](https://github.com/pardeike/Harmony) | Andreas Pardeike | MIT |
 | [Mono.Cecil](https://github.com/jbevain/cecil) | Jb Evain | MIT |
 
+`src/Mod/srmultiplayer.dat` holds the animations of the other players' characters. It comes from SRMP, through calm-coop and
+MultiSlomer, under the same licence.
+
 Slime Rancher is made by Monomi Park. This project isn't affiliated with or endorsed by Monomi Park, and
 contains no files from the game. You need your own copy.

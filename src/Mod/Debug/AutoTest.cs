@@ -811,7 +811,7 @@ namespace SRMultiplayer
                     ScreenCapture.CaptureScreenshot(a[1]);
                     break;
                 case "chat": // chat TEXT: send a chat message, as typing it does
-                    new PacketPlayerChat() { message = string.Join(" ", a.Skip(1)) }.Send();
+                    ChatUI.Instance.Say(string.Join(" ", a.Skip(1)));
                     break;
                 case "menu": // leave to the main menu like PauseMenu.Quit does (without the save step)
                     SRSingleton<SceneContext>.Instance.OnSessionEnded();

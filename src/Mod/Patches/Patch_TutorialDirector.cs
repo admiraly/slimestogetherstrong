@@ -1,24 +1,21 @@
-﻿using HarmonyLib;
-using MonomiPark.SlimeRancher.DataModel;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using HarmonyLib;
 
 namespace SRMultiplayer.Patches
 {
+    /// <summary>
+    /// No tutorials while playing together: the world isn't the guests' own, and time doesn't stand still to read them. In the host's save they stay
+    /// as they are, so they come when playing alone.
+    /// </summary>
     [HarmonyPatch(typeof(TutorialDirector))]
-    [HarmonyPatch("SetModel")]
-    class TutorialDirector_SetModel
+    [HarmonyPatch("ShouldPopupDisplay")]
+    class TutorialDirector_ShouldPopupDisplay
     {
-        static void Postfix(TutorialDirector __instance)
+        static bool Prefix(ref bool __result)
         {
-            if (!Globals.IsMultiplayer) return;
+            if (!Globals.IsMultiplayer) return true;
 
-            foreach (TutorialDirector.Id tut in (TutorialDirector.Id[])Enum.GetValues(typeof(TutorialDirector.Id)))
-            {
-                __instance.tutModel.completedIds.Add(tut);
-            }
+            __result = false;
+            return false;
         }
     }
 }

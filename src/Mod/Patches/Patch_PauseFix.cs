@@ -109,6 +109,13 @@ namespace SRMultiplayer.Patches
         {
             if (!Globals.IsMultiplayer) return true;
 
+            var chat = SRSingleton<ChatUI>.Instance;
+            if (chat.IsOpen)
+            {
+                if (SRInput.Actions.menu.WasPressed) chat.Close(); // on a controller; the keyboard types
+                return false;
+            }
+
             if ((SRInput.Actions.menu.WasPressed || SRInput.PauseActions.unmenu.WasPressed) && !__instance.timeDir.IsFastForwarding())
             {
                 if (__instance.pauseUI.activeSelf)
@@ -176,11 +183,34 @@ namespace SRMultiplayer.Patches
     [HarmonyPatch("Update")]
     class FIX_WeaponVacuum_Update
     {
-        static bool Prefix()
+        static bool Prefix(WeaponVacuum __instance)
         {
-            if (!Globals.IsMultiplayer) return true;
+            if (!Globals.IsMultiplayer || Globals.PauseState == PauseState.Playing) return true;
 
-            return Globals.PauseState == PauseState.Playing;
+            SwitchOff(__instance);
+            return false;
+        }
+
+        /// <summary>
+        /// Stops the vacuuming of a player who can't at the moment: in single player time stands still then, but here the others would go on seeing
+        /// and hearing it. What the vacpack holds in front of it stays there.
+        /// </summary>
+        internal static void SwitchOff(WeaponVacuum vacpack)
+        {
+            if (vacpack.held == null && (vacpack.vacAudioHandler.active || vacpack.vacFX.activeSelf)) vacpack.ClearVac();
+        }
+    }
+
+    [HarmonyPatch(typeof(LockOnDeath))]
+    [HarmonyPatch("Freeze")]
+    class FIX_LockOnDeath_Freeze
+    {
+        static void Postfix(LockOnDeath __instance)
+        {
+            if (!Globals.IsMultiplayer) return;
+
+            FIX_WeaponVacuum_Update.SwitchOff(__instance.vacuum);
+            WeaponVacuum_Update.SendIfChanged(__instance.vacuum); // the vacpack is off now, so it has no more updates to do it in
         }
     }
 

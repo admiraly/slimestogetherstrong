@@ -3,6 +3,7 @@ using SRMultiplayer.Networking;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -153,6 +154,7 @@ namespace SRMultiplayer
                 foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
                 {
                     if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    if (Directory.Exists($"/sys/class/net/{ni.Name}/bridge")) continue; // for containers and virtual machines on this PC
                     foreach (var ua in ni.GetIPProperties().UnicastAddresses)
                     {
                         var a = ua.Address;

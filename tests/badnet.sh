@@ -60,6 +60,14 @@ for seconds in 2 5 10; do
   same 'times anyone was disconnected' "$(cat "$RUN"/{host,guest}/player.log | grep -cE 'Disconnected|Player disconnected')" 0
 done
 
+echo '--- how soon the other player is up to date again after a short dropout'
+send host "spin 60 0 4"; sleep 3
+usual=$(ask guest 'behind host')
+dropout 0.9; dropout_over; sleep 6
+late=$(ask guest 'behind host')
+((late <= 45)) && echo "ok   the host is drawn 0.$(printf %02d "$late") s behind, 0.$(printf %02d "$usual") s before the dropout" || fail "the host is drawn $late hundredths of a second behind, $usual before the dropout"
+send host "spin 0"; send host "tp $x $y $z"; sleep 1
+
 echo '--- the guest leaves without the host hearing of it'
 dropout 2
 send guest disconnect; await guest 'scene .* -> 2 ' 10 2

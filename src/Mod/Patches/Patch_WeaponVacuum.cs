@@ -88,7 +88,10 @@ namespace SRMultiplayer.Patches
     class WeaponVacuum_Update
     {
         static bool m_VacFXActive;
-        static void Postfix(WeaponVacuum __instance)
+
+        static void Postfix(WeaponVacuum __instance) => SendIfChanged(__instance);
+
+        internal static void SendIfChanged(WeaponVacuum __instance)
         {
             if (!Globals.IsMultiplayer) return;
 
