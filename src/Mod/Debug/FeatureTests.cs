@@ -69,6 +69,17 @@ namespace SRMultiplayer.Debugging
                 case "storage": // what the storage overview shows
                     AutoTest.Out("storage " + (StorageScreen.Current == null ? "closed" : StorageScreen.Current.ForTests()));
                     break;
+                case "aim": // aim TYPE|off: keep looking at the nearest actor of this type
+                    s_Aim = a[1] == "off" ? null : Globals.Actors.Values.Where(x => x != null && x.Ident == (ushort)(Identifiable.Id)System.Enum.Parse(typeof(Identifiable.Id), a[1]))
+                        .OrderBy(x => (x.transform.position - Scene.Player.transform.position).sqrMagnitude).First().transform;
+                    if (s_Aim != null) Scene.StartCoroutine(Aim(s_Aim));
+                    break;
+                case "target": // what the HUD says about what the player looks at
+                    {
+                        var ui = SRSingleton<TargetingUI>.Instance;
+                        AutoTest.Out("target " + (ui.nameText.enabled ? ui.nameText.text + " | " + ui.infoText.text.Replace("\n", " | ") : "none"));
+                        break;
+                    }
                 case "hold": // hold ACTION: press its key, a made-up one that takes the same way as a real one
                     {
                         var key = new HeldKey();
@@ -122,6 +133,19 @@ namespace SRMultiplayer.Debugging
                     return false;
             }
             return true;
+        }
+
+        private static Transform s_Aim;
+
+        private static System.Collections.IEnumerator Aim(Transform at)
+        {
+            var camera = Scene.Player.GetComponentInChildren<vp_FPCamera>();
+            while (s_Aim == at && at != null)
+            {
+                var angles = Quaternion.LookRotation(at.position - camera.transform.position).eulerAngles;
+                camera.SetRotation(new Vector2(angles.x, angles.y));
+                yield return null;
+            }
         }
 
         private static System.Collections.IEnumerator PrintKeys(OptionsUI menu)
