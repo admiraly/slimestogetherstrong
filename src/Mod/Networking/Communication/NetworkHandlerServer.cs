@@ -1864,6 +1864,7 @@ namespace SRMultiplayer.Networking
             {
                 SRSingleton<PopupElementsUI>.Instance.CreateCoinsPopup(packet.Currency, PlayerState.CoinsType.DRONE);
             }
+            packet.SendToAllExcept(player);
         }
 
         private static void OnPlayerCurrency(PacketPlayerCurrency packet, NetworkPlayer player)

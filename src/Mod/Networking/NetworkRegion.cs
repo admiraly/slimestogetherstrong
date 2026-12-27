@@ -1,6 +1,7 @@
 ﻿using MonomiPark.SlimeRancher.Regions;
 using SRMultiplayer.Packets;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -20,16 +21,14 @@ namespace SRMultiplayer.Networking
         public bool IsLocal { get { return Owner == Globals.LocalID; } }
         public List<NetworkPlayer> Players = new List<NetworkPlayer>();
         public Action OnBecameOwner;
+        public bool IsCatchingUp { get; private set; }
 
         public void AddPlayer(NetworkPlayer player)
         {
             if (Players.Contains(player)) return;
 
-            if (Players.Count == 0 && FastForwarder != null)
-            {
-                SRSingleton<GameContext>.Instance.StartCoroutine(FastForwarder.OnFastForward());
-            }
-            if (Players.Count == 0 && Disguises != null) Slimulation.OnHibernationChanged(Disguises, false);
+            bool wasEmpty = Players.Count == 0;
+            if (wasEmpty && Disguises != null) Slimulation.OnHibernationChanged(Disguises, false);
             Players.Add(player);
             foreach (var pod in GetComponentsInChildren<NetworkTreasurePod>(true)) pod.HandOut();
             foreach (var column in GetComponentsInChildren<NetworkFireColumn>(true).Where(c => c.IsBurning)) column.ShowTo(player);
@@ -60,6 +59,45 @@ namespace SRMultiplayer.Networking
                 SpawnResourceStates().Send(player);
                 //SRMP.Log($"{player} loaded into {name} with {netActors.Count} unknown network actors ({Region.members.GetCount()} actors total)");
             }
+            if (wasEmpty && FastForwarder != null) Globals.Announce(() => StartCoroutine(CatchUp()));
+        }
+
+        /// <summary>
+        /// Host only: someone comes to a ranch where nobody was for hours. The host looks after everything that has no owner, so it goes
+        /// through those hours, as if its own player came by, and the others hear of what it does then. A guest who comes home gets what
+        /// they ask for right after.
+        /// </summary>
+        private IEnumerator CatchUp()
+        {
+            var time = SRSingleton<SceneContext>.Instance.TimeDirector;
+            if (FastForwarder.model.hibernationTime == null || time.WorldTime() - FastForwarder.model.hibernationTime < RanchCellFastForwarder.FASTFORWARD_MIN_SECS)
+            {
+                FastForwarder.model.hibernationTime = null;
+                yield break;
+            }
+
+            IsCatchingUp = true;
+            // Only an awake ranch lets the drones find what lies around. While the host is in another part of the world, everything here stays asleep.
+            bool awake = Region.regionReg.IsCurrRegionSet(Region.setId);
+            if (awake)
+            {
+                Region.AddNonProxiedReference();
+                Region.AddNonHibernateReference();
+            }
+            else TakeOwnership();
+            yield return StartCoroutine(FastForwarder.OnFastForward());
+            IsCatchingUp = false;
+
+            foreach (var member in Region.members.Data.ToList())
+            {
+                if (member != null) member.GetComponent<NetworkActor>()?.OnCaughtUp();
+            }
+            if (awake)
+            {
+                Region.RemoveNonHibernateReference();
+                Region.RemoveNonProxiedReference();
+            }
+            else DropOwnership();
         }
 
         public void RemovePlayer(NetworkPlayer player)
@@ -128,6 +166,12 @@ namespace SRMultiplayer.Networking
         /// <summary>Lets go of the region, for this next owner if it is known yet.</summary>
         public void DropOwnership(byte next = 0)
         {
+            var asleepSince = FastForwarder?.model.sleepingTime;
+            if (asleepSince != null) // someone sleeps, and the drones have worked until then: the next owner's go on from here
+            {
+                FastForwarder.model.sleepingTime = null;
+                Globals.Announce(() => FastForwarder.FastForwardDrones(asleepSince.Value, SRSingleton<SceneContext>.Instance.TimeDirector.WorldTime()));
+            }
             SpawnResourceStates().Send();
             SetOwnership(next);
 
@@ -154,12 +198,14 @@ namespace SRMultiplayer.Networking
 
         public void SetOwnership(byte id)
         {
+            bool wasLocal = IsLocal;
             Owner = id;
             //SRMP.Log($"Owner for {name} now {(Owner == 0 ? "None" : Globals.Players[Owner].ToString())}");
 
             if(IsLocal)
             {
                 OnBecameOwner?.Invoke();
+                if (!wasLocal && FastForwarder != null && SRSingleton<SceneContext>.Instance.TimeDirector.IsFastForwarding()) FastForwarder.OnFastForwardChanged(true);
             }
             if(Owner == 0 && Region.root.activeInHierarchy)
             {

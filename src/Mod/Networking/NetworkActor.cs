@@ -27,7 +27,7 @@ namespace SRMultiplayer.Networking
         private Rigidbody m_Rigidbody;
         private RegionMember m_RegionMember;
         private const int RoundsToRest = 3; // this long within the sending threshold and it has stopped
-        private byte m_NextOwner; // host only: who gets the actor once the guest that owns it has let go
+        private byte m_NextOwner; // host only: who gets the actor once the guest that owns it has let go, or once its ranch has caught up
         private bool m_Asked; // for ownership, without an answer yet
         private Vector3 m_LastSentPosition;
         private Quaternion m_LastSentRotation;
@@ -316,6 +316,11 @@ namespace SRMultiplayer.Networking
             {
                 return;
             }
+            if (player != Globals.LocalID && m_RegionMember != null && m_RegionMember.regions.Any(r => r.GetComponent<NetworkRegion>().IsCatchingUp))
+            {
+                m_NextOwner = player;
+                return;
+            }
 
             var packet = new PacketActorOwner()
             {
@@ -331,6 +336,17 @@ namespace SRMultiplayer.Networking
             {
                 SetOwnership(player);
                 packet.Send();
+            }
+        }
+
+        /// <summary>Host only: the ranch it is on has caught up, so it goes to the guest that asked for it meanwhile.</summary>
+        public void OnCaughtUp()
+        {
+            if (m_NextOwner != 0)
+            {
+                byte next = m_NextOwner;
+                m_NextOwner = 0;
+                GiveTo(next);
             }
         }
 
