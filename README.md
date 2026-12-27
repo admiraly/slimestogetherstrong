@@ -53,6 +53,7 @@ To go back to one:
 | `tools/Setup` | Installs SRML into a copy of the game on Linux |
 | `tests/coop.sh` | Runs a silent host and guest on one PC and checks that they play together |
 | `tests/items.sh` | The same for items, crops, storage and money: nothing may get lost or doubled |
+| `tests/join.sh` | What a joining guest gets, also with another one at the same time, and what the host refuses |
 | `tests/saves.sh` | The same, with a typo, a full disk, a crash and going back to a backup |
 | `tests/badnet.sh` | The same, with the guest on a connection that lags, loses packets and drops out |
 | `tests/speed.sh` | The same with a hundred slimes: what the mod costs in messages, time and garbage, and whether every slime rests where its owner has it |
