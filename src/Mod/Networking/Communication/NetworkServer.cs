@@ -266,7 +266,7 @@ namespace SRMultiplayer.Networking
             string refusal;
             try
             {
-                var request = JoinRequest.Read(im, Globals.ProtocolNumber, Settings.HostCode);
+                var request = JoinRequest.Read(im, Globals.ProtocolNumber, Globals.Version, Settings.HostCode);
                 refusal = ReasonToRefuse(request);
                 if (refusal == null)
                 {
@@ -287,6 +287,8 @@ namespace SRMultiplayer.Networking
         {
             if (request.Protocol != Globals.ProtocolNumber)
                 return $"Version mismatch: the host runs Slimes Together Strong {Globals.Version} (protocol {Globals.ProtocolNumber}), you run protocol {request.Protocol}. Install the same release.";
+            if (request.Version != Globals.Version)
+                return $"Version mismatch: the host runs Slimes Together Strong {Globals.Version}, you run {request.Version}. Install the same release.";
             if (request.Code != Settings.HostCode)
                 return "That join code isn't right. The host finds it on their Multiplayer screen.";
             if (!Settings.IsValidUsername(request.Username))

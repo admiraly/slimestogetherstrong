@@ -96,6 +96,7 @@ namespace SRMultiplayer.Networking
                 new JoinRequest
                 {
                     Protocol = Globals.ProtocolNumber,
+                    Version = Globals.Version,
                     Code = code,
                     PlayerId = Globals.UserData.UUID,
                     Username = Globals.Username,

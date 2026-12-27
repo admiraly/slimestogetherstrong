@@ -39,11 +39,12 @@ public class JoinCodeTests
 public class JoinRequestTests
 {
     private const int Protocol = 1;
+    private const string Version = "0.1.0";
     private const string Code = "ABCDEFGH";
 
     private static JoinRequest Request() => new()
     {
-        Protocol = Protocol, Code = Code, PlayerId = Guid.NewGuid(), Username = "Beatrix", Mods = ["a@1", "b@2"], Dlcs = [1, 2, 3],
+        Protocol = Protocol, Version = Version, Code = Code, PlayerId = Guid.NewGuid(), Username = "Beatrix", Mods = ["a@1", "b@2"], Dlcs = [1, 2, 3],
     };
 
     private static NetBuffer Written(JoinRequest request)
@@ -57,7 +58,7 @@ public class JoinRequestTests
     public void A_request_arrives_as_sent()
     {
         var sent = Request();
-        var read = JoinRequest.Read(Written(sent), Protocol, Code);
+        var read = JoinRequest.Read(Written(sent), Protocol, Version, Code);
         Assert.Equal(sent.PlayerId, read.PlayerId);
         Assert.Equal(sent.Username, read.Username);
         Assert.Equal(sent.Mods, read.Mods);
@@ -65,9 +66,17 @@ public class JoinRequestTests
     }
 
     [Fact]
+    public void Nothing_after_another_version_is_read()
+    {
+        var read = JoinRequest.Read(Written(Request()), Protocol, "0.2.0", Code);
+        Assert.Equal(Version, read.Version);
+        Assert.Null(read.Code);
+    }
+
+    [Fact]
     public void Nothing_after_a_wrong_code_is_read()
     {
-        var read = JoinRequest.Read(Written(Request()), Protocol, "HGFEDCBA");
+        var read = JoinRequest.Read(Written(Request()), Protocol, Version, "HGFEDCBA");
         Assert.Null(read.Username);
         Assert.Empty(read.Mods);
     }
@@ -79,7 +88,7 @@ public class JoinRequestTests
         for (int bytes = 0; bytes < whole.LengthBytes; bytes++)
         {
             var cut = new NetBuffer { Data = whole.Data.Take(bytes).Concat(new byte[64]).ToArray(), LengthBits = bytes * 8 }; // stale bytes after the end, as in a recycled buffer
-            Assert.Throws<NetException>(() => JoinRequest.Read(cut, Protocol, Code));
+            Assert.Throws<NetException>(() => JoinRequest.Read(cut, Protocol, Version, Code));
         }
     }
 
@@ -90,11 +99,12 @@ public class JoinRequestTests
     {
         var buffer = new NetBuffer();
         buffer.Write(Protocol);
+        buffer.Write(Version);
         buffer.Write(Code);
         buffer.Write(Guid.NewGuid().ToByteArray());
         buffer.Write("Stranger");
         buffer.Write(count);
-        Assert.Throws<NetException>(() => JoinRequest.Read(buffer, Protocol, Code));
+        Assert.Throws<NetException>(() => JoinRequest.Read(buffer, Protocol, Version, Code));
     }
 }
 

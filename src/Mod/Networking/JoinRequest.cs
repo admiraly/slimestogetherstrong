@@ -10,6 +10,7 @@ namespace SRMultiplayer.Networking
     public sealed class JoinRequest
     {
         public int Protocol;
+        public string Version;
         public string Code;
         public Guid PlayerId;
         public string Username;
@@ -19,6 +20,7 @@ namespace SRMultiplayer.Networking
         public void Write(NetBuffer message)
         {
             message.Write(Protocol); // always first, so any two releases can tell each other apart
+            message.Write(Version);
             message.Write(Code);
             message.Write(PlayerId.ToByteArray());
             message.Write(Username);
@@ -29,12 +31,14 @@ namespace SRMultiplayer.Networking
         }
 
         /// <summary>
-        /// Reads a request, throwing if it's malformed. When the protocol or the code isn't the host's, reads no further.
+        /// Reads a request, throwing if it's malformed. When the protocol, the version or the code isn't the host's, reads no further.
         /// </summary>
-        public static JoinRequest Read(NetBuffer message, int hostProtocol, string hostCode)
+        public static JoinRequest Read(NetBuffer message, int hostProtocol, string hostVersion, string hostCode)
         {
             var request = new JoinRequest { Protocol = message.ReadInt32() };
             if (request.Protocol != hostProtocol) return request;
+            request.Version = message.ReadString();
+            if (request.Version != hostVersion) return request;
             request.Code = message.ReadString();
             if (request.Code != hostCode) return request;
 
