@@ -128,6 +128,14 @@ together "pod $POD open"
 gained DEEP_BRINE_CRAFT 2; gained LAVA_DUST_CRAFT 1
 agree "pod" "pod $POD" OPEN
 
+echo "== a wild phase lemon tree"
+both "tp 78 25 684"; sleep 6
+both "lemontree now"; sleep 5
+agree "tree" lemontree; from_now LEMON_FRUIT CUBERRY_FRUIT
+tell host "phase CUBERRY_FRUIT"; gained LEMON_FRUIT 1
+tell guest "phase CUBERRY_FRUIT"; gained LEMON_FRUIT 2; gained CUBERRY_FRUIT 0
+agree "tree after two fruits" lemontree
+
 echo "== crops while the players come and go"
 tell guest "tp $AT_PATCH"; sleep 6
 tell guest "sprout $PATCH"; sleep 3

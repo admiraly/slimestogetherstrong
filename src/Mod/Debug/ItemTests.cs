@@ -33,6 +33,9 @@ namespace SRMultiplayer.Debugging
         /// <summary>What grows in this land plot, or the wild patch with this network ID.</summary>
         private static SpawnResource Spawner(string s) => int.TryParse(s, out int id) ? Globals.SpawnResources[id].SpawnResource : Plot(s).GetComponentInChildren<SpawnResource>(true);
 
+        /// <summary>The nearest wild phase lemon tree.</summary>
+        private static SpawnResource LemonTree => UnityEngine.Object.FindObjectsOfType<LemonPhasor>().OrderBy(t => (t.transform.position - Scene.Player.transform.position).sqrMagnitude).First().GetComponent<SpawnResource>();
+
         /// <summary>A silo opening that is in use, switched to this slot as its button does.</summary>
         private static SiloCatcher Catcher(string plot, string slot)
         {
@@ -180,6 +183,18 @@ namespace SRMultiplayer.Debugging
                     return true;
                 case "price": // price PLORT: what it sells for now
                     Out("price " + Scene.EconomyDirector.GetCurrValue(Id(a[1])));
+                    return true;
+                case "lemontree": // lemontree [now]: the nearest wild phase lemon tree and how many lemons hang on it; now: its next ones are due, and ripe
+                    if (a.Length > 1)
+                    {
+                        LemonTree.model.nextSpawnTime = Scene.TimeDirector.WorldTime();
+                        LemonTree.model.nextSpawnRipens = true;
+                    }
+                    Out($"lemontree {LemonTree.transform.position} lemons={LemonTree.SpawnJoints.Count(j => j.connectedBody != null)}");
+                    return true;
+                case "phase": // phase TYPE: a new fruit touches a ripe lemon on that tree
+                    SRBehaviour.InstantiateActor(SRSingleton<GameContext>.Instance.LookupDirector.GetPrefab(Id(a[1])), Scene.GameModel.player.currRegionSetId, LemonTree.PickRipeResourceJoint().transform.position, Quaternion.identity);
+                    Out("phase " + a[1]);
                     return true;
                 case "index": // index: how often the cells list each actor, for slimes looking for food, drones and the limit on slimes in a cell
                     {
