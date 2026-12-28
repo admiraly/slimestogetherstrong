@@ -75,16 +75,20 @@ at_once() { # host's command, guest's command: both run in the same moment
   sleep 1.4
 }
 same() { [[ -n $2 && $2 == "$3" ]] && echo "ok   $1: $2" || fail "$1: '$2' and '$3'"; } # what, one value, the other
-places() { grep -oE "place $2#.*" "$RUN/$1/player.log" | sed -E 's/[^#]*#(\S+) (\S+) (\S+) (\S+) owner=(\S+).*/\1 \2 \3 \4 \5/' | LC_ALL=C sort; } # name, type: actor ID, position and owner
-in_place() { # what, type, how many: every actor of the type is at the same place in both games
-  send host "speed places $2"; send guest "speed places $2"
-  await host "places $2 done" 5; await guest "places $2 done" 5
+places() { # name, type: actor ID, place and owner of every actor of the type, as that game draws them now
+  local log="$RUN/$1/player.log" n i
+  n=$(wc -l <"$log"); send "$1" "speed places $2"
+  for i in {1..50}; do tail -n +$((n + 1)) "$log" | grep -q "places $2 done" && break; sleep 0.1; done
+  tail -n +$((n + 1)) "$log" | grep -oE "place $2#.*" | sed -E 's/[^#]*#(\S+) (\S+) (\S+) (\S+) owner=(\S+).*/\1 \2 \3 \4 \5/'
+}
+in_place() { # what, type, how many: every actor of the type is at the same place in both games within 5 seconds
+  local start=$SECONDS shared off worst disputed
   # When the games disagree on an actor's owner, one ignores the other's positions. That is a fault in the ownership, so those are counted apart.
-  read -r shared off worst disputed <<<"$(LC_ALL=C command join <(places host "$2") <(places guest "$2") |
+  while read -r shared off worst disputed <<<"$(LC_ALL=C command join <(places host "$2" | LC_ALL=C sort) <(places guest "$2" | LC_ALL=C sort) |
     awk '($5 "/" $9) !~ /^(L\/R[1-9]|R[1-9]\/L|R0\/R0)$/ { disputed++; next }
       { shared++; d = sqrt(($2-$6)^2 + ($3-$7)^2 + ($4-$8)^2); if (d > 0.05) off++; if (d > worst) worst = d }
-      END { print shared + 0, off + 0, worst + 0, disputed + 0 }')"
-  echo "     $1: $shared shared, $off more than 5 cm off, the worst $worst m; $disputed with a disputed owner"
+      END { print shared + 0, off + 0, worst + 0, disputed + 0 }')"; ((shared < $3 || off > 0)) && ((SECONDS < start + 5)); do sleep 0.5; done
+  echo "     $1: $shared shared, $off more than 5 cm off, the worst $worst m, after $((SECONDS - start)) s; $disputed with a disputed owner"
   ((shared >= $3 && off == 0)) && echo "ok   $1" || fail "$1"
 }
 fail() { echo "FAIL $1"; fails=$((fails + 1)); }

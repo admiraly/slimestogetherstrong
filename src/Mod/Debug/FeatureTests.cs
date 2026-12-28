@@ -78,7 +78,8 @@ namespace SRMultiplayer.Debugging
                 case "target": // what the HUD says about what the player looks at
                     {
                         var ui = SRSingleton<TargetingUI>.Instance;
-                        AutoTest.Out("target " + (ui.nameText.enabled ? ui.nameText.text + " | " + ui.infoText.text.Replace("\n", " | ") : "none"));
+                        var at = Scene.PlayerState.Targeting;
+                        AutoTest.Out("target " + (ui.nameText.enabled ? ui.nameText.text + " | " + ui.infoText.text.Replace("\n", " | ") : "none, but it looks at " + (at != null ? at.transform.root.name + "/" + at.name : "nothing")));
                         break;
                     }
                 case "corral": // corral CELL [n]: the n-th corral of this part of the ranch: its plot's ID, the middle of its floor and how many slimes live in it

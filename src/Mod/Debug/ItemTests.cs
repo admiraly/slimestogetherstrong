@@ -228,9 +228,6 @@ namespace SRMultiplayer.Debugging
                         Out($"index twice={cells.Values.Sum(c => c.Count - c.Distinct().Count())} destroyed={cells.Values.Sum(c => c.Count(e => e.GameObject == null))} wrong={wrong}");
                         return true;
                     }
-                case "carry": // carry TYPE X Y Z: the one this game simulates is there now, as after walking there with it in front of the vacpack
-                    Globals.Actors.Values.First(x => x != null && x.isActiveAndEnabled && x.IsLocal && x.Ident == (ushort)Id(a[1])).transform.position = new Vector3(float.Parse(a[2], CultureInfo.InvariantCulture), float.Parse(a[3], CultureInfo.InvariantCulture), float.Parse(a[4], CultureInfo.InvariantCulture));
-                    return true;
                 case "sky": // sky HOURS: move the clock forward
                     Scene.TimeDirector.FastForwardTo(Scene.TimeDirector.WorldTime() + double.Parse(a[1], CultureInfo.InvariantCulture) * 3600);
                     return true;
