@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # The AI player and a friend: it stays while the host starts and stops hosting, listens to the guest too, no one else can pass for it, and
 # when its game or the host's ends in whatever way, the rest is as it should be.
-# Usage: tests/ai-together.sh   (see tests/lib.sh for the setup)
+# Usage: tests/ai-together.sh [-srmp-lag MS] [-srmp-loss FRACTION]   (extra options go to both games; see tests/lib.sh for the setup)
 . "$(dirname "$0")/ai-lib.sh"
 EXPECTED='Socket' # the host's game is killed at the end
-mkdir -p "$RUN/guest"; start guest -srmp-code $CODE -srmp-uuid $GUEST_ID
-start_alone; await guest 'scene .* -> 2 ' 30 || exit 1
+mkdir -p "$RUN/guest"; start guest -srmp-code $CODE -srmp-uuid $GUEST_ID "$@"
+start_alone "$@"; await guest 'scene .* -> 2 ' 30 || exit 1
 comes
 
 send host "host $PORT"; await host "Hosting on port $PORT" 10
