@@ -1,0 +1,351 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using InControl;
+using SRMultiplayer.Networking;
+using UnityEngine;
+
+namespace SRMultiplayer.Ai
+{
+    /// <summary>
+    /// The AI player's hands: they press the buttons a player would, so everything it does goes through the game's own rules and everyone sees
+    /// it. One thing is easier for it: its vacpack only takes what it wants, however much else is in front of it.
+    /// </summary>
+    public static class Hands
+    {
+        private const float GrabSeconds = 4, ShootSeconds = 2, FillSeconds = 20, SpraySeconds = 15, ChaseSeconds = 30;
+        internal const float GrabFrom = 5, ItemSize = 0.4f; // metres
+        private const float SprayFrom = 8, AtOpening = 3; // metres
+        private const int Sides = 3; // from which it tries to get at something
+        private const float ButtonSeconds = 0.45f; // a silo's button doesn't take more than one press in that time
+        private const Identifiable.Id WaterId = Identifiable.Id.WATER_LIQUID;
+        public const int EnoughWater = 10;
+
+        /// <summary>A button of the game, pressed as far as Value says. It is among the action's keys like a real one.</summary>
+        private class Button : BindingSource
+        {
+            public float Value;
+            public override string Name => "AI player";
+            public override string DeviceName => "AI player";
+            public override InputDeviceClass DeviceClass => InputDeviceClass.Keyboard;
+            public override InputDeviceStyle DeviceStyle => InputDeviceStyle.Unknown;
+            public override BindingSourceType BindingSourceType => BindingSourceType.KeyBindingSource;
+            public override float GetValue(InputDevice device) => Value;
+            public override bool GetState(InputDevice device) => Value > 0;
+            public override bool Equals(BindingSource other) => ReferenceEquals(this, other);
+            public override void Save(BinaryWriter writer) { }
+            public override void Load(BinaryReader reader, ushort version) { }
+        }
+
+        private static readonly Dictionary<PlayerAction, Button> s_Buttons = new Dictionary<PlayerAction, Button>();
+        private static Func<GameObject, bool> s_Wants; // what the vacpack may take, or null
+
+        private static SceneContext Scene => SRSingleton<SceneContext>.Instance;
+        internal static WeaponVacuum Vacpack => Scene.Player.GetComponentInChildren<WeaponVacuum>();
+        public static Ammo Ammo => Scene.PlayerState.Ammo;
+
+        public static int Water => Ammo.GetCount(WaterId);
+
+        /// <summary>Whether the last of these did what it should.</summary>
+        public static bool Done { get; private set; }
+
+        public static void Press(PlayerAction action, float value = 1)
+        {
+            if (!s_Buttons.TryGetValue(action, out var button)) s_Buttons.Add(action, button = new Button());
+            button.Value = value;
+            if (value > 0 && !action.Bindings.Contains(button)) action.AddBinding(button); // loading the settings takes it out again
+        }
+
+        public static void Release(PlayerAction action) => Press(action, 0);
+
+        public static void ReleaseAll()
+        {
+            foreach (var button in s_Buttons.Values) button.Value = 0;
+            SwitchOff();
+        }
+
+        /// <summary>For silos and the like: whether they give things out when the vacpack is on in front of them.</summary>
+        internal static bool Pulls { get; private set; }
+
+        /// <summary>For the vacpack: whether it may take this.</summary>
+        internal static bool Wants(GameObject item) => s_Wants != null && s_Wants(item);
+
+        /// <summary>Whether the vacpack has room for one more of these.</summary>
+        public static bool HasRoomFor(Identifiable.Id id) => RoomFor(id) > 0;
+
+        /// <summary>How many more of these the vacpack takes. It has one slot for each kind.</summary>
+        public static int RoomFor(Identifiable.Id id)
+        {
+            int slot = Ammo.GetAmmoIdx(id) ?? Enumerable.Range(0, Ammo.GetUsableSlotCount()).Where(i => Ammo.CouldAddToSlot(id, i, false)).DefaultIfEmpty(-1).First();
+            return slot < 0 ? 0 : Ammo.GetSlotMaxCount(id, slot) - Ammo.GetSlotCount(slot);
+        }
+
+        /// <summary>What is in the vacpack, water aside.</summary>
+        public static IEnumerable<Identifiable.Id> Carried => Ammo.Slots.Where(s => s != null && s.count > 0 && !Identifiable.IsLiquid(s.id)).Select(s => s.id);
+
+        private static void SwitchOff()
+        {
+            Release(SRInput.Actions.vac);
+            Pulls = false;
+            s_Wants = null;
+        }
+
+        /// <summary>How many things it has ever taken with the vacpack.</summary>
+        public static int Taken { get; private set; }
+
+        /// <summary>Everything it carries, water aside.</summary>
+        public static int Load => Ammo.Slots.Where(s => s != null && !Identifiable.IsLiquid(s.id)).Sum(s => s.count);
+
+        /// <summary>Takes these, the nearest first, as long as there are any and it has room. What it can't walk to or doesn't get, it tries from another side.</summary>
+        /// <param name="find">Looks for them again after each.</param>
+        /// <param name="wanted">How many more it should take.</param>
+        internal static IEnumerator TakeAll(Func<IEnumerable<NetworkActor>> find, Func<int> wanted)
+        {
+            for (int most = wanted(); most > 0; most = wanted())
+            {
+                var all = find().Where(actor => HasRoomFor((Identifiable.Id)actor.Ident)).ToList();
+                var next = Surroundings.Nearest(all);
+                if (next == null) yield break;
+#if DEBUG
+                SRMP.Log($"takes {next.name} at {next.transform.position}, has {Load}, wants {all.Count}", "AI");
+#endif
+                var also = new HashSet<GameObject>(all.Where(actor => actor != next && !Grows(actor)).OrderBy(actor => Vector3.Distance(actor.transform.position, next.transform.position)).Take(most - 1).Select(actor => actor.gameObject));
+                yield return Take(next.gameObject, Never, also.Contains);
+                for (int side = 1; !Done && next != null && side < Sides; side++)
+                {
+                    yield return Body.TeleportNear(next.transform.position, Ranch.RegionSetOf(next), GrabFrom, ItemSize, Body.Position);
+                    if (next == null || !Body.Arrived) break; // there is nowhere to get at it from
+                    yield return Take(next.gameObject, Never, also.Contains);
+                }
+                if (!Done && next != null) Surroundings.Avoid(next.gameObject);
+            }
+        }
+
+        private static bool Never() => false;
+
+        // Pulled loose together with others, it would roll away
+        private static bool Grows(NetworkActor actor) => actor.ResourceCycle != null && actor.ResourceCycle.model.state == ResourceCycle.State.RIPE;
+
+        /// <summary>Walks up to the item and takes it with the vacpack.</summary>
+        /// <param name="giveUp">Whether something else is more important now.</param>
+        /// <param name="also">What else it takes if the vacpack catches it at the same time.</param>
+        public static IEnumerator Take(GameObject item, Func<bool> giveUp, Func<GameObject, bool> also = null)
+        {
+            Done = false;
+            float late = Time.time + ChaseSeconds;
+            yield return Body.WalkTo(() => item != null ? item.transform.position : Body.Position, GrabFrom, () => item == null || giveUp() || Time.time > late, ItemSize);
+            if (item == null || !Body.Arrived) yield break;
+
+            var id = Identifiable.GetId(item);
+            int had = Ammo.GetCount(id), load = Load;
+            var caught = new HashSet<GameObject>();
+            s_Wants = thing =>
+            {
+                if (thing != item && (also == null || !also(thing))) return false;
+                caught.Add(thing);
+                return true;
+            };
+            for (float until = Time.time + GrabSeconds; Time.time < until && HasRoomFor(id) && !giveUp();)
+            {
+                // What it has caught besides would be flung away if it stopped now
+                var next = item != null ? item : caught.FirstOrDefault(thing => thing != null && thing.GetComponent<Vacuumable>().isCaptive());
+                if (next == null) break;
+                Body.LookAt(next.transform.position);
+                if (Body.IsLookingAt(next.transform.position, 15)) Press(SRInput.Actions.vac);
+                yield return null;
+            }
+            SwitchOff();
+            yield return null;
+            yield return null; // by then the vacpack has let go of everything else it caught
+            var vacpack = Vacpack;
+            for (float until = Time.time + 1; vacpack.animatingConsume.Any(thing => thing != null) && Time.time < until;) yield return null; // it still swallows the last
+            Done = Ammo.GetCount(id) > had;
+            Taken += Mathf.Max(0, Load - load);
+#if DEBUG
+            if (!Done && item != null)
+            {
+                var from = vacpack.vacOrigin.transform.position;
+                var vac = item.GetComponent<Vacuumable>();
+                SRMP.Log($"vacpack at {from} sees {(Physics.Raycast(from, item.transform.position - from, out var hit, vacpack.maxVacDist, -536887557) ? $"{hit.collider.name}/{LayerMask.LayerToName(hit.collider.gameObject.layer)} at {hit.distance:0.0} of {Vector3.Distance(from, item.transform.position):0.0}" : "nothing")}, enabled={vac.enabled} can={vac.canCapture()} captive={vac.isCaptive()} pending={vac.Pending} kinematic={item.GetComponent<Rigidbody>().isKinematic} caught={caught.Count} room={HasRoomFor(id)}", "AI");
+            }
+#endif
+            if (!Done && item != null) SRMP.Log($"Couldn't take {item.name} at {item.transform.position} from {Body.Position}, looking {Vector3.Angle(Body.Forward, item.transform.position - Body.EyePosition):0} degrees past it", "AI");
+        }
+
+        /// <summary>Shoots some of what it carries at a place, which should be close.</summary>
+        public static IEnumerator Shoot(Identifiable.Id id, int count, Func<Vector3> at)
+        {
+            Done = false;
+            for (float until = Time.time + ShootSeconds; !Body.IsLookingAt(at(), 4) && Time.time < until;)
+            {
+                Body.LookAt(at());
+                yield return null;
+            }
+            int target = Mathf.Max(0, Ammo.GetCount(id) - count);
+            for (float until = Time.time + ShootSeconds + count; Ammo.GetCount(id) > target && Time.time < until;)
+            {
+                Body.LookAt(at());
+                if (Ammo.GetSelectedId() != id) Ammo.SetAmmoSlot(Ammo.GetAmmoIdx(id).Value);
+                Press(SRInput.Actions.attack);
+                yield return null;
+            }
+            Release(SRInput.Actions.attack);
+            Done = Ammo.GetCount(id) <= target;
+            yield return null; // so that the button has been let go before it's pressed again
+        }
+
+        /// <summary>Goes after a Tarr and shoots water at it until it is gone or the water is.</summary>
+        public static IEnumerator Spray(GameObject tarr, Func<bool> giveUp)
+        {
+            for (float until = Time.time + SpraySeconds; tarr != null && Water > 0 && Time.time < until && !giveUp();)
+            {
+                yield return Body.WalkTo(() => tarr != null ? tarr.transform.position : Body.Position, SprayFrom, () => tarr == null || giveUp(), Paths.ThingSize);
+                if (tarr == null || !Body.Arrived) break;
+                yield return Shoot(WaterId, 1, () => tarr != null ? tarr.transform.position : Body.EyePosition + Body.Forward);
+            }
+            Done = tarr == null;
+        }
+
+        /// <summary>The point of some water that is nearest to a place.</summary>
+        internal static Vector3 PlaceIn(LiquidSource water, Vector3 to) =>
+            water.TryGetComponent(out Collider collider) ? collider.bounds.ClosestPoint(to) : water.transform.position;
+
+        /// <summary>Fills up the vacpack at some water.</summary>
+        public static IEnumerator Fill(LiquidSource water, Func<bool> giveUp)
+        {
+            Done = false;
+            yield return Body.WalkTo(() => water != null ? PlaceIn(water, Body.Position) : Body.Position, GrabFrom, () => water == null || giveUp());
+            if (!Body.Arrived) yield break;
+
+            int had = Water;
+            var source = water.gameObject;
+            s_Wants = thing => thing == source;
+            for (float until = Time.time + FillSeconds; water != null && HasRoomFor(WaterId) && Time.time < until && !giveUp();)
+            {
+                var place = PlaceIn(water, Body.Position);
+                Body.LookAt(place);
+                if (Body.IsLookingAt(place, 15)) Press(SRInput.Actions.vac);
+                yield return null;
+            }
+            SwitchOff();
+            Done = Water > had;
+        }
+
+        private static Vector3 InFrontOf(Transform opening) => opening.position + opening.forward * AtOpening;
+
+        /// <summary>Goes to a silo or something like it and presses its button until it's the turn of this slot. Done: it is.</summary>
+        private static IEnumerator Open(DroneNetwork.StorageMetadata slot)
+        {
+            Done = false;
+            var opening = slot.catcher.transform;
+            yield return Body.WalkTo(() => InFrontOf(opening), 1.5f);
+            if (!Body.Arrived) yield break;
+            var button = slot.storage.GetComponentsInChildren<SiloStorageActivator>().FirstOrDefault(b => b.siloCatcher == slot.catcher);
+            for (int presses = 0; button != null && slot.catcher.slotIdx != slot.index && presses < button.siloSlotUIs.Count; presses++)
+            {
+                Body.LookAt(button.transform.position);
+                yield return ButtonSeconds;
+                button.Activate();
+            }
+            Done = slot.catcher.slotIdx == slot.index;
+        }
+
+        /// <summary>Shoots some of what it carries into a silo or something like it.</summary>
+        public static IEnumerator Put(Identifiable.Id id, int count, DroneNetwork.StorageMetadata slot)
+        {
+            yield return Open(slot);
+            if (!Done) yield break;
+            int before = slot.count;
+            yield return Shoot(id, count, () => slot.catcher.transform.position);
+            yield return 0.5f;
+            Done = slot.count > before;
+        }
+
+        /// <summary>Shoots some of what it carries into a refinery.</summary>
+        public static IEnumerator Refine(Identifiable.Id id, int count, SiloCatcher refinery)
+        {
+            Done = false;
+            yield return Body.WalkTo(() => refinery.transform.position, GrabFrom, null, Paths.ThingSize);
+            if (!Body.Arrived) yield break;
+            int before = Scene.GadgetDirector.GetRefineryCount(id);
+            yield return Shoot(id, count, () => refinery.transform.position);
+            yield return 0.5f;
+            Done = Scene.GadgetDirector.GetRefineryCount(id) > before;
+        }
+
+        /// <summary>Sells some of what it carries.</summary>
+        public static IEnumerator Sell(Identifiable.Id id, int count, ScorePlort market)
+        {
+            Done = false;
+            yield return Body.WalkTo(() => market.transform.position, GrabFrom, null, Paths.ThingSize);
+            if (!Body.Arrived) yield break;
+            int before = SRSingleton<SceneContext>.Instance.PlayerState.GetCurrency();
+            yield return Shoot(id, count, () => market.transform.position);
+            yield return 0.5f;
+            Done = SRSingleton<SceneContext>.Instance.PlayerState.GetCurrency() > before;
+        }
+
+        /// <summary>Shoots some of what it carries over the walls of a corral or a coop, to this place in it.</summary>
+        public static IEnumerator Throw(Identifiable.Id id, Vector3 to, float from, int count = 1)
+        {
+            Done = false;
+            yield return Body.WalkTo(() => to, from);
+            if (Body.Arrived) yield return Shoot(id, count, () => to + Vector3.up);
+        }
+
+        /// <summary>Takes some of what a silo or something like it holds. Done: it got at least one.</summary>
+        public static IEnumerator TakeOut(Identifiable.Id id, int count, DroneNetwork.StorageMetadata slot)
+        {
+            yield return Open(slot);
+            if (!Done) yield break;
+
+            var opening = slot.catcher.transform;
+            int stock = slot.count, had = Ammo.GetCount(id);
+            s_Wants = item => Identifiable.GetId(item) == id;
+            for (float until = Time.time + ShootSeconds + count; Ammo.GetCount(id) < had + count && HasRoomFor(id) && Time.time < until;)
+            {
+                Body.LookAt(opening.position);
+                if (Pulls && stock - slot.count >= count) until = Time.time + ShootSeconds; // the last ones are on their way
+                Pulls = stock - slot.count < count;
+                if (Body.IsLookingAt(opening.position, 10)) Press(SRInput.Actions.vac);
+                yield return null;
+            }
+            SwitchOff();
+            yield return null;
+            Done = Ammo.GetCount(id) > had;
+        }
+
+        /// <summary>Takes a slime that is too large for the vacpack, carries it in front of it and shoots it at a place.</summary>
+        public static IEnumerator Carry(GameObject slime, Vector3 to, float from)
+        {
+            Done = false;
+            yield return Body.WalkTo(() => slime != null ? slime.transform.position : Body.Position, GrabFrom, () => slime == null, Paths.ThingSize);
+            if (slime == null || !Body.Arrived) yield break;
+
+            var vacpack = Vacpack;
+            s_Wants = item => item == slime;
+            for (float until = Time.time + GrabSeconds; slime != null && vacpack.held != slime && Time.time < until;)
+            {
+                Body.LookAt(slime.transform.position);
+                if (Body.IsLookingAt(slime.transform.position, 15)) Press(SRInput.Actions.vac);
+                yield return null;
+            }
+            if (slime != null && vacpack.held == slime)
+            {
+                yield return Body.WalkTo(() => to, from, () => slime == null || vacpack.held != slime);
+                for (float until = Time.time + ShootSeconds; Body.Arrived && vacpack.held == slime && Time.time < until;)
+                {
+                    Body.LookAt(to + Vector3.up);
+                    if (Body.IsLookingAt(to + Vector3.up, 4)) Press(SRInput.Actions.attack);
+                    yield return null;
+                }
+                Done = Body.Arrived && slime != null && vacpack.held != slime;
+            }
+            Release(SRInput.Actions.attack);
+            SwitchOff();
+            yield return null;
+        }
+    }
+}

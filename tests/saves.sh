@@ -90,6 +90,6 @@ await guest 'scene .* -> 2 ' 30 4; sleep 4; join 4; sleep 3
 same "the guest's vacpack after going back" "$(vac 2)" PINK_SLIMEx7
 
 # The first run's log has the errors of the full disk; finish looks at the last one's.
-errors=$(grep -E '(Exception|Error)' "$RUN/host/player-2.log" | cut -c1-200 | sort | uniq -c | sort -rn | head)
+errors=$(errors_in "$RUN/host/player-2.log" | cut -c1-200 | sort | uniq -c | sort -rn | head)
 [[ -z $errors ]] && echo 'ok   host after the crash: no errors in its log' || { fail 'host after the crash: errors in its log'; echo "$errors"; }
 finish

@@ -45,6 +45,8 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerTeleport: OnPlayerTeleport(new PacketPlayerTeleport(im)); break;
                 case PacketType.Ping: Pings.Instance.Show(new PacketPing(im)); break;
                 case PacketType.PlayerBitten: Hunting.Receive(new PacketPlayerBitten(im)); break;
+                case PacketType.AiOrder: Ai.AiPlayer.Instance.OnOrder(new PacketAiOrder(im)); break;
+                case PacketType.AiState: Ai.AiStatus.Receive(new PacketAiState(im)); break;
                 case PacketType.TeleportAsk: Teleport.Instance.Answer(new PacketTeleportAsk(im).Visitor).Send(); break;
                 case PacketType.TeleportAnswer: Teleport.Instance.OnAnswer(new PacketTeleportAnswer(im)); break;
 

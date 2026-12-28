@@ -43,6 +43,11 @@ namespace SRMultiplayer.Features
             }).OrderBy(i => Kind(i.Id)).ThenBy(i => i.Name, StringComparer.CurrentCulture).ToList();
         }
 
+        /// <summary>How many of each kind lie in the silos, all over the ranch.</summary>
+        public static Dictionary<Identifiable.Id, int> InSilos() => SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().Values.Where(p => p.typeId == LandPlot.Id.SILO)
+            .SelectMany(p => p.siloAmmo.Values).SelectMany(a => a.slots).Where(s => s != null && s.id != Identifiable.Id.NONE && s.count > 0)
+            .GroupBy(s => s.id, Identifiable.idComparer).ToDictionary(kind => kind.Key, kind => kind.Sum(s => s.count), Identifiable.idComparer);
+
         private static string NameOf(int place) => place <= RanchParts.Count ? RanchParts.NameOf(place) : RanchParts.NameOf(PediaDirector.Id.REFINERY);
 
         private static int Kind(Identifiable.Id id) =>

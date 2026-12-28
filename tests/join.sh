@@ -121,5 +121,5 @@ same 'whom the second guest sees' "$(last guest2 '\] players ')" 'guest=0.25 gue
 same 'where the first guest sees everyone' "$(last guest '\] places ')" "$(last host '\] places ')"
 same 'where the second guest sees everyone' "$(last guest2 '\] places ')" "$(last host '\] places ')"
 same 'who is at the ranch' "$(ranch cellRanch_Home players | tr , '\n' | wc -l)" 2 # the host and the second guest
-same "errors in the second guest's log" "$(count guest2 '(Exception|Error)')" 0
+same "errors in the second guest's log" "$(errors_in "$RUN/guest2/player.log" | wc -l)" 0
 finish

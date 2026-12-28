@@ -18,7 +18,7 @@ namespace SRMultiplayer
         /// Players must have the same protocol number to play together. Raise it with every release. The numbers start at 1
         /// and use their own network id ("slimestogetherstrong"), so they never mix with SRMP, calm-coop or MultiSlomer games.
         /// </summary>
-        public static int ProtocolNumber = 1;
+        public static int ProtocolNumber = 2;
         /// <summary>Lidgren application id: games with another id can't even complete a handshake.</summary>
         public const string NetworkAppId = "slimestogetherstrong";
         public static UserData UserData;

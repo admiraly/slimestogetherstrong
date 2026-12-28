@@ -20,7 +20,7 @@ expected='Pogofruit 27: The Ranch 27 | Carrot 121: The Ranch 121 | Heart Beet 14
 for n in host guest; do tap $n $KEY; same "$n" "$(ask $n storage)" "$expected"; done
 turn=(host guest); i=0
 for cell in Ranch_Home Ranch_Overgrowth Ranch_Grotto Ranch_Docks Ranch_Lab Wilds_OgdensOutpost VALLEY_MochiEstate VIKTOR_ViktorLab; do
-  plot=$(ask host "silo cell$cell"); settle 0
+  plot=$(ask host "build SILO cell$cell" | cut -d' ' -f1); settle 0
   send ${turn[i++ % 2]} "stock $plot TABBY_PLORT"
 done
 send guest "put PHOSPHOR_PLORT $SILO 2"; send host 'refine TABBY_PLORT 20'; send guest 'refine DEEP_BRINE_CRAFT 1200'; settle 1

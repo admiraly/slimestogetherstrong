@@ -43,7 +43,7 @@ namespace SRMultiplayer.Patches
         }
     }
 
-    /// <summary>Adds a Multiplayer button after Options on the pause menu.</summary>
+    /// <summary>Adds a Multiplayer and an AI Player button after Options on the pause menu.</summary>
     [HarmonyPatch(typeof(PauseMenu), "Awake")]
     class PauseMenu_Awake
     {
@@ -52,12 +52,14 @@ namespace SRMultiplayer.Patches
             try
             {
                 var options = __instance.optionsButton;
-                var button = NativeMultiplayerMenu.CloneButton(options, options.transform.parent, NativeMultiplayerMenu.Label,
-                    () => __instance.WaitFor(NativeMultiplayerMenu.Open(__instance.optionsUI).gameObject));
-                button.transform.SetSiblingIndex(options.transform.GetSiblingIndex() + 1);
+                Add(NativeMultiplayerMenu.Label, 1, () => NativeMultiplayerMenu.Open(__instance.optionsUI));
+                Add(Ai.AiMenu.Label, 2, Ai.AiMenu.Open);
+                void Add(string label, int place, Func<ColumnScreen> open) => NativeMultiplayerMenu
+                    .CloneButton(options, options.transform.parent, label, () => __instance.WaitFor(open().gameObject))
+                    .transform.SetSiblingIndex(options.transform.GetSiblingIndex() + place);
                 NativeMultiplayerMenu.LinkColumn(options.transform.parent);
             }
-            catch (Exception e) { SRMP.Log("Couldn't add the Multiplayer button to the pause menu: " + e); }
+            catch (Exception e) { SRMP.Log("Couldn't add the mod's buttons to the pause menu: " + e); }
         }
     }
 }

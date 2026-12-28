@@ -1,0 +1,180 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using SRMultiplayer.Networking;
+using UnityEngine;
+
+namespace SRMultiplayer.Ai
+{
+    /// <summary>Fetching and carrying, which most of the AI player's jobs are made of.</summary>
+    internal static class Errands
+    {
+        public const string SellPlorts = "sell"; // instead of storing them
+
+        private static bool s_Sells;
+        private static readonly HashSet<Identifiable.Id> s_NoRoomFor = new HashSet<Identifiable.Id>(Identifiable.idComparer), s_NotRefined = new HashSet<Identifiable.Id>(Identifiable.idComparer),
+            s_NoFoodFor = new HashSet<Identifiable.Id>(Identifiable.idComparer);
+        private static readonly HashSet<string> s_NoWayTo = new HashSet<string>();
+
+        /// <summary>Whether there was anything to do since it began.</summary>
+        public static bool HasWorked { get; private set; }
+
+        /// <param name="sells">Whether it sells the plorts instead of storing them.</param>
+        internal static void Begin(bool sells)
+        {
+            s_Sells = sells;
+            HasWorked = false;
+            s_NoRoomFor.Clear();
+            s_NotRefined.Clear();
+            s_NoFoodFor.Clear();
+            s_NoWayTo.Clear();
+        }
+
+        internal static void Say(string doing)
+        {
+            HasWorked = true;
+            AiPlayer.Say(doing);
+        }
+
+        internal static void NoFoodFor(Identifiable.Id slime) => s_NoFoodFor.Add(slime);
+
+        internal static void NoWayTo(string place) => s_NoWayTo.Add(place);
+
+        /// <summary>What went wrong since it began, or null.</summary>
+        internal static string Problems()
+        {
+            var problems = new List<string>();
+            if (s_NoRoomFor.Count > 0) problems.Add($"No room in the silos for {Names(s_NoRoomFor)}");
+            if (s_NotRefined.Count > 0) problems.Add($"No refinery for {Names(s_NotRefined)}");
+            if (s_NoFoodFor.Count > 0) problems.Add($"No food in the silos for {Names(s_NoFoodFor)}");
+            if (s_NoWayTo.Count > 0) problems.Add($"I couldn't get to {string.Join(", ", s_NoWayTo)}");
+            return problems.Count == 0 ? null : string.Join(". ", problems);
+        }
+
+        // As many as everyone's menu has room for
+        private static string Names(ICollection<Identifiable.Id> ids) => ids.Count <= 2 ? string.Join(" and ", ids.Select(id => Identifiable.GetName(id))) : $"{Identifiable.GetName(ids.First())} and {ids.Count - 1} others";
+
+        /// <summary>Does something at this place, and gets there by teleport if it's too far or there is no other way. If it fails it leaves the place alone for a while.</summary>
+        internal static IEnumerator At(Component place, Func<IEnumerator> work)
+        {
+            if (Ranch.IsFar(place)) yield return Body.TeleportTo(place);
+            yield return work();
+            if (!Body.Arrived)
+            {
+                yield return Body.TeleportTo(place);
+                if (Body.Arrived) yield return work();
+            }
+            if (Hands.Done) yield break;
+            SRMP.Log($"Failed at {place.name} {place.transform.position}: arrived={Body.Arrived}, at {Body.Position}, carrying {string.Join(", ", Hands.Carried)}", "AI");
+            Surroundings.Avoid(place.gameObject);
+        }
+
+        /// <summary>Takes these, wherever in the world they are, and carries them away as often as it takes.</summary>
+        /// <param name="wanted">How many more it should bring together in its vacpack, or null for all there are.</param>
+        internal static IEnumerator Gather(string doing, Func<IEnumerable<NetworkActor>> find, Func<int> wanted = null)
+        {
+            IEnumerable<NetworkActor> Things() => find().Where(IsFree);
+            int Wanted() => wanted == null ? int.MaxValue : wanted();
+            while (Wanted() > 0)
+            {
+                NetworkActor Next() => Surroundings.Nearest(Things().Where(thing => Hands.HasRoomFor((Identifiable.Id)thing.Ident)));
+                var next = Next();
+                if (next == null)
+                {
+                    var rest = Surroundings.Nearest(Things());
+                    if (rest == null) yield break;
+                    yield return Deliver();
+                    next = rest != null && Hands.HasRoomFor((Identifiable.Id)rest.Ident) ? rest : Next(); // where it was may have fallen asleep
+                    if (next == null) yield break; // no place for the rest
+                }
+                Say(doing);
+                if (Ranch.IsFar(next))
+                {
+                    yield return Body.TeleportNear(next.transform.position, Ranch.RegionSetOf(next), Hands.GrabFrom, Hands.ItemSize);
+                    if (next == null) continue; // it was gone when it got there
+                    if (Ranch.IsFar(next))
+                    {
+                        Surroundings.Avoid(next.gameObject);
+                        continue;
+                    }
+                }
+                yield return Hands.TakeAll(() => Things().Where(thing => !Ranch.IsFar(thing)), Wanted);
+            }
+        }
+
+        // What just slipped out of the vacpack can't be taken for a moment, but it is still there to take
+        internal static bool IsFree(NetworkActor actor) =>
+            actor != null && !actor.IsUsedUp && actor.TryGetComponent(out Vacuumable item) && (item.enabled || !actor.gameObject.activeInHierarchy) && !item.isCaptive() && !item.isHeld() && DroneNetwork.IsResourceReady(actor.gameObject);
+
+        /// <summary>Empties what collects things by itself.</summary>
+        internal static IEnumerator Empty(string doing, IEnumerable<DroneNetwork.StorageMetadata> collectors)
+        {
+            foreach (var collector in collectors)
+            {
+                while (collector.count > 0 && !Surroundings.IsAvoided(collector.catcher.gameObject))
+                {
+                    if (!Hands.HasRoomFor(collector.id))
+                    {
+                        yield return Deliver();
+                        if (!Hands.HasRoomFor(collector.id)) break;
+                    }
+                    Say(doing);
+                    yield return At(collector.catcher, () => Hands.TakeOut(collector.id, Mathf.Min(collector.count, Hands.RoomFor(collector.id)), collector));
+                }
+            }
+        }
+
+        /// <summary>Sells the plorts it carries, if that's wanted, and puts everything else into the silos, or the refinery if it's for building.</summary>
+        internal static IEnumerator Deliver()
+        {
+            if (s_Sells)
+            {
+                foreach (var id in Hands.Carried.Where(IsForSale).Distinct().ToList())
+                {
+                    var market = Ranch.Market;
+                    if (market == null) break;
+                    AiPlayer.Say($"Selling {Identifiable.GetName(id)}");
+                    yield return At(market, () => Hands.Sell(id, Hands.Ammo.GetCount(id), market));
+                }
+            }
+            foreach (var id in Hands.Carried.Where(Identifiable.IsCraft).Distinct().ToList())
+            {
+                int space = SRSingleton<SceneContext>.Instance.GadgetDirector.GetRefinerySpaceAvailable(id);
+                var refinery = space > 0 ? Ranch.Refinery : null;
+                if (refinery != null)
+                {
+                    AiPlayer.Say($"Refining {Identifiable.GetName(id)}");
+                    yield return At(refinery, () => Hands.Refine(id, Mathf.Min(Hands.Ammo.GetCount(id), space), refinery));
+                }
+                if (Hands.Ammo.GetCount(id) > 0) s_NotRefined.Add(id);
+            }
+            foreach (var id in Hands.Carried.Where(id => !Identifiable.IsCraft(id)).Distinct().ToList())
+            {
+                for (var slot = Ranch.RoomFor(id); slot != null && Hands.Ammo.GetCount(id) > 0; slot = Ranch.RoomFor(id))
+                {
+                    AiPlayer.Say($"Storing {Identifiable.GetName(id)}");
+                    var into = slot;
+                    yield return At(slot.catcher, () => Hands.Put(id, Mathf.Min(Hands.Ammo.GetCount(id), into.GetAvailableSpace(id)), into));
+                }
+                if (Hands.Ammo.GetCount(id) > 0) s_NoRoomFor.Add(id);
+            }
+        }
+
+        // Gold plorts are the one kind that the players may well want to keep
+        private static bool IsForSale(Identifiable.Id id) =>
+            Identifiable.IsPlort(id) && id != Identifiable.Id.GOLD_PLORT && SRSingleton<SceneContext>.Instance.EconomyDirector.GetCurrValue(id).HasValue && !SRSingleton<SceneContext>.Instance.EconomyDirector.IsMarketShutdown();
+
+        /// <summary>Takes some of these out of the silos, up to this many in its vacpack.</summary>
+        internal static IEnumerator Fetch(Identifiable.Id id, int count)
+        {
+            if (Hands.Ammo.GetCount(id) >= count) yield break;
+            if (!Hands.HasRoomFor(id) && Hands.Ammo.GetCount(id) == 0) yield return Deliver();
+            for (var slot = Ranch.StockOf(id); slot != null && Hands.Ammo.GetCount(id) < count && Hands.HasRoomFor(id); slot = Ranch.StockOf(id))
+            {
+                var from = slot;
+                yield return At(slot.catcher, () => Hands.TakeOut(id, Mathf.Min(count - Hands.Ammo.GetCount(id), from.count), from));
+            }
+        }
+    }
+}

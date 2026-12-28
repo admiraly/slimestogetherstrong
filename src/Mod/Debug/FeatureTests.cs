@@ -57,12 +57,15 @@ namespace SRMultiplayer.Debugging
                 case "labstate": // what the terminal in Viktor's lab says to this player
                     AutoTest.Out($"labstate {SRSingleton<GlitchRegionHelper_Viktor>.Instance.activator.GetLinkState()}");
                     break;
-                case "silo": // silo CELL: build one on the first empty plot of this part of the ranch, as buying it there does; prints the plot's ID
+                case "build": // build TYPE CELL [UPGRADE...]: on the first empty plot of this part of the ranch, as buying it there does; prints the plot's ID and place
                     {
                         var spot = Scene.GameModel.AllLandPlots().OrderBy(p => p.Key, System.StringComparer.Ordinal)
-                            .FirstOrDefault(p => p.Value.typeId == LandPlot.Id.EMPTY && p.Value.gameObj.GetComponentInParent<CellDirector>(true)?.name == a[1]).Value;
-                        if (spot != null) spot.gameObj.GetComponent<LandPlotLocation>().Replace(spot.gameObj.GetComponentInChildren<LandPlot>(true), SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab(LandPlot.Id.SILO));
-                        AutoTest.Out($"silo {(spot == null ? "none" : spot.gameObj.GetComponent<LandPlotLocation>().id)}");
+                            .FirstOrDefault(p => p.Value.typeId == LandPlot.Id.EMPTY && p.Value.gameObj.GetComponentInParent<CellDirector>(true)?.name == a[2]).Value;
+                        var location = spot.gameObj.GetComponent<LandPlotLocation>();
+                        location.Replace(spot.gameObj.GetComponentInChildren<LandPlot>(true), SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab((LandPlot.Id)System.Enum.Parse(typeof(LandPlot.Id), a[1])));
+                        foreach (string upgrade in a.Skip(3)) location.GetComponentInChildren<LandPlot>(true).AddUpgrade((LandPlot.Upgrade)System.Enum.Parse(typeof(LandPlot.Upgrade), upgrade));
+                        var place = location.transform.position;
+                        AutoTest.Out(System.FormattableString.Invariant($"build {location.id} {place.x:0.0} {place.y:0.0} {place.z:0.0}"));
                         break;
                     }
                 case "stock": // stock PLOT ID: put one in the silo, which may be in an area that sleeps, as a drone does
@@ -98,6 +101,85 @@ namespace SRMultiplayer.Debugging
                     }
                 case "holding": // what this player's vacpack holds in front of it
                     AutoTest.Out($"holding {Scene.Player.GetComponentInChildren<WeaponVacuum>().HeldIdent()}");
+                    break;
+                case "helper": // helper [ORDER [WHERE|- [COUNT [TYPE]]]]: ask the AI player for this; prints what is known of it: state, order, what it's doing
+                    if (a.Length > 1) Ai.AiStatus.Ask((Ai.Order)System.Enum.Parse(typeof(Ai.Order), a[1]), a.Length > 2 && a[2] != "-" ? a[2] : "",
+                        a.Length > 4 ? (Identifiable.Id)System.Enum.Parse(typeof(Identifiable.Id), a[4]) : Identifiable.Id.NONE, a.Length > 3 ? int.Parse(a[3]) : 0);
+                    AutoTest.Out($"helper {Ai.AiStatus.State} {Ai.AiStatus.Order} {(Ai.AiStatus.Doing.Length > 0 ? Ai.AiStatus.Doing : "-")}");
+                    break;
+                case "wilds": // what the AI player knows of the wild
+                    foreach (var area in Ai.Wild.Areas)
+                    {
+                        foreach (var part in Ai.Wild.PartsOf(area))
+                        {
+                            AutoTest.Out($"wilds {area} {part.name} {part.setId} at {part.transform.position} {(part.Hibernated ? "asleep" : "awake")} plants={part.GetComponentsInChildren<SpawnResource>(true).Length} slimes={part.GetComponentsInChildren<DirectedSlimeSpawner>(true).Length} animals={part.GetComponentsInChildren<DirectedAnimalSpawner>(true).Length} there={string.Join(",", Globals.Actors.Values.Where(x => x != null && Ai.Wild.IsIn(x, part)).GroupBy(x => (Identifiable.Id)x.Ident).Select(g => g.Key + "x" + g.Count()))}");
+                        }
+                    }
+                    break;
+                case "kinds": // what the AI player could bring
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    Ai.Wild.Kinds();
+                    AutoTest.Out($"kinds in {clock.Elapsed.TotalMilliseconds:0} ms: " + string.Join(" ", Ai.Wild.Kinds().OrderBy(k => k)));
+                    break;
+                case "gordoshape": // each gordo: what it's made of
+                    foreach (var gordo in Globals.Gordos.Values)
+                    {
+                        AutoTest.Out($"gordoshape {gordo.ID} {Identifiable.GetId(gordo.Gordo.gameObject)} {gordo.Gordo.GetEatenCount()}/{gordo.Gordo.GetTargetCount()} at {gordo.transform.position} in {gordo.GetComponentInParent<MonomiPark.SlimeRancher.Regions.Region>(true)?.name} " +
+                            string.Join(" ", gordo.GetComponentsInChildren<Collider>(true).Select(c => $"{c.name}/{LayerMask.LayerToName(c.gameObject.layer)}{(c.isTrigger ? "/trigger" : "")}:{c.GetType().Name}:{c.bounds.size}{(c.GetComponent<GordoEatTrigger>() != null ? ":eats" : "")}")));
+                    }
+                    break;
+                case "wander": // wander COUNT SEED: the AI player's game: walk to this many random places around here, one after the other
+                    Ai.AiPlayer.Instance.BeginForTests(AiTests.Wander(int.Parse(a[1]), int.Parse(a[2])));
+                    break;
+                case "plotted": // what is on each plot that isn't empty: type, what is in its feeder, and each kind of thing with its states
+                    foreach (var plot in Ai.Ranch.PlotsForTests().Select(p => p.plot))
+                    {
+                        AutoTest.Out($"plotted {Ai.Ranch.IdOf(plot)} {plot.typeId} [{string.Join(" ", Ai.Ranch.PlotsForTests().First(p => p.plot == plot).feeders.Select(f => f.id + "x" + f.count))}] trackers={Ai.Ranch.PlotsForTests().First(p => p.plot == plot).trackers.Length} " + string.Join(" ", Ai.Ranch.On(plot)
+                            .GroupBy(x => $"{(Identifiable.Id)x.Ident}{(x.ResourceCycle == null ? "" : ":" + x.ResourceCycle.model.state)}").Select(g => $"{g.Key}x{g.Count()}")));
+                    }
+                    break;
+                case "takeable": // takeable TYPE: each of them: whether the vacpack could take it, and if not why
+                    foreach (var actor in Globals.Actors.Values.Where(x => x != null && ((Identifiable.Id)x.Ident).ToString() == a[1]))
+                    {
+                        var vac = actor.GetComponent<Vacuumable>();
+                        var member = actor.GetComponent<MonomiPark.SlimeRancher.Regions.RegionMember>();
+                        AutoTest.Out(System.FormattableString.Invariant($"takeable #{actor.ID} owner={(actor.IsLocal ? "L" : "R" + actor.Owner)} active={actor.gameObject.activeInHierarchy} used={actor.IsUsedUp} vac={vac.enabled} can={vac.canCapture()} captive={vac.isCaptive()} held={vac.isHeld()} hibernating={member.hibernating} regions={string.Join(",", member.regions.Select(r => r.name))} at {actor.transform.position}"));
+                    }
+                    break;
+                case "opengate": // opengate PROGRESS: every gate that counts for it, UNLOCK_LAB for example
+                    var goal = (ProgressDirector.ProgressType)System.Enum.Parse(typeof(ProgressDirector.ProgressType), a[1]);
+                    foreach (var gate in Scene.GameModel.AllDoors().Values.Where(d => d.progress.Contains(goal)).ToList()) gate.gameObj.GetComponent<AccessDoor>().CurrState = AccessDoor.State.OPEN;
+                    AutoTest.Out($"opengate {Scene.ProgressDirector.GetProgress(goal)}");
+                    break;
+                case "visited": // open all gates to the wild, and have a player been everywhere there
+                    foreach (var gate in Scene.GameModel.AllDoors().Values.ToList()) gate.gameObj.GetComponent<AccessDoor>().CurrState = AccessDoor.State.OPEN;
+                    foreach (var zone in new[] { "QUARRY", "MOSS", "DESERT", "RUINS", "WILDS" })
+                    {
+                        Scene.ProgressDirector.AddProgress((ProgressDirector.ProgressType)System.Enum.Parse(typeof(ProgressDirector.ProgressType), "UNLOCK_" + zone));
+                        Scene.PediaDirector.Unlock((PediaDirector.Id)System.Enum.Parse(typeof(PediaDirector.Id), zone));
+                    }
+                    AutoTest.Out($"visited {string.Join(" ", Ai.Wild.Areas)}");
+                    break;
+                case "crop": // crop TYPE: the nearest one: whose it is, its state, and what holds it
+                    {
+                        var crop = Nearest(a[1]);
+                        var cycle = crop.ResourceCycle;
+                        var body = crop.GetComponent<Rigidbody>();
+                        var vac = crop.GetComponent<Vacuumable>();
+                        AutoTest.Out(System.FormattableString.Invariant($"crop #{crop.ID} owner={(crop.IsLocal ? "L" : "R" + crop.Owner)} {cycle.model.state} joint={cycle.joint != null} kinematic={body.isKinematic} pending={vac.Pending} vac={vac.enabled} cycle={cycle.enabled} at {crop.transform.position} asleep={!crop.gameObject.activeInHierarchy}"));
+                        break;
+                    }
+                case "ripen": // everything that grows in this game's own regions is ripe
+                    foreach (var actor in Globals.Actors.Values.Where(x => x != null && x.IsLocal && x.ResourceCycle != null).ToList()) actor.ResourceCycle.ImmediatelyRipen(0);
+                    break;
+                case "starve": // starve TYPE: all of these slimes that this game owns are hungry
+                    foreach (var actor in Globals.Actors.Values.Where(x => x != null && x.IsLocal && ((Identifiable.Id)x.Ident).ToString() == a[1]).ToList()) actor.GetComponent<SlimeEmotions>().Adjust(SlimeEmotions.Emotion.HUNGER, 1);
+                    break;
+                case "probe": // the AI player's game: where it could step from here
+                    foreach (string line in Ai.Paths.ProbeForTests(Ai.Body.Position)) AutoTest.Out("probe " + line);
+                    break;
+                case "jump": // the AI player's game: jump once; how high it got
+                    Ai.AiPlayer.Instance.BeginForTests(AiTests.Jump());
                     break;
                 case "alert": // the ranch alert on the screen
                     {

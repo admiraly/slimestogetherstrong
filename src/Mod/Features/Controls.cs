@@ -21,6 +21,7 @@ namespace SRMultiplayer.Features
         public static PlayerAction Chat { get; private set; }
         public static PlayerAction Storage { get; private set; }
         public static PlayerAction Ping { get; private set; }
+        public static PlayerAction AiPlayer { get; private set; }
         public static PlayerAction MapPin { get; private set; }
         public static PlayerAction TeleportHome { get; private set; }
         public static PlayerAction TeleportToFriend { get; private set; }
@@ -51,6 +52,7 @@ namespace SRMultiplayer.Features
             Chat = Add("SlimesTogetherChat", "Chat", SRInput.Actions, new KeyBindingSource(Key.Return));
             Storage = Add("SlimesTogetherStorage", "Storage Overview", SRInput.Actions, new KeyBindingSource(Key.Tab), InputControlType.Back, InputControlType.Select, InputControlType.TouchPadButton); // the same button on different controllers
             Ping = Add("SlimesTogetherPing", "Ping", SRInput.Actions, new KeyBindingSource(Key.V), InputControlType.DPadLeft);
+            AiPlayer = Add("SlimesTogetherAiPlayer", "AI Player", SRInput.Actions, new KeyBindingSource(Key.C)); // on a controller every button is taken: it's in the pause menu, or on a button the player chooses
             MapPin = Add("SlimesTogetherMapPin", "Map Pin", s_Map, new MouseBindingSource(Mouse.RightButton), InputControlType.Action1);
             TeleportHome = Add("SlimesTogetherTeleportHome", "Teleport Home (Map)", s_Map, new KeyBindingSource(Key.H), InputControlType.Action3);
             TeleportToFriend = Add("SlimesTogetherTeleportToFriend", "Teleport to Friend (Map)", s_Map, new KeyBindingSource(Key.F), InputControlType.Action4);

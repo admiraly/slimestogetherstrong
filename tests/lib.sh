@@ -10,20 +10,18 @@ GAME=${STS_GAME:-$DEV/game}; PORT=${STS_PORT:-16500}; RUNS=${STS_RUNS:-3}; SAVES
 CODE=ABCDEFGH GUEST_ID=5757ac1e-0000-4000-8000-000000000001
 HOST_VIA=() # a command to start the host through
 pids=(); fails=0
-# Batch mode still plays sound, so keep the test games away from the real sound server and give ALSA a silent device.
-printf 'pcm.!default { type null }\nctl.!default { type null }\n' >"$RUN/silent.conf"
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; echo "logs: $RUN"; }
 trap cleanup EXIT
 # A few runs at a time: more would slow the games down until the tests time out.
 until for i in $(seq "$RUNS"); do exec 9>"$DEV/running-$i"; flock -n 9 && break; done; do sleep 1; done
 SECONDS=0
 
-start() { # name, options...
+start() { # name, options...: without any sound device, as batch mode still plays sound (with ALSA's null device its sound thread never sleeps)
   local n=$1 via=(); shift
   [[ $n == host ]] && via=("${HOST_VIA[@]}")
   mkdir -p "$RUN/$n/config" "$RUN/$n/saves"
   (cd "$GAME" && XDG_CONFIG_HOME="$RUN/$n/config" PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent \
-    ALSA_CONFIG_PATH="$RUN/silent.conf" exec "${via[@]}" env -C "$GAME" nice -n 5 ./SlimeRancher.x86_64 -batchmode -nographics \
+    ALSA_CONFIG_PATH=/dev/null exec "${via[@]}" env -C "$GAME" nice -n 5 ./SlimeRancher.x86_64 -batchmode -nographics \
     -logFile "$RUN/$n/player.log" -srmp-savedir "$RUN/$n/saves" -srmp-user "$n" -srmp-cmdfile "$RUN/$n/cmd" "$@") >"$RUN/$n/stdout.log" 2>&1 9>&- &
   pids+=($!)
 }
@@ -92,11 +90,12 @@ in_place() { # what, type, how many: every actor of the type is at the same plac
   ((shared >= $3 && off == 0)) && echo "ok   $1" || fail "$1"
 }
 fail() { echo "FAIL $1"; fails=$((fails + 1)); }
-finish() { # shows both sides' test output, counts errors in their logs as failures (but not those matching EXPECTED) and ends the test
+errors_in() { grep -E '(Exception|Error)' "$1" | grep -vE "FMOD failed to initialize the output device|${EXPECTED:-^$}"; } # log file: there is no sound device, see start
+finish() { # [names]: shows each side's test output, counts errors in their logs as failures (but not those matching EXPECTED) and ends the test
   local n errors
-  for n in host guest; do
+  for n in ${*:-host guest}; do
     echo "--- $n"; grep AUTOTEST "$RUN/$n/player.log" | tail -n +3 | cut -c1-240 | tail -40
-    errors=$(grep -E '(Exception|Error)' "$RUN/$n/player.log" | grep -vE "${EXPECTED:-^$}" | cut -c1-200 | sort | uniq -c | sort -rn | head -15)
+    errors=$(errors_in "$RUN/$n/player.log" | cut -c1-200 | sort | uniq -c | sort -rn | head -15)
     [[ -z $errors ]] && echo "ok   $n: no errors in its log" || { fail "$n: errors in its log"; echo "$errors"; }
   done
   ((fails)) && echo "FAILED: $fails" || echo PASSED

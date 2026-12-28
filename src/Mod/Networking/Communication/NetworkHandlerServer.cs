@@ -42,6 +42,8 @@ namespace SRMultiplayer.Networking
                 case PacketType.PlayerTeleport: OnPlayerTeleport(new PacketPlayerTeleport(im), player); break;
                 case PacketType.Ping: OnPing(new PacketPing(im), player); break;
                 case PacketType.PlayerBitten: OnPlayerBitten(new PacketPlayerBitten(im), player); break;
+                case PacketType.AiOrder: Ai.AiHost.OnOrder(new PacketAiOrder(im), player.ID); break;
+                case PacketType.AiState: Ai.AiHost.OnState(new PacketAiState(im), player); break;
                 case PacketType.TeleportAsk: OnTeleportAsk(new PacketTeleportAsk(im), player); break;
                 case PacketType.TeleportAnswer: OnTeleportAnswer(new PacketTeleportAnswer(im), player); break;
                 //Actors
@@ -2176,6 +2178,9 @@ namespace SRMultiplayer.Networking
             packet.ID = player.ID;
             packet.SendToAll();
             Globals.LocalPlayer.AnnouncePosition();
+
+            Ai.AiStatus.ForJoining().Send(player);
+            Ai.AiHost.Instance.OnLoaded(player);
         }
 
         /// <summary>Does one step of letting a guest in, and tells whether it worked. If not, the guest still gets the rest of the world.</summary>

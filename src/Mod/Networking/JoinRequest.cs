@@ -31,16 +31,16 @@ namespace SRMultiplayer.Networking
         }
 
         /// <summary>
-        /// Reads a request, throwing if it's malformed. When the protocol, the version or the code isn't the host's, reads no further.
+        /// Reads a request, throwing if it's malformed. When the protocol, the version or the code isn't one of the host's, reads no further.
         /// </summary>
-        public static JoinRequest Read(NetBuffer message, int hostProtocol, string hostVersion, string hostCode)
+        public static JoinRequest Read(NetBuffer message, int hostProtocol, string hostVersion, params string[] hostCodes)
         {
             var request = new JoinRequest { Protocol = message.ReadInt32() };
             if (request.Protocol != hostProtocol) return request;
             request.Version = message.ReadString();
             if (request.Version != hostVersion) return request;
             request.Code = message.ReadString();
-            if (request.Code != hostCode) return request;
+            if (Array.IndexOf(hostCodes, request.Code) < 0) return request;
 
             request.PlayerId = new Guid(message.ReadBytes(16));
             request.Username = message.ReadString();

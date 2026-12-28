@@ -32,6 +32,21 @@ namespace SRMultiplayer.Features
             return part >= 0 ? part : Count;
         }
 
+        /// <summary>Whether the players can go there: they have opened its gate, or it is on their side of it.</summary>
+        public static bool IsOpen(int part)
+        {
+            var progress = SRSingleton<SceneContext>.Instance.ProgressDirector;
+            switch (part < Count ? s_Parts[part].Value : PediaDirector.Id.LOCKED)
+            {
+                case PediaDirector.Id.THE_RANCH: return true;
+                case PediaDirector.Id.OVERGROWTH: return progress.HasProgress(ProgressDirector.ProgressType.UNLOCK_OVERGROWTH);
+                case PediaDirector.Id.GROTTO: return progress.HasProgress(ProgressDirector.ProgressType.UNLOCK_GROTTO);
+                case PediaDirector.Id.DOCKS: return progress.HasProgress(ProgressDirector.ProgressType.UNLOCK_DOCKS);
+                case PediaDirector.Id.LAB: return progress.HasProgress(ProgressDirector.ProgressType.UNLOCK_LAB);
+                default: return false; // others have gates of their own
+            }
+        }
+
         public static string NameOf(int part) => part == Count
             ? SRSingleton<GameContext>.Instance.MessageDirector.GetBundle("ui").Get("t.unknown_location")
             : NameOf(s_Parts[part].Value);

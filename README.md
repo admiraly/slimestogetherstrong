@@ -4,7 +4,7 @@ Multiplayer for the original **Slime Rancher** (the first game), built for the n
 
 It's the original game with multiplayer and a few quality-of-life improvements. It runs without Proton.
 
-This is the first release. It has been tested with two games on one PC, on good and on bad connections, but not yet by many
+The mod is still young. It has been tested with two games on one PC, on good and on bad connections, but not yet by many
 players. If something goes wrong, please open an [issue](https://github.com/admiraly/slimestogetherstrong/issues) with the
 newest log of both players from `SlimesTogetherStrong/Logs` in the game's folder. A guest's log holds the host's IP address:
 take it out first.
@@ -52,6 +52,27 @@ anyway: that is where the game keeps them.
   is, also through walls. The other players hear a soft note.
 
 Every key and controller button of the mod can be changed in the game's own controls menu.
+
+## The AI player
+
+A third pair of hands, in single player and together with your friends: a helper that you give tasks to. It does nothing on its
+own. Its menu is on C, and under *AI Player* in the pause menu. A controller has no free button for it, but you can give it one
+in the controls menu.
+
+- **With you**: it follows you, picks up what lies around and keeps Tarrs away with water. Or it comes to you, goes home or
+  waits where it is.
+- **On the ranch**: it feeds the slimes in the corrals you choose, collects plorts and stores or sells them, harvests the gardens,
+  collects the chickens that a coop doesn't need, and clears up: loose things go into the silos, or into the refinery if they are
+  for crafting, and escaped slimes back into their corral. It can also do all of this over and over.
+- **In the wild**: it brings you what you ask for, feeds the gordo you are at until it pops, or collects everything in an area. It
+  only goes where a player has been before, and it leaves what a gordo drops to you.
+
+You always see what it is doing, above its head and in its menu, and you can stop it at any time. It sells plorts only when you tell
+it to, never gold ones, and doesn't spend money or open anything. It can't be hurt.
+
+It is a second, hidden copy of the game on the host's PC, which needs about 2 GB of memory and half a processor core. No artificial
+intelligence service is behind it, and nothing leaves your PC. While it is there in single player, menus don't pause the game and
+there are no achievements, as in multiplayer.
 
 ## Playing together
 
@@ -133,6 +154,10 @@ To go back to one:
 | `tests/ping.sh` | The ping: name, distance, following what moves, and the sound |
 | `tests/menus.sh` | Vacuuming, the chat and tutorials when a menu is open or a player is knocked out, and that a returning guest looks where they looked |
 | `tests/lost.sh` | The host or the guest is gone at the worst moment: while the guest loads, right after, and with an item on its way out of a silo |
+| `tests/ai.sh` | The AI player in single player: it comes, follows, helps and goes, and its copy of the game never outlives the player's |
+| `tests/ai-together.sh` | The AI player with a friend, who can ask it for things too, also when either game ends without warning |
+| `tests/ai-ranch.sh` | Its work on the ranch, one job after the other, also in parts of the ranch far away |
+| `tests/ai-wild.sh` | What it does in the wild: bringing things, feeding a gordo, collecting in an area |
 | `tests/upnp.sh` | Whether the mod gets a router to open the port and to close it again; `tests/router.py` is the router |
 | `tests/Unit` | Tests that don't need the game: `dotnet test tests/Unit` |
 

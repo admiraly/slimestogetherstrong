@@ -148,5 +148,7 @@
         ActorHit,
         PlayerBitten,
         LandPlotSiloContent,
+        AiOrder,
+        AiState,
     }
 }

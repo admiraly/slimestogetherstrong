@@ -1,7 +1,7 @@
 ﻿{
 	"id": "slimestogetherstrong",
 	"name": "Slimes Together Strong",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"author": "admiraly (based on SRMP by Saty, calm-coop by DevScyu and MultiSlomer by Lemonior)",
 	"description": "Co-op for the original Slime Rancher.",
 	"dependencies": {}

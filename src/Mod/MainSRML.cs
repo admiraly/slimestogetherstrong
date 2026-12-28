@@ -39,6 +39,10 @@ namespace SRMultiplayer
             m_GameObject.AddComponent<Features.RanchAlerts>();
             m_GameObject.AddComponent<ActorPositionSender>();
             m_GameObject.AddComponent<LaunchOptions>();
+            m_GameObject.AddComponent<Ai.AiHost>();
+            m_GameObject.AddComponent<Ai.AiGame>();
+            m_GameObject.AddComponent<Ai.AiPlayer>();
+            m_GameObject.AddComponent<Ai.AiMenu>();
 #if DEBUG
             m_GameObject.AddComponent<AutoTest>();
 #endif

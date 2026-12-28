@@ -24,6 +24,6 @@ same 'what the router was asked to open' "$(asked AddPortMapping)" "AddPortMappi
 send host stophosting; await host 'UPnP port mapping deleted: True' 10
 same 'what the router was asked to close' "$(asked DeletePortMapping)" "DeletePortMapping ExternalPort=$PORT Protocol=UDP"
 echo '--- the router'; cat "$RUN/router.log"
-same "errors in the host's log" "$(grep -cE '(Exception|Error)' "$RUN/host/player.log")" 0
+same "errors in the host's log" "$(errors_in "$RUN/host/player.log" | wc -l)" 0
 ((fails)) && echo "FAILED: $fails" || echo PASSED
 exit $((fails > 0))

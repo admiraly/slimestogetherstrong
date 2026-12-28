@@ -45,7 +45,7 @@ namespace SRMultiplayer.Features
 
         private void Update()
         {
-            var friends = Globals.Players.Values.Where(p => !p.IsLocal && p.HasLoaded).OrderBy(p => p.ID).Select(p => (byte?)p.ID).ToList();
+            var friends = Globals.Players.Values.Where(p => !p.IsLocal && p.HasLoaded).OrderBy(p => Ai.AiStatus.IsAi(p)).ThenBy(p => p.ID).Select(p => (byte?)p.ID).ToList();
             var all = friends.Append(null);
             if (!m_Choices.Select(c => c.Friend).SequenceEqual(all))
             {

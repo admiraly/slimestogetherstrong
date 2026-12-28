@@ -83,45 +83,13 @@ namespace SRMultiplayer
             foreach (var x in FieldTemplate.GetComponentsInChildren<XlateText>(true)) Object.DestroyImmediate(x);
         }
 
-        public static MultiplayerScreen Open(GameObject optionsPrefab)
-        {
-            var go = Object.Instantiate(optionsPrefab);
-            go.name = "SRMP_MultiplayerUI";
-            // Immediately, so PauseMenu.WaitFor finds our BaseUI and not the one being removed.
-            Object.DestroyImmediate(go.GetComponent<OptionsUI>());
-            var main = go.transform.Find("MainPanel");
-            Object.DestroyImmediate(main.Find("TabsPanel").gameObject);
-            var content = main.Find("ContentPanel");
-            var other = content.Find("OtherPanel");
-            foreach (var child in content.Cast<Transform>().Where(c => c != other).ToList()) Object.DestroyImmediate(child.gameObject);
-            other.gameObject.SetActive(true);
-            // The tab area is gone: let the content fill the window under the title.
-            Stretch(content, MultiplayerScreen.Margin, MultiplayerScreen.TitleSpace);
-            Stretch(other, 0, 0);
-            Stretch(other.Find("MiscPanel"), 0, 0);
-
-            var close = main.Find("CloseButton").GetComponent<Button>();
-            var screen = go.AddComponent<MultiplayerScreen>();
-            close.onClick = new Button.ButtonClickedEvent();
-            close.onClick.AddListener(screen.Close);
-            screen.Init(main.Find("Title").GetComponent<TMP_Text>(), other.Find("MiscPanel"));
-            return screen;
-        }
-
-        private static void Stretch(Transform t, float margin, float top)
-        {
-            var r = (RectTransform)t;
-            r.anchorMin = Vector2.zero;
-            r.anchorMax = Vector2.one;
-            r.offsetMin = new Vector2(margin, margin);
-            r.offsetMax = new Vector2(-margin, -top);
-        }
+        public static MultiplayerScreen Open(GameObject optionsPrefab) => ColumnScreen.Open<MultiplayerScreen>(optionsPrefab, Label);
 
         public static void ShowError(string text)
         {
             var dialog = SRSingleton<GameContext>.Instance.UITemplates.CreateErrorDialog(MessageUtil.Taint(text));
             var pause = SRSingleton<PauseMenu>.Instance;
-            if (pause != null && pause.gameObject.activeInHierarchy && MultiplayerScreen.Current == null) pause.WaitFor(dialog);
+            if (pause != null && pause.gameObject.activeInHierarchy && !ColumnScreen.IsOpen) pause.WaitFor(dialog);
         }
 
         public static void Confirm(string text, Action onConfirm) =>
@@ -193,47 +161,22 @@ namespace SRMultiplayer
         }
     }
 
-    public class MultiplayerScreen : BaseUI
+    public class MultiplayerScreen : ColumnScreen
     {
         public static MultiplayerScreen Current { get; private set; }
-
-        // Canvas units: space kept for the title, and the margin round the content.
-        public const float TitleSpace = 90, Margin = 30;
-        private const float MinWidth = 640, ColumnPadding = 24;
 
         private enum Page { Home, Host, Join }
 
         private Page m_Page;
-        private Transform m_Column, m_Templates;
-        private Button m_ButtonTemplate;
-        private TMP_Text m_LabelTemplate;
-        private string m_State;
         private bool m_ShowAddress;
 
         // What's typed in each field. Kept here so a page rebuild doesn't lose it.
         private string m_NameText, m_HostText, m_JoinPortText, m_CodeText, m_HostPortText;
         private TMP_Text m_NameHint, m_JoinHint, m_HostPortHint;
 
-        public void Init(TMP_Text title, Transform column)
+        protected override void Prepare()
         {
             Current = this;
-            foreach (var x in title.GetComponents<XlateText>()) DestroyImmediate(x);
-            title.text = NativeMultiplayerMenu.Label;
-            m_Column = column;
-            var layout = column.GetComponent<VerticalLayoutGroup>();
-            layout.childAlignment = TextAnchor.UpperCenter;
-            layout.padding = new RectOffset((int)ColumnPadding, (int)ColumnPadding, (int)ColumnPadding, (int)ColumnPadding);
-
-            // Keep one button and one label to copy from, then clear the column.
-            m_Templates = new GameObject("SRMP_Templates").transform;
-            m_Templates.SetParent(transform, false);
-            m_Templates.gameObject.SetActive(false);
-            m_ButtonTemplate = Instantiate(column.Find("ResetProfileButton").gameObject, m_Templates).GetComponent<Button>();
-            m_LabelTemplate = Instantiate(column.Find("TutorialsRow/Text").gameObject, m_Templates).GetComponent<TMP_Text>();
-            foreach (var x in m_LabelTemplate.GetComponents<XlateText>()) DestroyImmediate(x);
-            m_LabelTemplate.alignment = TextAlignmentOptions.Left;
-            m_LabelTemplate.enableWordWrapping = true;
-
             m_NameText = Globals.Username;
             m_HostText = Settings.JoinHost;
             m_JoinPortText = Settings.JoinPort.ToString(CultureInfo.InvariantCulture);
@@ -241,7 +184,6 @@ namespace SRMultiplayer
             m_HostPortText = Settings.HostPort.ToString(CultureInfo.InvariantCulture);
 
             if (Levels.isMainMenu()) SRSingleton<NetworkClient>.Instance.SendDiscoverMessage();
-            Rebuild();
         }
 
         public override bool Closeable() => SRSingleton<SceneContext>.Instance == null || base.Closeable();
@@ -262,22 +204,13 @@ namespace SRMultiplayer
         // ErrorUI isn't a BaseUI, so it's looked up on its own.
         private bool OtherDialogOpen() => FindObjectsOfType<ErrorUI>().Length > 0 || FindObjectsOfType<ConfirmUI>().Any(b => b != this);
 
-        public override void Update()
-        {
-            base.Update();
-            // Never rebuild under a player who is typing: the field (and its caret) would be destroyed.
-            if (StateKey() != m_State && !Typing()) Rebuild();
-        }
-
-        private bool Typing() => m_Column.GetComponentsInChildren<InputField>().Any(f => f.isFocused);
-
         /// <summary>Everything the page shows apart from typed text; the page is rebuilt when it changes.</summary>
-        private string StateKey()
+        protected override string StateKey()
         {
             var client = SRSingleton<NetworkClient>.Instance;
             var server = NetworkServer.Instance;
             bool home = m_Page == Page.Home && Levels.isMainMenu();
-            return string.Join("|", m_Page, Globals.IsServer, Globals.IsClient, home ? client.LocalGames.Count : 0, client.IsJoining,
+            return string.Join("|", m_Page, Globals.IsServer, server.OnlyHere, Globals.IsClient, home ? client.LocalGames.Count : 0, client.IsJoining,
                 string.Join(",", Globals.Players.Values.Select(p => p?.Username)), server.PortMapping, server.PublicAddress,
                 server.Port, m_ShowAddress, NetworkServer.UPnPEnabled);
         }
@@ -288,12 +221,8 @@ namespace SRMultiplayer
             m_Page = page;
         }
 
-        private void Rebuild()
+        protected override void Fill()
         {
-            m_State = StateKey();
-            var selected = EventSystem.current?.currentSelectedGameObject;
-            string selectedName = selected != null && selected.transform.IsChildOf(m_Column) ? selected.name : null;
-            foreach (var child in m_Column.Cast<Transform>().ToList()) DestroyImmediate(child.gameObject);
             m_NameHint = m_JoinHint = m_HostPortHint = null;
 
             if (Levels.isMainMenu())
@@ -302,33 +231,11 @@ namespace SRMultiplayer
                 else if (m_Page == Page.Join) JoinPage();
                 else HomePage();
             }
-            else if (Globals.IsServer) HostingPage();
+            else if (Globals.IsServer && !NetworkServer.Instance.OnlyHere) HostingPage();
             else if (Globals.IsClient) GuestPage();
             else NotHostingPage();
             // Both players need the same build; this is where they compare it.
             if (m_Page == Page.Home) Text("Slimes Together Strong " + Globals.Version);
-
-            LinkPage();
-            var keep = selectedName == null ? null : m_Column.GetComponentsInChildren<Selectable>().FirstOrDefault(s => s.name == selectedName);
-            // As in the game's own screens: with a pad, the input module selects InitSelected.Current when nothing is selected.
-            var first = m_Column.GetComponentsInChildren<Selectable>().FirstOrDefault(s => s.IsActive());
-            if (first != null) first.gameObject.AddComponent<InitSelected>();
-            if (keep != null) EventSystem.current?.SetSelectedGameObject(keep.gameObject);
-            FitWindow();
-        }
-
-        /// <summary>Sizes the window to the page, like the game's own small dialogs, instead of the Options screen's size.</summary>
-        private void FitWindow()
-        {
-            var column = (RectTransform)m_Column;
-            LayoutRebuilder.ForceRebuildLayoutImmediate(column);
-            var main = (RectTransform)column.parent.parent.parent; // MiscPanel / OtherPanel / ContentPanel / MainPanel
-            main.anchorMin = main.anchorMax = new Vector2(0.5f, 0.5f);
-            float width = Mathf.Max(MinWidth, LayoutUtility.GetPreferredWidth(column) + 2 * Margin);
-            float height = TitleSpace + LayoutUtility.GetPreferredHeight(column) + Margin;
-            var canvas = (RectTransform)main.root;
-            if (canvas != null && canvas.rect.height > 0) height = Mathf.Min(height, canvas.rect.height - 20);
-            main.sizeDelta = new Vector2(width, height);
         }
 
         // ---------------------------------------------------------------- pages
@@ -435,13 +342,13 @@ namespace SRMultiplayer
             }
 
             Text("Players");
-            var guests = Globals.Players.Values.Where(p => p != null && !p.IsLocal).ToList();
+            var guests = Globals.Players.Values.Where(p => p != null && !p.IsLocal && p.UUID != Ai.AiHost.PlayerId).ToList(); // the AI player has a menu of its own
             if (guests.Count == 0) Text("No one has joined yet.");
             foreach (var player in guests)
                 Button("Kick " + player.Username, () => NativeMultiplayerMenu.Confirm($"Kick {player.Username} from the game?",
                     () => player.Connection?.Disconnect("kicked")));
             Button("Stop hosting", () => NativeMultiplayerMenu.Confirm("Stop hosting? Everyone else goes back to the main menu.",
-                () => NetworkServer.Instance.StopHosting()));
+                Ai.AiHost.Instance.StopHosting));
         }
 
         private void GuestPage()
@@ -555,41 +462,6 @@ namespace SRMultiplayer
 
         // ---------------------------------------------------------------- building blocks
 
-        /// <summary>
-        /// Up and down move between the column's items; rows with several controls keep left and right inside the row.
-        /// </summary>
-        private void LinkPage()
-        {
-            var groups = m_Column.Cast<Transform>()
-                .Select(c => c.GetComponentsInChildren<Selectable>(false).Where(s => s.IsActive()).ToList())
-                .Where(g => g.Count > 0).ToList();
-            for (int i = 0; i < groups.Count; i++)
-            {
-                var above = i > 0 ? groups[i - 1][0] : null;
-                foreach (var s in groups[i])
-                {
-                    var nav = s.navigation;
-                    nav.mode = Navigation.Mode.Explicit;
-                    nav.selectOnUp = above;
-                    nav.selectOnDown = i < groups.Count - 1 ? groups[i + 1][0] : null;
-                    nav.selectOnLeft = nav.selectOnRight = null;
-                    s.navigation = nav;
-                }
-            }
-        }
-
-        private Button Button(string label, UnityAction onClick) =>
-            NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, m_Column, label, onClick);
-
-        private TMP_Text Text(string text)
-        {
-            var t = Instantiate(m_LabelTemplate.gameObject, m_Column).GetComponent<TMP_Text>();
-            t.gameObject.SetActive(true);
-            t.richText = false;
-            t.text = text;
-            return t;
-        }
-
         /// <summary>A text field: a copy of the game's own (from the New Game screen), or a plain one if that's missing.</summary>
         private InputField Field(string name, string value, string placeholder, Action<string> onChanged, InputField.ContentType type, int limit)
         {
@@ -643,18 +515,6 @@ namespace SRMultiplayer
             field.textComponent = MakeText("Text", Color.black);
             field.placeholder = MakeText("Placeholder", new Color(0f, 0f, 0f, 0.4f));
             return field;
-        }
-
-        private Vector2 ButtonSize => ((RectTransform)m_ButtonTemplate.transform).rect.size;
-
-        /// <summary>The column doesn't size its children, so anything new gets its size set here.</summary>
-        private static void Size(Transform t, float width, float height)
-        {
-            ((RectTransform)t).sizeDelta = new Vector2(width, height);
-            var le = t.GetComponent<LayoutElement>() ?? t.gameObject.AddComponent<LayoutElement>();
-            le.preferredWidth = width;
-            le.preferredHeight = height;
-            le.flexibleHeight = 0;
         }
     }
 }

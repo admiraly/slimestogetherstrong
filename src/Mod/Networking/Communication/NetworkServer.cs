@@ -20,6 +20,10 @@ namespace SRMultiplayer.Networking
         private PortMapper m_PortMapper;
 
         public int Port { get; private set; }
+
+        /// <summary>Hosting for the AI player on this PC, and for no one else.</summary>
+        public bool OnlyHere { get; private set; }
+
         public PortMapper.MappingStatus PortMapping => m_PortMapper?.Status ?? PortMapper.MappingStatus.Off;
         public string PublicAddress => m_PortMapper?.PublicAddress;
         public List<NetConnection> Connections => m_Server.Connections;
@@ -55,26 +59,30 @@ namespace SRMultiplayer.Networking
 
         /// <summary>
         /// Starts hosting on the given port, or on the first free port from BasePort when port is 0.
-        /// Returns false if no port could be bound.
+        /// Returns false if no port could be bound. With onlyHere it's on any free port, and only this PC can reach it.
         /// </summary>
-        public bool StartServer(int port = 0)
+        public bool StartServer(int port = 0, bool onlyHere = false)
         {
-            if (Status == ServerStatus.Running) return true;
-            m_Server = Bind(port);
-            if (m_Server == null)
+            if (Status == ServerStatus.Running && (onlyHere || !OnlyHere)) return true;
+            var server = onlyHere ? BindHere() : Bind(port);
+            if (server == null)
             {
                 SRMP.Log(port > 0 ? $"Port {port} is in use" : $"Ports {BasePort}-{BasePort + PortCount - 1} are all in use");
                 return false;
             }
+            if (Status == ServerStatus.Running) StopHosting(); // so far only for the AI player, who comes along
+            m_Server = server;
+            OnlyHere = onlyHere;
             SaveBackup.Backup("host-start", force: true);
             Port = m_Server.Port;
             Status = ServerStatus.Running;
-            SRMP.Log("Hosting on port " + Port);
+            SRMP.Log("Hosting on port " + Port + (onlyHere ? " for this PC only" : ""));
             m_PortMapper = m_Server.UPnP != null ? new PortMapper(m_Server.UPnP, Port, m_PortMapper) : null;
 
             Globals.DisableAchievements = true;
             Globals.PartyID = Guid.NewGuid();
             ShareWorld();
+            Ai.AiHost.Instance.OnHosting();
             return true;
         }
 
@@ -106,30 +114,47 @@ namespace SRMultiplayer.Networking
             int last = port > 0 ? port : BasePort + PortCount - 1;
             for (int p = first; p <= last; p++)
             {
-                NetPeerConfiguration config = new NetPeerConfiguration(Globals.NetworkAppId);
-                config.Port = p;
-                config.MaximumConnections = MaxGuests;
+                var config = Configuration(p);
                 config.EnableUPnP = UPnPEnabled;
-                config.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
                 config.EnableMessageType(NetIncomingMessageType.DiscoveryRequest);
-                config.SuppressUnreliableUnorderedAcks = true; // nothing waits for them, and a full window would drop positions before they are sent; both sides must agree
 #if DEBUG
                 AutoTest.ApplyLag(config);
                 config.EnableUPnP &= !AutoTest.Active || AutoTest.UPnP; // tests must never open a port on a real router
 #endif
-
-                var server = new NetServer(config);
-                try
-                {
-                    server.Start();
-                    return server;
-                }
-                catch (System.Net.Sockets.SocketException)
-                {
-                    server.Socket?.Close();
-                }
+                var server = Start(config);
+                if (server != null) return server;
             }
             return null;
+        }
+
+        private static NetServer BindHere()
+        {
+            var config = Configuration(0);
+            config.LocalAddress = IPAddress.Loopback;
+            return Start(config);
+        }
+
+        private static NetPeerConfiguration Configuration(int port)
+        {
+            var config = new NetPeerConfiguration(Globals.NetworkAppId) { Port = port, MaximumConnections = MaxGuests + 1 }; // and the AI player
+            config.EnableMessageType(NetIncomingMessageType.ConnectionApproval);
+            config.SuppressUnreliableUnorderedAcks = true; // nothing waits for them, and a full window would drop positions before they are sent; both sides must agree
+            return config;
+        }
+
+        private static NetServer Start(NetPeerConfiguration config)
+        {
+            var server = new NetServer(config);
+            try
+            {
+                server.Start();
+                return server;
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                server.Socket?.Close();
+                return null;
+            }
         }
 
         /// <summary>Gives every region and actor of the loaded world its network part, owned by the host where the host is.</summary>
@@ -265,8 +290,8 @@ namespace SRMultiplayer.Networking
             string refusal;
             try
             {
-                var request = JoinRequest.Read(im, Globals.ProtocolNumber, Globals.Version, Settings.HostCode);
-                refusal = ReasonToRefuse(request);
+                var request = JoinRequest.Read(im, Globals.ProtocolNumber, Globals.Version, Settings.HostCode, Ai.AiHost.Instance.SecretOrNull);
+                refusal = ReasonToRefuse(request, im.SenderEndPoint.Address);
                 if (refusal == null)
                 {
                     Accept(connection, request);
@@ -282,17 +307,20 @@ namespace SRMultiplayer.Networking
         }
 
         /// <summary>Why this guest can't join, or null. Someone without the code learns nothing but that it's wrong.</summary>
-        private static string ReasonToRefuse(JoinRequest request)
+        private static string ReasonToRefuse(JoinRequest request, IPAddress from)
         {
             if (request.Protocol != Globals.ProtocolNumber)
                 return $"Version mismatch: the host runs Slimes Together Strong {Globals.Version} (protocol {Globals.ProtocolNumber}), you run protocol {request.Protocol}. Install the same release.";
             if (request.Version != Globals.Version)
                 return $"Version mismatch: the host runs Slimes Together Strong {Globals.Version}, you run {request.Version}. Install the same release.";
+            if (Ai.AiHost.Instance.IsAiPlayer(request, from)) return null; // this very game, so it has the same mods and DLCs
             if (request.Code != Settings.HostCode)
                 return "That join code isn't right. The host finds it on their Multiplayer screen.";
             if (!Settings.IsValidUsername(request.Username))
                 return "That username isn't allowed. " + Settings.UsernameRules;
-            if (request.PlayerId == Guid.Empty)
+            if (Globals.Players.Values.Count(p => p != null && !p.IsLocal && p.UUID != Ai.AiHost.PlayerId && p.UUID != request.PlayerId) >= MaxGuests)
+                return "This game is full.";
+            if (request.PlayerId == Guid.Empty || request.PlayerId == Ai.AiHost.PlayerId)
                 return "Your game sent no player ID.";
             if (Globals.Players.Values.Any(p => p != null && p.UUID != request.PlayerId && string.Equals(p.Username, request.Username, StringComparison.OrdinalIgnoreCase)))
                 return $"Someone called {request.Username} is already in this game. Pick another username.";
@@ -383,6 +411,7 @@ namespace SRMultiplayer.Networking
             if (player.HasLoaded) player.Remember();
             Globals.Players.Remove(player.ID);
             player.OnLeft();
+            Ai.AiHost.Instance.OnLeft(player);
             SRMP.Log($"Player disconnected: {player}");
             Destroy(player.gameObject);
             SendToAll(new PacketPlayerLeft()

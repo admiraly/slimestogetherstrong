@@ -18,7 +18,7 @@ namespace SRMultiplayer
     public class SRMP : SRSingleton<SRMP>
     {
         /// <summary>The mod's folder next to the game's executable: userdata.json, logs, save backups and guests' data.</summary>
-        public static string ModDataPath { get { return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "SlimesTogetherStrong")); } }
+        public static string ModDataPath { get { return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "SlimesTogetherStrong", Ai.AiGame.Active ? "AiPlayer" : "")); } }
 
         private float m_LastTimeSync;
 
@@ -163,6 +163,7 @@ namespace SRMultiplayer
             NetworkAmmo.All.Clear();
             NetworkPlayer.Unsaved.Clear();
             Features.MapPins.Clear();
+            Ai.AiStatus.Clear();
 
             //clean up any lingering players in the global list
             foreach (var player in Globals.Players.Values.ToList())

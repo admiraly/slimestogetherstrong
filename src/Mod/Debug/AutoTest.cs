@@ -16,7 +16,7 @@ namespace SRMultiplayer
     ///   -srmp-user NAME           use this username for this run (not saved)
     ///   -srmp-uuid GUID           use this player UUID for this run (not saved), to test several guests
     ///   -srmp-host PORT|auto      at the main menu, load -srmp-save (or Continue), then host on PORT
-    ///                             (auto: the first free port from 16500, as the Host button does)
+    ///                             (auto: the first free port from 16500, as the Host button does; none: play alone)
     ///   -srmp-save GAMENAME       which save to load when hosting
     ///   -srmp-join IP[:PORT]      at the main menu, join this server
     ///   -srmp-code CODE           the join code to host and join with, instead of the stored ones
@@ -71,6 +71,15 @@ namespace SRMultiplayer
             if (lag != null || loss != null) SRMP.Log($"Simulating lag {lag}ms loss {loss}", "AUTOTEST");
 #endif
         }
+
+#if DEBUG
+        /// <summary>The AI player's copy of the game takes test commands too, next to those for this one.</summary>
+        internal static string ArgumentsForAi()
+        {
+            string commands = Arg(Environment.GetCommandLineArgs(), "-srmp-cmdfile");
+            return commands == null ? "" : $" -srmp-cmdfile \"{System.IO.Path.Combine(System.IO.Path.GetDirectoryName(commands), "..", "ai", "cmd")}\"";
+        }
+#endif
 
         private static string Arg(string[] args, string name)
         {
@@ -151,7 +160,7 @@ namespace SRMultiplayer
             }
 
             // In game as host: start the server once the world has loaded.
-            if (m_HostPort != null && m_GameSince > 0 && now - m_GameSince > 3f && !Globals.IsServer && !Globals.IsClient)
+            if (m_HostPort != null && m_HostPort != "none" && m_GameSince > 0 && now - m_GameSince > 3f && !Globals.IsServer && !Globals.IsClient)
             {
                 m_GameSince = -1;
                 int.TryParse(m_HostPort, out int port);
@@ -437,7 +446,7 @@ namespace SRMultiplayer
                     Join(a[1]);
                     break;
                 case "stophosting": // the menu's Stop hosting button
-                    NetworkServer.Instance.StopHosting();
+                    Ai.AiHost.Instance.StopHosting();
                     Out("stopped hosting, actors with a network part: " + scene.GameModel.AllActors().Values.Count(x => x.transform != null && x.transform.GetComponent<NetworkActor>() != null));
                     break;
                 case "host": // host PORT: the menu's Host this game button

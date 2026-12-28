@@ -60,6 +60,7 @@ namespace SRMultiplayer.Networking
         private RegionRegistry.RegionSetId m_RegionSet;
         private RegionMember m_RegionMember;
         private Transform m_Label;
+        private TextMesh m_LabelText;
         private float m_MovementUpdateTimer;
         private Vector3 m_ActualPosition; // where we render
         private float m_ActualRotation;
@@ -135,6 +136,8 @@ namespace SRMultiplayer.Networking
                 if (m_Label != null)
                 {
                     m_Label.rotation = Quaternion.LookRotation(m_Label.position - Camera.main.transform.position);
+                    string text = Ai.AiStatus.NameTag(this);
+                    if (m_LabelText.text != text) m_LabelText.text = text;
                 }
 
                 m_Playback.Draw(Time.unscaledDeltaTime, out var position, out var rotation, out var weaponAngle);
@@ -268,11 +271,12 @@ namespace SRMultiplayer.Networking
                 mapDisplay.HideInFog = realMarker.HideInFog;
 
                 var label = new GameObject("PlayerLabel");
-                var textMesh = label.AddComponent<TextMesh>();
+                var textMesh = m_LabelText = label.AddComponent<TextMesh>();
                 textMesh.richText = false; // names come from the network
                 textMesh.text = Username;
                 textMesh.characterSize = 0.2f;
                 textMesh.anchor = TextAnchor.MiddleCenter;
+                textMesh.alignment = TextAlignment.Center;
                 textMesh.fontSize = 24;
 
                 label.transform.SetParent(PlayerObj.transform);
@@ -287,6 +291,7 @@ namespace SRMultiplayer.Networking
                 var col = PlayerObj.AddComponent<CapsuleCollider>();
                 col.height = 2;
                 col.center = new Vector3(0, 1.2f, 0);
+                if (Ai.AiGame.Active) PlayerObj.layer = vp_Layer.Player; // the AI player walks through the others, as they would be in its way too often
             }
             else
             {

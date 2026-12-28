@@ -36,9 +36,15 @@ namespace SRMultiplayer.Features
         private static SceneContext Scene => SRSingleton<SceneContext>.Instance;
         public static Teleport Instance => SRSingleton<Map>.Instance.GetComponent<Teleport>();
 
+        public bool IsBusy => m_State != State.None;
+
+        /// <summary>Whether the last teleport took the player there.</summary>
+        public bool HasArrived { get; private set; }
+
         /// <summary>Starts the countdown, also when another one is running.</summary>
         public void Go(byte? friend)
         {
+            HasArrived = false;
             if (Obstacle(friend) != null) return;
             m_State = State.Counting;
             m_Friend = friend;
@@ -99,9 +105,7 @@ namespace SRMultiplayer.Features
             }
             else if (m_Friend == null)
             {
-                var home = Scene.GetWakeUpDestination();
-                Arrive(home.transform.position, home.transform.eulerAngles.y, home.GetRegionSetId());
-                if (Globals.IsClient || Globals.Players.Values.Any(p => !p.IsLocal && Vector3.Distance(p.transform.position, home.transform.position) < 1)) StartCoroutine(StepAside(home.transform));
+                ArriveHome();
             }
             else if (m_State == State.Counting)
             {
@@ -126,7 +130,7 @@ namespace SRMultiplayer.Features
         {
             if (m_State != State.Asked || m_Friend != answer.Friend) return; // too late
             if (answer.Place != (byte)Place.Anywhere) Stop($"{m_Name} is in {NameOf((Place)answer.Place)}");
-            else if (Obstacle(null) == null) Arrive(answer.Position, answer.Rotation, (RegionRegistry.RegionSetId)answer.RegionSet);
+            else if (Obstacle(null) == null) Arrive(answer.Position, answer.Rotation, (RegionRegistry.RegionSetId)answer.RegionSet, "to another player");
         }
 
         /// <summary>Another player comes here: where they arrive.</summary>
@@ -139,6 +143,14 @@ namespace SRMultiplayer.Features
             var view = stood - answer.Position; // the visitor looks at them
             answer.Rotation = view == Vector3.zero ? player.eulerAngles.y : Quaternion.LookRotation(view).eulerAngles.y;
             return answer;
+        }
+
+        internal void ArriveHome()
+        {
+            m_Friend = null;
+            var home = Scene.GetWakeUpDestination();
+            Arrive(home.transform.position, home.transform.eulerAngles.y, home.GetRegionSetId(), "home");
+            if (Globals.IsClient || Globals.Players.Values.Any(p => !p.IsLocal && Vector3.Distance(p.transform.position, home.transform.position) < 1)) StartCoroutine(StepAside(home.transform));
         }
 
         // Two characters in the same place push each other away. So guests arrive next to home, and the host as well if someone is there, once the ground is loaded
@@ -162,9 +174,20 @@ namespace SRMultiplayer.Features
             return stood;
         }
 
-        private void Arrive(Vector3 position, float rotation, RegionRegistry.RegionSetId regionSet)
+        /// <summary>For the AI player: it has something else to do now.</summary>
+        internal void Cancel() => m_State = State.None;
+
+        /// <summary>For the AI player: to this place at once. The ground there may still have to load.</summary>
+        internal void ArriveAt(Vector3 place, RegionRegistry.RegionSetId regionSet)
+        {
+            if (Obstacle(null) == null) Arrive(place, Scene.Player.transform.eulerAngles.y, regionSet, "to " + place);
+            else HasArrived = false;
+        }
+
+        private void Arrive(Vector3 position, float rotation, RegionRegistry.RegionSetId regionSet, string where)
         {
             m_State = State.None;
+            HasArrived = true;
             if (m_Label != null) m_Label.enabled = false;
 
             // The game counts the waters that the player's eyes enter and leave, and doesn't notice them leave one that is put to sleep right
@@ -176,7 +199,7 @@ namespace SRMultiplayer.Features
             eyes.playerEvents.Underwater.TryStop();
             Scene.Player.GetComponent<TeleportablePlayer>().TeleportTo(position, regionSet, new Vector3(0, rotation, 0));
             senses.enabled = true;
-            SRMP.Log("Teleported " + (m_Friend == null ? "home" : "to another player"));
+            SRMP.Log("Teleported " + where);
         }
 
         private void Stop(string message)

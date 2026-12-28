@@ -73,7 +73,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
     /// </summary>
     public void ConnectResponse(ConnectError connectError, string message = "")
     {
-        error = connectError;
+        error = SRMultiplayer.Ai.AiGame.Active ? ConnectError.None : connectError; // no one is there to read it
         errorMessage = message;
         if (connectError != ConnectError.None) SRMP.Log("Connection message: " + (connectError == ConnectError.Kicked ? "kicked" : message));
     }
