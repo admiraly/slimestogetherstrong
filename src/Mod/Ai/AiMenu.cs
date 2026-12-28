@@ -165,7 +165,7 @@ namespace SRMultiplayer.Ai
                     Text(Globals.IsClient
                         ? "The AI player helps you both. It runs as a second, hidden copy of the game on the host's PC."
                         : "The AI player helps you. It runs as a second, hidden copy of the game on this PC, which needs memory and processor time of its own.");
-                    if (!Globals.IsMultiplayer) Text("While it is here, the game goes on when you open a menu, and there are no achievements, as in multiplayer.");
+                    if (!Globals.IsMultiplayer) Text("While it is here, the game goes on when you open a menu, as in multiplayer.");
                     Button("Add the AI player", () => AiStatus.Ask(Order.Call));
                     break;
             }
@@ -235,7 +235,7 @@ namespace SRMultiplayer.Ai
 
         private void WildPage()
         {
-            Text("What it can do in the wild, wherever you have been already:");
+            Text("What it can do in the wild, wherever you have been and the gates are open:");
             Button("Bring me something", () => Show(Page.Kinds));
             Button("Collect all there is in an area", () => Show(Page.Areas));
             var gordo = GordoHere();

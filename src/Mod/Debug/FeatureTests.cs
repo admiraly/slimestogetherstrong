@@ -158,7 +158,18 @@ namespace SRMultiplayer.Debugging
                     foreach (var gate in Scene.GameModel.AllDoors().Values.Where(d => d.progress.Contains(goal)).ToList()) gate.gameObj.GetComponent<AccessDoor>().CurrState = AccessDoor.State.OPEN;
                     AutoTest.Out($"opengate {Scene.ProgressDirector.GetProgress(goal)}");
                     break;
+                case "barred": // barred AREA...: how many of the plants and the places where slimes and animals turn up are behind a closed gate there, of how many
+                    AutoTest.Out("barred " + string.Join(" ", a.Skip(1).Select(area =>
+                    {
+                        var parts = Ai.Wild.PartsOf((ZoneDirector.Zone)System.Enum.Parse(typeof(ZoneDirector.Zone), area));
+                        int Count<T>() where T : Component => parts.Sum(part => part.GetComponentsInChildren<T>(true).Length);
+                        int Open<T>() where T : Component => parts.Sum(part => Ai.Wild.In<T>(part).Count());
+                        int all = Count<SpawnResource>() + Count<DirectedActorSpawner>();
+                        return $"{area}={all - Open<SpawnResource>() - Open<DirectedActorSpawner>()}/{all}";
+                    })));
+                    break;
                 case "visited": // open all gates to the wild, and have a player been everywhere there
+                    foreach (var x in Scene.GameModel.AllSwitches().Values.Where(x => x.state == SwitchHandler.State.UP).ToList()) x.gameObj.GetComponent<WorldStateMasterSwitch>().Activate();
                     foreach (var gate in Scene.GameModel.AllDoors().Values.ToList()) gate.gameObj.GetComponent<AccessDoor>().CurrState = AccessDoor.State.OPEN;
                     foreach (var zone in new[] { "QUARRY", "MOSS", "DESERT", "RUINS", "WILDS" })
                     {

@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# The AI player out in the wild: it brings things, feeds a gordo and collects what there is in an area, but only where the players have been.
+# The AI player out in the wild: it brings things, feeds a gordo and collects what there is in an area, but only where
+# the players have been and no closed gate is in the way.
 # Usage: tests/ai-wild.sh   (see tests/lib.sh for the setup)
 #        tests/ai-wild.sh 1 or 2: only its first or second half
 . "$(dirname "$0")/ai-lib.sh"
+BEACH="-240 3 -122" BEACH_GORDO=gordo0806598363
 half=${1:-}; [[ $half == [12] ]] && shift || half=
 start_alone "$@"
 send host 'tp 107 14 -108'; comes; send ai emptyvac
 
 if [[ $half != 2 ]]; then
 echo '--- bringing things'
-job 'more than fits into the vacpack, from the silos' 'Bring - 30 CARROT_VEGGIE' 90 done; same 'the carrots' "$(there CARROT_VEGGIE 15)" 30
-lie=$(there CUBERRY_FRUIT 15); job 'fruit that grows in the reef' 'Bring - 3 CUBERRY_FRUIT' 60 done; same 'the cuberries' "$(there CUBERRY_FRUIT 15)" $((${lie:-0} + 3))
+job 'more than fits into the vacpack, from the silos' 'Bring - 30 CARROT_VEGGIE' 90 done; same 'the carrots' "$(there CARROT_VEGGIE 15)" 30; echo "     within 30 m: $(there CARROT_VEGGIE 30)"
+lie=$(there CUBERRY_FRUIT 15); job 'fruit that grows in the reef' 'Bring - 1 CUBERRY_FRUIT' 60 done; same 'the cuberries' "$(there CUBERRY_FRUIT 15)" $((${lie:-0} + 1))
 job 'slimes that live there' 'Bring - 2 ROCK_SLIME' 60 done; same 'the slimes' "$(there ROCK_SLIME 15)" 2
 job 'what there is nowhere' 'Bring - 1 HONEY_PLORT' 60 'I found no Honey Plort'
 send host 'tidy slimes'; send host 'spawn HONEY_PLORT 24 90 13 -108'; sleep 2; from=$(lines); helper 'Bring - 30 HONEY_PLORT' >/dev/null
@@ -34,6 +36,17 @@ from=$(lines); helper 'Collect - 1' >/dev/null; until_ai 'it collects in the ree
 for i in {1..600}; do (($(since "$from" 'says: Storing') > 1)) && break; sleep 0.25; done
 helper Wait >/dev/null; until_ai 'and stops at once' '^Here Wait -' 2
 after=$(stored plot0359741256 CARROT_VEGGIE POGO_FRUIT BEET_VEGGIE); [[ $before != "$after" ]] && echo "ok   it stored: $before, now $after" || fail "it stored nothing: $after"
+
+echo '--- closed gates'
+same 'what they bar' "$(ask host 'barred REEF RUINS DESERT QUARRY MOSS WILDS')" 'REEF=143/254 RUINS=152/167 DESERT=237/417 QUARRY=0/249 MOSS=0/225 WILDS=0/103'
+send host "tp $BEACH"; sleep 3; send host "spawn HONEY_PLORT 2 $BEACH"; sleep 2
+send host 'tp 107 14 -108'; sleep 1
+job 'it fetches nothing from behind a gate' 'Bring - 1 HONEY_PLORT' 60 'I found no Honey Plort'
+job 'and feeds no gordo there' "FeedGordo $BEACH_GORDO" 5 'The Tabby Gordo is behind a closed gate'
+send host 'keys 1'; sleep 0.5; send host 'gate door1089650386 open'; sleep 1
+same 'the gate to the beach is open' "$(ask host 'barred REEF')" 'REEF=0/254'
+job 'now it does' 'Bring - 1 HONEY_PLORT' 60 done; same 'the plort' "$(there HONEY_PLORT 15)" 1
+ask host visited >/dev/null; same 'with all gates open' "$(ask host 'barred REEF RUINS DESERT')" 'REEF=0/254 RUINS=0/167 DESERT=0/417'
 
 echo '--- a new order'
 send host 'tp -100 3 22'; sleep 1; send ai 'tp 107 14 -108'; sleep 2; from=$(place ai)

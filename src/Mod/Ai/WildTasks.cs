@@ -18,6 +18,8 @@ namespace SRMultiplayer.Ai
         private const int Portion = 5; // of what it brings, before it looks where the player is now
         private const float Bounces = 40; // metres: farther away nothing gets that it has just shot
 
+        private const int Tries = 4; // to get to a part of the wild
+        private const float Elsewhere = 10; // metres between the places where it tries that
         private const float GrowSeconds = 3; // for plants and the places where slimes turn up, once someone is there
         private const float FromGordo = 7, AroundGordo = 15; // metres from its mouth
         private const float DigestSeconds = 1.5f; // until what was shot at a gordo is eaten, or isn't
@@ -89,22 +91,34 @@ namespace SRMultiplayer.Ai
             foreach (var part in Wild.Areas.SelectMany(Wild.PartsOf).Where(part => !searched.Contains(part)).OrderBy(part => part.setId == RegionSetHere ? 0 : 1).ThenBy(part => Body.DistanceTo(part.transform.position)).ToList())
             {
                 if (Wanted() <= 0) yield break;
-                var source = Wild.SourcesOf(id, part).FirstOrDefault();
-                if (source == null) continue;
+                var places = Wild.SourcesOf(id, part).Select(source => source.transform.position).ToList();
+                if (places.Count == 0) continue;
                 searched.Add(part);
-                yield return GoAndWait(source.transform.position, part);
+                yield return GoAndWait(places, part);
                 yield return Gather(doing, Loose, Wanted);
             }
         }
 
         private static RegionRegistry.RegionSetId RegionSetHere => SRSingleton<SceneContext>.Instance.PlayerState.model.currRegionSetId;
 
-        /// <summary>Goes to a part of the wild and waits for what turns up there.</summary>
-        private static IEnumerator GoAndWait(Vector3 place, Region part)
+        /// <summary>Goes to a part of the wild, to the first of these places where it can stand, and waits for what turns up there.</summary>
+        private static IEnumerator GoAndWait(List<Vector3> places, Region part)
         {
-            bool wasAsleep = part.Hibernated || part.setId != RegionSetHere;
-            if (wasAsleep) yield return Body.TeleportNear(place, part.setId, Hands.GrabFrom, 0);
-            if (wasAsleep && Body.Arrived) yield return GrowSeconds;
+            if (!part.Hibernated && part.setId == RegionSetHere) yield break;
+
+            var tried = new List<Vector3>();
+            foreach (var place in places)
+            {
+                if (tried.Any(other => Vector3.Distance(other, place) < Elsewhere)) continue;
+                yield return Body.TeleportNear(place, part.setId, Hands.GrabFrom, 0);
+                if (Body.Arrived)
+                {
+                    yield return GrowSeconds;
+                    yield break;
+                }
+                tried.Add(place);
+                if (tried.Count == Tries) yield break;
+            }
         }
 
         // ---------------------------------------------------------------- collect what there is
@@ -127,28 +141,29 @@ namespace SRMultiplayer.Ai
             IEnumerable<NetworkActor> LooseIn(Region part) => Globals.Actors.Values.Where(actor => actor != null && IsWanted(actor) && Wild.IsIn(actor, part) && Wild.IsFree(actor));
 
             var parts = Wild.PartsOf(area);
+            string where = Wild.NameOf(area) + (parts.All(part => Wild.In<SpawnResource>(part).Count() == part.GetComponentsInChildren<SpawnResource>(true).Length) ? "" : ", as far as its gates are open");
             int collected = 0;
             while (parts.Count > 0)
             {
                 var part = parts.OrderBy(p => p.setId == RegionSetHere ? 0 : 1).ThenBy(p => Body.DistanceTo(p.transform.position)).First();
                 parts.Remove(part);
-                var place = LooseIn(part).Select(actor => actor.transform).Concat(part.GetComponentsInChildren<SpawnResource>(true).Select(plant => plant.transform)).FirstOrDefault();
-                if (place == null) continue; // nothing ever lies or grows there
+                var places = LooseIn(part).Select(actor => actor.transform.position).Concat(Wild.In<SpawnResource>(part).Select(plant => plant.transform.position)).ToList();
+                if (places.Count == 0) continue; // nothing ever lies or grows there
                 Say(doing);
-                yield return GoAndWait(place.position, part);
+                yield return GoAndWait(places, part);
                 int before = Hands.Taken;
                 yield return Gather(doing, () => LooseIn(part));
                 collected += Hands.Taken - before;
             }
             yield return Deliver();
-            AiPlayer.Conclusion = Problems() ?? (collected == 0 ? $"There was nothing to collect in {Wild.NameOf(area)}" : $"Collected {collected} things in {Wild.NameOf(area)}");
+            AiPlayer.Conclusion = Problems() ?? (collected == 0 ? $"There was nothing to collect in {where}" : $"Collected {collected} things in {where}");
         }
 
         // ---------------------------------------------------------------- feed a gordo
 
-        /// <summary>The nearest gordo to a place that still eats, or null.</summary>
+        /// <summary>The nearest gordo to a place that still eats, or null. None that is behind a closed gate.</summary>
         public static NetworkGordo NearestGordo(Vector3 around, float within) => Globals.Gordos.Values
-            .Where(gordo => gordo != null && gordo.gameObject.activeInHierarchy && gordo.Gordo.CanEat() && Vector3.Distance(gordo.transform.position, around) < within)
+            .Where(gordo => gordo != null && gordo.gameObject.activeInHierarchy && gordo.Gordo.CanEat() && Vector3.Distance(gordo.transform.position, around) < within && Gates.AreOpenTo(gordo.transform.position))
             .OrderBy(gordo => Vector3.Distance(gordo.transform.position, around)).FirstOrDefault();
 
         public static string NameOf(GordoEat gordo) => Identifiable.GetName(gordo.GetComponent<GordoIdentifiable>().id);
@@ -163,10 +178,15 @@ namespace SRMultiplayer.Ai
                 AiPlayer.Conclusion = "That gordo has popped already";
                 yield break;
             }
-            Begin(false);
             string name = NameOf(Find());
             var region = Find().GetComponentInParent<Region>(true);
             var place = MouthOf(Find(), out _);
+            if (!Gates.AreOpenTo(place))
+            {
+                AiPlayer.Conclusion = $"The {name} is behind a closed gate";
+                yield break;
+            }
+            Begin(false);
             var searched = new Dictionary<Identifiable.Id, HashSet<Region>>(Identifiable.idComparer);
             var gone = new HashSet<Identifiable.Id>(Identifiable.idComparer);
             while (IsHungry())

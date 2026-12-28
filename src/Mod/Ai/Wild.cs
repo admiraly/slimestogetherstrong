@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace SRMultiplayer.Ai
 {
-    /// <summary>What there is in the world outside the ranch, as far as the players have been there. The AI player finds no new places for them.</summary>
+    /// <summary>What there is in the world outside the ranch, as far as the players have been there and the gates are open. The AI player finds no new places for them.</summary>
     internal static class Wild
     {
         // Not Nimble Valley and the Slimulation, which have rules of their own, and not the sea
@@ -31,6 +31,9 @@ namespace SRMultiplayer.Ai
         public static List<Region> PartsOf(ZoneDirector.Zone area) => ZoneDirector.zones.Values.Where(zone => AreaOf(zone.zone) == area)
             .SelectMany(zone => zone.GetComponentsInChildren<CellDirector>(true)).Select(cell => cell.GetComponent<Region>()).Where(part => part != null).ToList();
 
+        /// <summary>Everything of a kind that belongs to a part of an area, but not what is behind a closed gate.</summary>
+        public static IEnumerable<T> In<T>(Region part) where T : Component => part.GetComponentsInChildren<T>(true).Where(thing => Gates.AreOpenTo(thing.transform.position));
+
         // The way to the ruins counts as part of them, as on the map
         private static ZoneDirector.Zone AreaOf(ZoneDirector.Zone zone) => zone == ZoneDirector.Zone.RUINS_TRANSITION ? ZoneDirector.Zone.RUINS : zone;
 
@@ -44,18 +47,23 @@ namespace SRMultiplayer.Ai
 
         public static bool IsIn(NetworkActor actor, Region part) => Around(actor).Contains(part);
 
+        public static bool IsOnRanch(NetworkActor actor) => IsRanch(Around(actor));
+
+        private static bool IsRanch(List<Region> parts) => parts.Any(part => part.cellDir != null && part.cellDir.isRanch);
+
         /// <summary>
         /// Whether the AI player may take this for the players: what lies or grows in the areas they know and what the ranch has produced, but
-        /// no animals and slimes from the ranch, and no food that is there for someone to eat.
+        /// nothing behind a closed gate, no animals and slimes from the ranch, and no food that is there for someone to eat.
         /// </summary>
         public static bool IsFree(NetworkActor actor)
         {
             var id = (Identifiable.Id)actor.Ident;
             var place = actor.transform.position;
+            if (!Gates.AreOpenTo(place)) return false;
             bool isAlive = Identifiable.IsSlime(id) || Identifiable.IsAnimal(id);
             if (!isAlive && Identifiable.IsFood(id) && (CorralRegion.IsWithin(place) || Surroundings.IsNearGordo(place))) return false;
             var parts = Around(actor);
-            return parts.Any(part => part.cellDir != null && part.cellDir.isRanch) ? !isAlive : parts.Any(part => IsKnown(AreaOf(part.GetZoneId())));
+            return IsRanch(parts) ? !isAlive : parts.Any(part => IsKnown(AreaOf(part.GetZoneId())));
         }
 
         /// <summary>Whether this is something one can carry around in the vacpack.</summary>
@@ -64,9 +72,9 @@ namespace SRMultiplayer.Ai
         /// <summary>The plants, and the places where slimes and animals turn up, that can bring forth this kind now. They only do while someone is there.</summary>
         public static IEnumerable<Component> SourcesOf(Identifiable.Id id, Region part)
         {
-            if (Identifiable.IsSlime(id)) return part.GetComponentsInChildren<DirectedSlimeSpawner>(true).Where(source => source.allowDirectedSpawns && Brings(source, id));
-            if (Identifiable.IsAnimal(id)) return part.GetComponentsInChildren<DirectedAnimalSpawner>(true).Where(source => Brings(source, id));
-            return part.GetComponentsInChildren<SpawnResource>(true).Where(source => source.ObjectsToSpawn.Concat(source.BonusObjectsToSpawn).Any(kind => Identifiable.GetId(kind) == id));
+            if (Identifiable.IsSlime(id)) return In<DirectedSlimeSpawner>(part).Where(source => source.allowDirectedSpawns && Brings(source, id));
+            if (Identifiable.IsAnimal(id)) return In<DirectedAnimalSpawner>(part).Where(source => Brings(source, id));
+            return In<SpawnResource>(part).Where(source => source.ObjectsToSpawn.Concat(source.BonusObjectsToSpawn).Any(kind => Identifiable.GetId(kind) == id));
         }
 
         private static bool Brings(DirectedActorSpawner source, Identifiable.Id id)
@@ -85,8 +93,8 @@ namespace SRMultiplayer.Ai
             }
             foreach (var part in Areas.SelectMany(PartsOf))
             {
-                kinds.UnionWith(part.GetComponentsInChildren<SpawnResource>(true).SelectMany(source => source.ObjectsToSpawn).Select(kind => Identifiable.GetId(kind)));
-                kinds.UnionWith(part.GetComponentsInChildren<DirectedActorSpawner>(true).SelectMany(source => source.constraints).SelectMany(c => c.slimeset.members).Select(member => Identifiable.GetId(member.prefab)));
+                kinds.UnionWith(In<SpawnResource>(part).SelectMany(source => source.ObjectsToSpawn).Select(kind => Identifiable.GetId(kind)));
+                kinds.UnionWith(In<DirectedActorSpawner>(part).SelectMany(source => source.constraints).SelectMany(c => c.slimeset.members).Select(member => Identifiable.GetId(member.prefab)));
             }
             kinds.RemoveWhere(id => !IsPortable(id));
             return kinds;
