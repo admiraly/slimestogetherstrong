@@ -47,7 +47,7 @@ namespace SRMultiplayer.Networking
                     {
                         var player = SRSingleton<SceneContext>.Instance.PlayerState.model;
                         int currency = player.currency;
-                        item.Eject();
+                        AchievementCounts.WithoutCounting(item.Eject);
                         player.currency = currency;
                     }
                 }

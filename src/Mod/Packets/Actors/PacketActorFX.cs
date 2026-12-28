@@ -30,7 +30,9 @@ namespace SRMultiplayer.Packets
             TargetGrab,
             DervishSpin,
             CrystalSpikes,
-            CrystalSpikeRing
+            CrystalSpikeRing,
+            Pounce,
+            Thrown
         }
         public int ID;
         public byte Type;

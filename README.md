@@ -65,14 +65,13 @@ in the controls menu.
   collects the chickens that a coop doesn't need, and clears up: loose things go into the silos, or into the refinery if they are
   for crafting, and escaped slimes back into their corral. It can also do all of this over and over.
 - **In the wild**: it brings you what you ask for, feeds the gordo you are at until it pops, or collects everything in an area. It
-  only goes to areas that a player has been to, and it leaves what a gordo drops to you.
+  only goes to areas that a player has been to and never behind a gate that is still closed. What a gordo drops it leaves to you.
 
 You always see what it is doing, above its head and in its menu, and you can stop it at any time. It sells plorts only when you tell
 it to, never gold ones, and doesn't spend money or open anything. It can't be hurt.
 
 It is a second, hidden copy of the game on the host's PC, which needs about 2 GB of memory and half a processor core. No artificial
-intelligence service is behind it. While it is there in single player, menus don't pause the game and there are no achievements, as
-in multiplayer.
+intelligence service is behind it. While it is there in single player, menus don't pause the game, as in multiplayer.
 
 ## Playing together
 
@@ -80,7 +79,9 @@ in multiplayer.
 - Menus don't pause the game. When one of you sleeps or is knocked out, the time passes for everyone.
 - Enter opens the chat, Enter sends, Escape closes it. The key can be changed like the others.
 - Tutorials don't come up while you play together. They wait until you play that world alone.
-- Steam achievements are off while you play together.
+- Steam achievements work. What happens in your shared world counts for all of you, whoever does it, the AI player included: selling,
+  feeding slimes, bursting gordos, opening gates and so on. What concerns only one player counts for that player, like the places
+  they have been to. Joining a world doesn't give you what was achieved there before.
 
 ## Playing over the internet
 
@@ -141,6 +142,7 @@ To go back to one:
 | `tests/speed.sh` | The same with a hundred slimes: what the mod costs in messages, time and garbage, and whether every slime rests where its owner has it |
 | `tests/rest.sh` | Whether things that come to rest during a connection dropout end up at the same place for both players; `tests/badnet.py` is the bad connection |
 | `tests/rewards.sh` | Whether rewards and world events happen once for the whole party, also when both players trigger them in the same moment |
+| `tests/achievements.sh` | What counts for achievements: for both players, once each, but not what the world had before a guest came |
 | `tests/world.sh` | The world for both players, whoever is where: storages, gadget sites, treasure pods, firestorms, crates, the Ruins portal and ambushes, also when both use them in the same moment |
 | `tests/clock.sh` | Sleeping and dying at the same time: both clocks end at the later time |
 | `tests/ranch.sh` | What goes on by itself happens once, whoever is there: slimes that get hit or hunt, chicks that grow up, and the ranch and its drones while the players sleep or are away |
@@ -158,7 +160,7 @@ To go back to one:
 | `tests/ai.sh` | The AI player in single player: it comes, follows, helps and goes, and its copy of the game never outlives the player's |
 | `tests/ai-together.sh` | The AI player with a friend, who can ask it for things too, also when either game ends without warning |
 | `tests/ai-ranch.sh` | Its work on the ranch, one job after the other, also in parts of the ranch far away |
-| `tests/ai-wild.sh` | What it does in the wild: bringing things, feeding a gordo, collecting in an area |
+| `tests/ai-wild.sh` | What it does in the wild: bringing things, feeding a gordo, collecting in an area, and never behind a closed gate |
 | `tests/upnp.sh` | Whether the mod gets a router to open the port and to close it again; `tests/router.py` is the router |
 | `tests/Unit` | Tests that don't need the game: `dotnet test tests/Unit` |
 

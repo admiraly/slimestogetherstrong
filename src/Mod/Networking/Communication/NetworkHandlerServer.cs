@@ -99,6 +99,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldDecorizerSetting: OnWorldDecorizerSetting(new PacketWorldDecorizerSetting(im), player); break;
                 case PacketType.WorldMarketSold: OnWorldMarketSold(new PacketWorldMarketSold(im), player); break;
                 case PacketType.WorldEndTime: OnWorldEndTime(new PacketWorldEndTime(im), player); break;
+                case PacketType.AchievementCounts: OnAchievementCounts(new PacketAchievementCounts(im), player); break;
                 case PacketType.WorldInstrument: OnWorldInstrument(new PacketWorldInstrument(im)); break;
                 case PacketType.RanchAlert: OnRanchAlert(new PacketRanchAlert(im), player); break;
                 case PacketType.MapPin: OnMapPin(new PacketMapPin(im), player); break;
@@ -302,7 +303,7 @@ namespace SRMultiplayer.Networking
                 if (model.gameObj != null)
                 {
                     var oasis = model.gameObj.GetComponent<Oasis>();
-                    oasis.SetLive(!model.gameObj.activeInHierarchy);
+                    AchievementCounts.WithoutCounting(() => oasis.SetLive(!model.gameObj.activeInHierarchy)); // it has counted for everyone
 
                     var oasisTriggers = GameObject.FindObjectsOfType<OasisWaterTrigger>();
                     foreach (var trigger in oasisTriggers)
@@ -930,6 +931,13 @@ namespace SRMultiplayer.Networking
             Require.Known((Identifiable.Id)packet.Ident);
             SRSingleton<SceneContext>.Instance.EconomyDirector.RegisterSold((Identifiable.Id)packet.Ident, packet.Count);
             SRSingleton<SceneContext>.Instance.AchievementsDirector.AddToStat(AchievementsDirector.GameIdDictStat.PLORT_TYPES_SOLD, (Identifiable.Id)packet.Ident, packet.Count);
+            packet.SendToAllExcept(player);
+        }
+
+        private static void OnAchievementCounts(PacketAchievementCounts packet, NetworkPlayer player)
+        {
+            AchievementCounts.Check(packet);
+            AchievementCounts.Apply(packet);
             packet.SendToAllExcept(player);
         }
 
@@ -2057,7 +2065,8 @@ namespace SRMultiplayer.Networking
                 Mails = SRSingleton<SceneContext>.Instance.MailDirector.model.allMail,
                 LemonTrees = Globals.LemonTrees,
                 EndTime = SRSingleton<SceneContext>.Instance.PlayerState.GetEndGameTime() ?? 0,
-                PlortsSold = SRSingleton<SceneContext>.Instance.AchievementsDirector.GetGameIdDictStat(AchievementsDirector.GameIdDictStat.PLORT_TYPES_SOLD).ToDictionary(p => (ushort)p.Key, p => p.Value)
+                PlortsSold = SRSingleton<SceneContext>.Instance.AchievementsDirector.GetGameIdDictStat(AchievementsDirector.GameIdDictStat.PLORT_TYPES_SOLD).ToDictionary(p => (ushort)p.Key, p => p.Value),
+                Reached = AchievementCounts.Reached()
             }.Send(player, NetDeliveryMethod.ReliableOrdered));
 
             Try("send the holidays", player, () => // before the gordos, which it brings in
@@ -2177,6 +2186,7 @@ namespace SRMultiplayer.Networking
                 return;
             }
             player.HasLoaded = true; // from here on the guest is saved
+            AchievementCounts.OnPlayerCame();
 
             packet.ID = player.ID;
             packet.SendToAll();

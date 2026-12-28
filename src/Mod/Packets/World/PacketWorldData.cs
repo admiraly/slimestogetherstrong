@@ -28,6 +28,7 @@ namespace SRMultiplayer.Packets
         public List<MailDirector.Mail> Mails { get; set; }
         public List<string> LemonTrees { get; set; }
         public Dictionary<ushort, int> PlortsSold { get; set; } // they make up the bonus in rush mode
+        public List<ushort> Reached { get; set; } // see AchievementCounts
 
         public PacketWorldData() { }
         public PacketWorldData(NetIncomingMessage im) { Deserialize(im); }
@@ -152,6 +153,9 @@ namespace SRMultiplayer.Packets
                 om.Write(plort.Key);
                 om.Write(plort.Value);
             }
+
+            om.Write(Reached.Count);
+            foreach (ushort stat in Reached) om.Write(stat);
         }
 
         public override void Deserialize(NetIncomingMessage im)
@@ -283,6 +287,10 @@ namespace SRMultiplayer.Packets
             {
                 PlortsSold.Add(im.ReadUInt16(), im.ReadInt32());
             }
+
+            Reached = new List<ushort>();
+            count = im.ReadCount(16);
+            for (int i = 0; i < count; i++) Reached.Add(im.ReadUInt16());
         }
     }
 }

@@ -64,6 +64,18 @@ namespace SRMultiplayer.Patches
         static void Postfix(CrystalSlimeLaunch __instance) => SlimeMoods.Send(__instance, PacketActorFX.FXType.RockMode, false);
     }
 
+    /// <summary>A tabby that lands on a player counts in that player's game, which only knows that it pounced if it's told.</summary>
+    [HarmonyPatch(typeof(StalkConsumable), "Action")]
+    class StalkConsumable_Action
+    {
+        static void Prefix(StalkConsumable __instance, out bool __state) => __state = __instance.pouncing;
+
+        static void Postfix(StalkConsumable __instance, bool __state)
+        {
+            if (!__state && __instance.pouncing && Identifiable.BOOP_CLASS.Contains(__instance.identifiable.id)) SlimeMoods.Send(__instance, PacketActorFX.FXType.Pounce, true);
+        }
+    }
+
     /// <summary>The wiggle before a pounce is the body flag the prep mode sets.</summary>
     [HarmonyPatch(typeof(StalkConsumable), "SetMode")]
     class StalkConsumable_SetMode

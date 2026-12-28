@@ -150,5 +150,6 @@
         LandPlotSiloContent,
         AiOrder,
         AiState,
+        AchievementCounts,
     }
 }

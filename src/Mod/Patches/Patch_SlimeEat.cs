@@ -80,6 +80,30 @@ namespace SRMultiplayer.Patches
         static bool Prefix(SlimeEat __instance, GameObject chomping) => SlimeEatAuthority.MayEat(__instance, chomping);
     }
 
+    /// <summary>Food that a slime catches in the air counts for an achievement. The slime may be another game's, and there the food only looks thrown if it's told.</summary>
+    [HarmonyPatch(typeof(Vacuumable), "Launch")]
+    class Vacuumable_Launch
+    {
+        static void Postfix(Vacuumable __instance, Vacuumable.LaunchSource source)
+        {
+            if (source == Vacuumable.LaunchSource.PLAYER && Identifiable.IsFood(Identifiable.GetId(__instance.gameObject))) SlimeMoods.Send(__instance, PacketActorFX.FXType.Thrown, true);
+        }
+    }
+
+    [HarmonyPatch(typeof(Chomper), "StartChomp")]
+    class Chomper_StartChomp_Thrown
+    {
+        private const float FlightSeconds = 3; // that something thrown is in the air at most
+
+        static void Postfix(Chomper __instance, GameObject other)
+        {
+            if (!Globals.IsMultiplayer || __instance.metadata == null || other == null) return;
+
+            var food = other.GetComponent<NetworkActor>();
+            if (food != null && Time.time < food.ThrownAt + FlightSeconds) __instance.metadata.isLaunched = true;
+        }
+    }
+
     [HarmonyPatch(typeof(SlimeEat))]
     [HarmonyPatch("Produce")]
     class SlimeEat_Produce

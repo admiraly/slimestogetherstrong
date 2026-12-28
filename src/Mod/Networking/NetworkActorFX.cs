@@ -88,6 +88,15 @@ namespace SRMultiplayer.Networking
                 case PacketActorFX.FXType.ButtWiggle:
                     netActor.GetComponentInChildren<Animator>()?.SetBool(ButtWiggleId, on);
                     return;
+                case PacketActorFX.FXType.Pounce: // so that it counts for the player here when it lands on them
+                    var stalker = netActor.GetComponentInChildren<StalkConsumable>();
+                    if (stalker == null) return;
+                    stalker.pouncing = true;
+                    stalker.pounceResetTime = SRSingleton<SceneContext>.Instance.TimeDirector.WorldTime() + TimeDirector.SECS_PER_MIN;
+                    return;
+                case PacketActorFX.FXType.Thrown:
+                    netActor.ThrownAt = Time.time;
+                    return;
                 case PacketActorFX.FXType.BoomStart:
                     var boom = netActor.GetComponentInChildren<BoomSlimeExplode>();
                     if (boom != null && boom.state == BoomSlimeExplode.State.IDLE) boom.StartCoroutine(AsReceived(boom.DelayedExplosion()));

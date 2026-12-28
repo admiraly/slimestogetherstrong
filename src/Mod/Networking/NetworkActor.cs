@@ -22,6 +22,7 @@ namespace SRMultiplayer.Networking
         public bool IsAskedFor { get { return m_Asked; } } // by us, without an answer yet
         public bool IsUsedUp; // about to be destroyed: never let go of, or its next owner could use it up again before it hears of the destroy
         public List<NetworkPlayer> KnownPlayers = new List<NetworkPlayer>();
+        internal float ThrownAt = float.NegativeInfinity; // when another player shot it from their vacpack
         internal int OwedProduces; // how often this slime ate here and still has to produce for it, whoever owns it by then
 
         private Rigidbody m_Rigidbody;

@@ -79,7 +79,6 @@ namespace SRMultiplayer.Networking
             SRMP.Log("Hosting on port " + Port + (onlyHere ? " for this PC only" : ""));
             if (!onlyHere) m_PortMapper = m_Server.UPnP != null ? new PortMapper(m_Server.UPnP, Port, m_PortMapper) : null; // the last one may still be closing its port
 
-            Globals.DisableAchievements = true;
             Globals.PartyID = Guid.NewGuid();
             ShareWorld();
             Ai.AiHost.Instance.OnHosting();
@@ -231,7 +230,6 @@ namespace SRMultiplayer.Networking
             Globals.LocalPlayer = null;
             Globals.LocalID = 0;
             Globals.ClientLoaded = false;
-            Globals.DisableAchievements = false;
             // A menu that is open stops the time again, as in every single-player world, and the keys for playing with it
             if (SRSingleton<SceneContext>.Instance.TimeDirector.HasPauser() && !Levels.isSpecial()) Time.timeScale = 0;
         }

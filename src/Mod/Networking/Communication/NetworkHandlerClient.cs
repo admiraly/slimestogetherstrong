@@ -103,6 +103,7 @@ namespace SRMultiplayer.Networking
                 case PacketType.WorldMarketPrices: OnWorldMarketPrices(new PacketWorldMarketPrices(im)); break;
                 case PacketType.WorldMarketSold: OnWorldMarketSold(new PacketWorldMarketSold(im)); break;
                 case PacketType.WorldEndTime: OnWorldEndTime(new PacketWorldEndTime(im)); break;
+                case PacketType.AchievementCounts: AchievementCounts.Apply(new PacketAchievementCounts(im)); break;
                 case PacketType.WorldHolidays: OnWorldHolidays(new PacketWorldHolidays(im)); break;
                 case PacketType.WorldInstrument: OnWorldInstrument(new PacketWorldInstrument(im)); break;
                 case PacketType.RanchAlert: OnRanchAlert(new PacketRanchAlert(im)); break;
@@ -365,7 +366,7 @@ namespace SRMultiplayer.Networking
                 if (model.gameObj != null)
                 {
                     var oasis = model.gameObj.GetComponent<Oasis>();
-                    oasis.SetLive(!model.gameObj.activeInHierarchy);
+                    AchievementCounts.WithoutCounting(() => oasis.SetLive(!model.gameObj.activeInHierarchy)); // it has counted for everyone
 
                     var oasisTriggers = GameObject.FindObjectsOfType<OasisWaterTrigger>();
                     foreach (var trigger in oasisTriggers)
@@ -1328,6 +1329,7 @@ namespace SRMultiplayer.Networking
         private static void OnWorldData(PacketWorldData packet)
         {
             if (packet.EndTime != 0) Apply("the time left", () => SRSingleton<SceneContext>.Instance.PlayerState.SetEndGameTime(packet.EndTime));
+            AchievementCounts.OnWorld(packet.Reached);
             foreach (var plort in packet.PlortsSold)
             {
                 SRSingleton<SceneContext>.Instance.AchievementsDirector.AddToStat(AchievementsDirector.GameIdDictStat.PLORT_TYPES_SOLD, (Identifiable.Id)plort.Key, plort.Value);
@@ -2154,6 +2156,7 @@ namespace SRMultiplayer.Networking
             {
                 if (player.IsLocal)
                 {
+                    AchievementCounts.OnJoined();
                     Globals.ClientLoaded = true;
                     foreach (var netRegion in Globals.Regions.Values)
                     {
@@ -2164,6 +2167,7 @@ namespace SRMultiplayer.Networking
                 else if (!player.HasLoaded)
                 {
                     player.HasLoaded = true;
+                    AchievementCounts.OnPlayerCame();
 
                     if (Globals.GameLoaded)
                     {

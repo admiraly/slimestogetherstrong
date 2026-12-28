@@ -136,7 +136,6 @@ namespace SRMultiplayer
         {
             //innitialize all necessary global variables
             Globals.LocalID = 0;
-            Globals.DisableAchievements = false;
             Globals.GameLoaded = false;
             Globals.ClientLoaded = false;
             Globals.LocalPlayer = null;
@@ -189,7 +188,11 @@ namespace SRMultiplayer
         private static IEnumerator ReturnToMainMenuWhenLoaded()
         {
             yield return new WaitWhile(SRSingleton<GameContext>.Instance.AutoSaveDirector.IsLoadingGame);
-            if (SceneManager.GetActiveScene().buildIndex == 3) SceneManager.LoadScene(2);
+            if (SceneManager.GetActiveScene().buildIndex != 3) yield break;
+            // The main menu loads the profile again, so without this what the player has achieved since the last time it was saved would be gone
+            try { SRSingleton<GameContext>.Instance.AutoSaveDirector.SaveProfile(); }
+            catch (Exception e) { SRMP.Log($"Could not save the profile: {e}"); }
+            SceneManager.LoadScene(2);
         }
 
         /// <summary>
@@ -230,7 +233,6 @@ namespace SRMultiplayer
 
             if (Globals.IsClient)
             {
-                Globals.DisableAchievements = true;
                 Globals.LocalPlayer.transform.SetParent(SRSingleton<SceneContext>.Instance.Player.transform, false);
                 Globals.LocalPlayer.HasLoaded = true;
                 foreach (var player in Globals.Players.Values.ToList())

@@ -31,7 +31,7 @@ namespace SRMultiplayer.Networking
         {
             if (paid == 0) return;
             Require.Between(paid, 0, MaxPrice);
-            Globals.Announce(() => SRSingleton<SceneContext>.Instance.PlayerState.AddCurrency(paid));
+            AchievementCounts.WithoutCounting(() => Globals.Announce(() => SRSingleton<SceneContext>.Instance.PlayerState.AddCurrency(paid)));
         }
     }
 }

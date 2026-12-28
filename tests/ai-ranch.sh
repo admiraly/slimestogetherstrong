@@ -61,8 +61,10 @@ until_ai 'someone tears it down meanwhile: it just stops' '^Here Wait -' 30; sam
 
 echo '--- plorts'
 same 'the plort collectors are full' "$(stored plot1924356083 TABBY_PLORT PHOSPHOR_PLORT)" 'TABBY_PLORT:30 PHOSPHOR_PLORT:30'
-money=$(ask host currency); job 'it sells the plorts' 'Plorts sell' 110 done
+sold=$(ask host 'counted PLORTS_SOLD'); money=$(ask host currency); job 'it sells the plorts' 'Plorts sell' 110 done
 (($(ask host currency) > money + 300)) && echo "ok   money: $money, then $(ask host currency)" || fail "money: $money, then $(ask host currency)"
+now=$(ask host 'counted PLORTS_SOLD'); ((${now#*=} >= ${sold#*=} + 60)) && echo "ok   that counts for the player's achievements: $sold, then $now" || fail "that counts for the player's achievements: $sold, then $now"
+same 'the AI player itself gets no achievements' "$(ask ai earned)" none
 left=$(ask host 'collected plot1924356083 TABBY_PLORT' | sed 's/.* //'); ((left < 10)) && echo "ok   left in a plort collector: $left" || fail "left in a plort collector: $left" # the slimes make new ones meanwhile
 
 echo '--- everything, until it is stopped'

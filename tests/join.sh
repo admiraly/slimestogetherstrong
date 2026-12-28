@@ -71,6 +71,7 @@ refused=(
   "LandPlotSiloSlot {\"ID\":\"$SILO\",\"ActivatorID\":0,\"Slot\":77}" "LandPlotUpgrade {\"ID\":\"$SILO\",\"Upgrade\":200}" "LandPlotSiloAmmoAdd {\"ID\":\"$SILO\",\"Count\":-5}"
   'LandPlotFeederSpeed {"ID":"plot1924356083","Speed":200}' 'PlayerPosition {"RegionSet":200}' 'PlayerTeleport {"ID":1,"RegionSet":200}' 'PlayerCurrency {"Adjust":1000,"Type":99}'
   'ExchangeOffer {"Type":200,"Offer":{"requests":[],"rewards":[],"offerId":"x","rancherId":"x"}}' 'ActorSpawn {"ID":5,"Ident":60000}' 'ActorSpawn {"ID":5,"Ident":4,"RegionSet":200}'
+  'AchievementCounts {"Sums":{"60000":5}}' 'AchievementCounts {"Sums":{"0":2000000000}}' 'AchievementCounts {"Sums":{"0":-5}}' 'AchievementCounts {"Records":{"60000":5}}' 'AchievementCounts {"PinkSlimeFoods":[4]}'
 )
 before=$(count host 'Refused: ')
 send guest "$(printf 'packet %s\n' "${refused[@]}" 'WorldProgress {"Type":2002,"Amount":1}' 'PlayerLoaded {}' 'WorldDecorizer {"Contents":{"60000":2000000000},"Settings":{}}')"
