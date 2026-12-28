@@ -2,14 +2,12 @@
 
 Multiplayer for the original **Slime Rancher** (the first game), built for the native Linux version.
 
-The goal is the original game with flawless multiplayer and strong quality-of-life improvements.
+It's the original game with multiplayer and a few quality-of-life improvements. It runs without Proton.
 
-> **Status: early development.** There is no release yet. The code is being audited and tested first.
-
-## What works today
-
-- The mod builds and runs on the native Linux build of the game, without Proton.
-- A host and a guest can play together in the automated test, which runs both on one PC.
+This is the first release. It has been tested with two games on one PC, on good and on bad connections, but not yet by many
+players. If something goes wrong, please open an [issue](https://github.com/admiraly/slimestogetherstrong/issues) with the
+newest log of both players from `SlimesTogetherStrong/Logs` in the game's folder. A guest's log holds the host's IP address:
+take it out first.
 
 ## Installing
 
@@ -61,6 +59,7 @@ Every key and controller button of the mod can be changed in the game's own cont
 - Menus don't pause the game. When one of you sleeps or is knocked out, the time passes for everyone.
 - Enter opens the chat, Enter sends, Escape closes it. The key can be changed like the others.
 - Tutorials don't come up while you play together. They wait until you play that world alone.
+- Steam achievements are off while you play together.
 
 ## Playing over the internet
 
