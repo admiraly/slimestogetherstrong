@@ -264,8 +264,15 @@ namespace Lidgren.Network
 
 			FlushDelayedPackets();
 
-			// one final heartbeat, will send stuff and do disconnect
-			Heartbeat();
+			// one final heartbeat, will send stuff and do disconnect; whatever goes wrong in it, the socket has to be closed
+			try
+			{
+				Heartbeat();
+			}
+			catch (Exception ex)
+			{
+				LogWarning(ex.ToString());
+			}
 
 			NetUtility.Sleep(10);
 

@@ -132,6 +132,20 @@ namespace SRMultiplayer.Networking
         }
 
         /// <summary>
+        /// The world belongs to the player here alone again. Where the others were without them, nobody is from now on, so what goes on there
+        /// counts from here when they come.
+        /// </summary>
+        public void Unshare()
+        {
+            bool wasAwake = Players.Count > 0;
+            Players.Clear();
+            Owner = 0;
+            if (!wasAwake || !Region.Hibernated) return;
+            if (FastForwarder != null && FastForwarder.model.hibernationTime == null) FastForwarder.model.hibernationTime = SRSingleton<SceneContext>.Instance.TimeDirector.WorldTime();
+            if (Disguises != null) Slimulation.OnHibernationChanged(Disguises, true);
+        }
+
+        /// <summary>
         /// Runs the action with the region's objects active, so what it creates there wakes up too. The region isn't loaded
         /// by this: nobody takes it over, and a sleeping ranch keeps the time it has to catch up on.
         /// </summary>

@@ -57,7 +57,7 @@ namespace SRMultiplayer.Ai
         {
             AiPlayer.Say("Going home");
             yield return Body.Teleport(null);
-            AiPlayer.Conclusion = Features.Teleport.Obstacle(null);
+            if (!Body.Arrived) AiPlayer.Conclusion = Features.Teleport.Obstacle(null) ?? "I couldn't get home";
         }
 
         /// <summary>Goes to a player, on foot or by teleport, however long it takes. Not arrived: they left.</summary>
@@ -110,6 +110,7 @@ namespace SRMultiplayer.Ai
                 {
                     AiPlayer.Say("Keeping a Tarr away");
                     yield return Hands.Spray(tarr, TooFarBehind);
+                    if (!Body.Arrived && !TooFarBehind()) Surroundings.Avoid(tarr);
                     continue;
                 }
                 // In the air there is nowhere to go to: it waits for them to land

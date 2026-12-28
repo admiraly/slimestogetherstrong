@@ -77,7 +77,7 @@ namespace SRMultiplayer.Networking
             Port = m_Server.Port;
             Status = ServerStatus.Running;
             SRMP.Log("Hosting on port " + Port + (onlyHere ? " for this PC only" : ""));
-            m_PortMapper = m_Server.UPnP != null ? new PortMapper(m_Server.UPnP, Port, m_PortMapper) : null;
+            if (!onlyHere) m_PortMapper = m_Server.UPnP != null ? new PortMapper(m_Server.UPnP, Port, m_PortMapper) : null; // the last one may still be closing its port
 
             Globals.DisableAchievements = true;
             Globals.PartyID = Guid.NewGuid();
@@ -206,11 +206,7 @@ namespace SRMultiplayer.Networking
         /// </summary>
         private static void UnshareWorld()
         {
-            foreach (var netRegion in Globals.Regions.Values)
-            {
-                netRegion.Players.Clear();
-                netRegion.Owner = 0;
-            }
+            foreach (var netRegion in Globals.Regions.Values) netRegion.Unshare();
             foreach (var netActor in Globals.Actors.Values.ToList())
             {
                 if (netActor == null) continue;
@@ -236,6 +232,8 @@ namespace SRMultiplayer.Networking
             Globals.LocalID = 0;
             Globals.ClientLoaded = false;
             Globals.DisableAchievements = false;
+            // A menu that is open stops the time again, as in every single-player world, and the keys for playing with it
+            if (SRSingleton<SceneContext>.Instance.TimeDirector.HasPauser() && !Levels.isSpecial()) Time.timeScale = 0;
         }
 
         private static byte FreePlayerId()

@@ -156,22 +156,14 @@ namespace Lidgren.Network
 			resetTimeout = (srm.NumSent == 1) && (now - srm.LastSent < kThreshold);
 
 			var storedMessage = srm.Message;
+			if (storedMessage == null)
+				return; // the channel was reset, as the connection is being shut down, and this acknowledge came in late
 
 			// on each destore; reduce recyclingcount so that when all instances are destored, the outgoing message can be recycled
 			Interlocked.Decrement(ref storedMessage.m_recyclingCount);
-#if DEBUG
-			if (storedMessage == null)
-				throw new NetException("m_storedMessages[" + storeIndex + "].Message is null; sent " + m_storedMessages[storeIndex].NumSent + " times, last time " + (NetTime.Now - m_storedMessages[storeIndex].LastSent) + " seconds ago");
-#else
-			if (storedMessage != null)
-			{
-#endif
 			if (storedMessage.m_recyclingCount <= 0)
 				m_connection.m_peer.Recycle(storedMessage);
 
-#if !DEBUG
-			}
-#endif
 			m_storedMessages[storeIndex] = new NetStoredReliableMessage();
 		}
 

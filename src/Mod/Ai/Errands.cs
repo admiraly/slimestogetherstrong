@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Assets.Script.Util.Extensions;
 using SRMultiplayer.Networking;
 using UnityEngine;
 
@@ -14,7 +15,7 @@ namespace SRMultiplayer.Ai
 
         private static bool s_Sells;
         private static readonly HashSet<Identifiable.Id> s_NoRoomFor = new HashSet<Identifiable.Id>(Identifiable.idComparer), s_NotRefined = new HashSet<Identifiable.Id>(Identifiable.idComparer),
-            s_NoFoodFor = new HashSet<Identifiable.Id>(Identifiable.idComparer);
+            s_RefineryFullOf = new HashSet<Identifiable.Id>(Identifiable.idComparer),            s_NoFoodFor = new HashSet<Identifiable.Id>(Identifiable.idComparer);
         private static readonly HashSet<string> s_NoWayTo = new HashSet<string>();
 
         /// <summary>Whether there was anything to do since it began.</summary>
@@ -23,10 +24,12 @@ namespace SRMultiplayer.Ai
         /// <param name="sells">Whether it sells the plorts instead of storing them.</param>
         internal static void Begin(bool sells)
         {
+            Ranch.Learn();
             s_Sells = sells;
             HasWorked = false;
             s_NoRoomFor.Clear();
             s_NotRefined.Clear();
+            s_RefineryFullOf.Clear();
             s_NoFoodFor.Clear();
             s_NoWayTo.Clear();
         }
@@ -47,6 +50,7 @@ namespace SRMultiplayer.Ai
             var problems = new List<string>();
             if (s_NoRoomFor.Count > 0) problems.Add($"No room in the silos for {Names(s_NoRoomFor)}");
             if (s_NotRefined.Count > 0) problems.Add($"No refinery for {Names(s_NotRefined)}");
+            if (s_RefineryFullOf.Count > 0) problems.Add($"The refinery is full of {Names(s_RefineryFullOf)}");
             if (s_NoFoodFor.Count > 0) problems.Add($"No food in the silos for {Names(s_NoFoodFor)}");
             if (s_NoWayTo.Count > 0) problems.Add($"I couldn't get to {string.Join(", ", s_NoWayTo)}");
             return problems.Count == 0 ? null : string.Join(". ", problems);
@@ -60,15 +64,27 @@ namespace SRMultiplayer.Ai
         {
             if (Ranch.IsFar(place)) yield return Body.TeleportTo(place);
             yield return work();
-            if (!Body.Arrived)
+            if (!Body.Arrived && place != null)
             {
                 yield return Body.TeleportTo(place);
                 if (Body.Arrived) yield return work();
             }
-            if (Hands.Done) yield break;
+            if (Hands.Done || place == null) yield break; // null: someone has removed it meanwhile
             SRMP.Log($"Failed at {place.name} {place.transform.position}: arrived={Body.Arrived}, at {Body.Position}, carrying {string.Join(", ", Hands.Carried)}", "AI");
             Surroundings.Avoid(place.gameObject);
         }
+
+        /// <summary>Goes back to a plot if its part of the ranch has fallen asleep meanwhile: nothing on it could be seen then.</summary>
+        internal static IEnumerator Return(Component plot)
+        {
+            if (plot == null || !Ranch.RegionOf(plot).Hibernated) yield break;
+            string where = Ranch.NameOf(plot.GetComponentInParent<DroneNetwork>(true));
+            yield return Body.TeleportTo(plot);
+            if (!Body.Arrived) NoWayTo(where);
+        }
+
+        /// <summary>What the players would rather keep than feed to anyone.</summary>
+        internal static bool IsRare(Identifiable.Id food) => food == Identifiable.Id.GINGER_VEGGIE || food == Identifiable.Id.KOOKADOBA_FRUIT;
 
         /// <summary>Takes these, wherever in the world they are, and carries them away as often as it takes.</summary>
         /// <param name="wanted">How many more it should bring together in its vacpack, or null for all there are.</param>
@@ -112,7 +128,7 @@ namespace SRMultiplayer.Ai
         {
             foreach (var collector in collectors)
             {
-                while (collector.count > 0 && !Surroundings.IsAvoided(collector.catcher.gameObject))
+                while (collector.catcher != null && collector.count > 0 && !Surroundings.IsAvoided(collector.catcher.gameObject))
                 {
                     if (!Hands.HasRoomFor(collector.id))
                     {
@@ -140,14 +156,15 @@ namespace SRMultiplayer.Ai
             }
             foreach (var id in Hands.Carried.Where(Identifiable.IsCraft).Distinct().ToList())
             {
-                int space = SRSingleton<SceneContext>.Instance.GadgetDirector.GetRefinerySpaceAvailable(id);
-                var refinery = space > 0 ? Ranch.Refinery : null;
-                if (refinery != null)
+                int Space() => SRSingleton<SceneContext>.Instance.GadgetDirector.GetRefinerySpaceAvailable(id);
+                int space = Space();
+                var refinery = Ranch.Refinery;
+                if (refinery != null && space > 0)
                 {
                     AiPlayer.Say($"Refining {Identifiable.GetName(id)}");
                     yield return At(refinery, () => Hands.Refine(id, Mathf.Min(Hands.Ammo.GetCount(id), space), refinery));
                 }
-                if (Hands.Ammo.GetCount(id) > 0) s_NotRefined.Add(id);
+                if (Hands.Ammo.GetCount(id) > 0) (refinery != null && Space() <= 0 ? s_RefineryFullOf : s_NotRefined).Add(id);
             }
             foreach (var id in Hands.Carried.Where(id => !Identifiable.IsCraft(id)).Distinct().ToList())
             {

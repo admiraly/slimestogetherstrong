@@ -90,7 +90,12 @@ namespace SRMultiplayer.Ai
             Release(SRInput.Actions.vac);
             Pulls = false;
             s_Wants = null;
+            var vacpack = Scene != null && Scene.Player != null ? Vacpack : null;
+            if (vacpack != null && vacpack.held != null) vacpack.DropAllVacced(); // it would go on holding what is too large for it
         }
+
+        /// <summary>Where this is, or null: someone has removed it.</summary>
+        private static Vector3? PlaceOf(Component thing) => thing != null ? thing.transform.position : (Vector3?)null;
 
         /// <summary>How many things it has ever taken with the vacpack.</summary>
         public static int Taken { get; private set; }
@@ -175,18 +180,19 @@ namespace SRMultiplayer.Ai
         }
 
         /// <summary>Shoots some of what it carries at a place, which should be close.</summary>
-        public static IEnumerator Shoot(Identifiable.Id id, int count, Func<Vector3> at)
+        /// <param name="at">Null once there is nothing to shoot at any more.</param>
+        public static IEnumerator Shoot(Identifiable.Id id, int count, Func<Vector3?> at)
         {
             Done = false;
-            for (float until = Time.time + ShootSeconds; !Body.IsLookingAt(at(), 4) && Time.time < until;)
+            for (float until = Time.time + ShootSeconds; at() is Vector3 place && !Body.IsLookingAt(place, 4) && Time.time < until;)
             {
-                Body.LookAt(at());
+                Body.LookAt(place);
                 yield return null;
             }
             int target = Mathf.Max(0, Ammo.GetCount(id) - count);
-            for (float until = Time.time + ShootSeconds + count; Ammo.GetCount(id) > target && Time.time < until;)
+            for (float until = Time.time + ShootSeconds + count; at() is Vector3 place && Ammo.GetCount(id) > target && Time.time < until;)
             {
-                Body.LookAt(at());
+                Body.LookAt(place);
                 if (Ammo.GetSelectedId() != id) Ammo.SetAmmoSlot(Ammo.GetAmmoIdx(id).Value);
                 Press(SRInput.Actions.attack);
                 yield return null;
@@ -203,7 +209,7 @@ namespace SRMultiplayer.Ai
             {
                 yield return Body.WalkTo(() => tarr != null ? tarr.transform.position : Body.Position, SprayFrom, () => tarr == null || giveUp(), Paths.ThingSize);
                 if (tarr == null || !Body.Arrived) break;
-                yield return Shoot(WaterId, 1, () => tarr != null ? tarr.transform.position : Body.EyePosition + Body.Forward);
+                yield return Shoot(WaterId, 1, () => tarr != null ? tarr.transform.position : (Vector3?)null);
             }
             Done = tarr == null;
         }
@@ -233,23 +239,25 @@ namespace SRMultiplayer.Ai
             Done = Water > had;
         }
 
-        private static Vector3 InFrontOf(Transform opening) => opening.position + opening.forward * AtOpening;
+        // On the ground: some openings are as high as its head
+        private static Vector3 InFrontOf(Transform opening) => Paths.Below(opening.position + opening.forward * AtOpening);
 
         /// <summary>Goes to a silo or something like it and presses its button until it's the turn of this slot. Done: it is.</summary>
         private static IEnumerator Open(DroneNetwork.StorageMetadata slot)
         {
             Done = false;
+            if (slot.catcher == null) yield break;
             var opening = slot.catcher.transform;
-            yield return Body.WalkTo(() => InFrontOf(opening), 1.5f);
-            if (!Body.Arrived) yield break;
+            yield return Body.WalkTo(() => opening != null ? InFrontOf(opening) : Body.Position, 1.5f);
+            if (!Body.Arrived || opening == null) yield break;
             var button = slot.storage.GetComponentsInChildren<SiloStorageActivator>().FirstOrDefault(b => b.siloCatcher == slot.catcher);
-            for (int presses = 0; button != null && slot.catcher.slotIdx != slot.index && presses < button.siloSlotUIs.Count; presses++)
+            for (int presses = 0; button != null && slot.catcher != null && slot.catcher.slotIdx != slot.index && presses < button.siloSlotUIs.Count; presses++)
             {
                 Body.LookAt(button.transform.position);
                 yield return ButtonSeconds;
                 button.Activate();
             }
-            Done = slot.catcher.slotIdx == slot.index;
+            Done = slot.catcher != null && slot.catcher.slotIdx == slot.index;
         }
 
         /// <summary>Shoots some of what it carries into a silo or something like it.</summary>
@@ -258,19 +266,19 @@ namespace SRMultiplayer.Ai
             yield return Open(slot);
             if (!Done) yield break;
             int before = slot.count;
-            yield return Shoot(id, count, () => slot.catcher.transform.position);
+            yield return Shoot(id, count, () => PlaceOf(slot.catcher));
             yield return 0.5f;
-            Done = slot.count > before;
+            Done = slot.catcher != null && slot.count > before;
         }
 
         /// <summary>Shoots some of what it carries into a refinery.</summary>
         public static IEnumerator Refine(Identifiable.Id id, int count, SiloCatcher refinery)
         {
             Done = false;
-            yield return Body.WalkTo(() => refinery.transform.position, GrabFrom, null, Paths.ThingSize);
+            yield return Body.WalkTo(() => PlaceOf(refinery) ?? Body.Position, GrabFrom, null, Paths.ThingSize);
             if (!Body.Arrived) yield break;
             int before = Scene.GadgetDirector.GetRefineryCount(id);
-            yield return Shoot(id, count, () => refinery.transform.position);
+            yield return Shoot(id, count, () => PlaceOf(refinery));
             yield return 0.5f;
             Done = Scene.GadgetDirector.GetRefineryCount(id) > before;
         }
@@ -279,12 +287,8 @@ namespace SRMultiplayer.Ai
         public static IEnumerator Sell(Identifiable.Id id, int count, ScorePlort market)
         {
             Done = false;
-            yield return Body.WalkTo(() => market.transform.position, GrabFrom, null, Paths.ThingSize);
-            if (!Body.Arrived) yield break;
-            int before = SRSingleton<SceneContext>.Instance.PlayerState.GetCurrency();
-            yield return Shoot(id, count, () => market.transform.position);
-            yield return 0.5f;
-            Done = SRSingleton<SceneContext>.Instance.PlayerState.GetCurrency() > before;
+            yield return Body.WalkTo(() => PlaceOf(market) ?? Body.Position, GrabFrom, null, Paths.ThingSize);
+            if (Body.Arrived) yield return Shoot(id, count, () => PlaceOf(market)); // the money doesn't tell whether it was sold: a player may be spending some
         }
 
         /// <summary>Shoots some of what it carries over the walls of a corral or a coop, to this place in it.</summary>
@@ -304,7 +308,7 @@ namespace SRMultiplayer.Ai
             var opening = slot.catcher.transform;
             int stock = slot.count, had = Ammo.GetCount(id);
             s_Wants = item => Identifiable.GetId(item) == id;
-            for (float until = Time.time + ShootSeconds + count; Ammo.GetCount(id) < had + count && HasRoomFor(id) && Time.time < until;)
+            for (float until = Time.time + ShootSeconds + count; opening != null && Ammo.GetCount(id) < had + count && HasRoomFor(id) && Time.time < until;)
             {
                 Body.LookAt(opening.position);
                 if (Pulls && stock - slot.count >= count) until = Time.time + ShootSeconds; // the last ones are on their way
@@ -318,11 +322,16 @@ namespace SRMultiplayer.Ai
         }
 
         /// <summary>Takes a slime that is too large for the vacpack, carries it in front of it and shoots it at a place.</summary>
-        public static IEnumerator Carry(GameObject slime, Vector3 to, float from)
+        /// <param name="giveUp">Whether it should leave it alone after all, as long as it doesn't have it.</param>
+        public static IEnumerator Carry(GameObject slime, Vector3 to, float from, Func<bool> giveUp)
         {
             Done = false;
-            yield return Body.WalkTo(() => slime != null ? slime.transform.position : Body.Position, GrabFrom, () => slime == null, Paths.ThingSize);
-            if (slime == null || !Body.Arrived) yield break;
+            yield return Body.WalkTo(() => slime != null ? slime.transform.position : Body.Position, GrabFrom, () => slime == null || giveUp(), Paths.ThingSize);
+            if (slime == null || !Body.Arrived || giveUp())
+            {
+                if (slime != null) SRMP.Log($"Couldn't get to {slime.name} at {slime.transform.position}: at {Body.Position}, arrived={Body.Arrived}, no longer needed={giveUp()}", "AI");
+                yield break;
+            }
 
             var vacpack = Vacpack;
             s_Wants = item => item == slime;
@@ -343,6 +352,7 @@ namespace SRMultiplayer.Ai
                 }
                 Done = Body.Arrived && slime != null && vacpack.held != slime;
             }
+            if (!Done && slime != null) SRMP.Log($"Couldn't carry {slime.name} to {to}: it is at {slime.transform.position}, at {Body.Position}, arrived={Body.Arrived}, held={vacpack.held == slime}", "AI");
             Release(SRInput.Actions.attack);
             SwitchOff();
             yield return null;

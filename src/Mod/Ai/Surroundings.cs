@@ -9,7 +9,7 @@ namespace SRMultiplayer.Ai
     public static class Surroundings
     {
         private const float LiesStill = 0.3f; // metres
-        internal const float LiesFor = 2; // seconds: what someone just dropped or shot isn't lying around yet
+        private const float LiesFor = 2; // seconds: what someone just dropped or shot isn't lying around yet
         private const float AvoidSeconds = 60, LookForWaterEvery = 5;
         private const float NearGordo = 8; // food there is for the gordo
         private const int MostRemembered = 1000; // before it forgets those that are gone

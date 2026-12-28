@@ -13,6 +13,7 @@ job 'more than fits into the vacpack, from the silos' 'Bring - 30 CARROT_VEGGIE'
 lie=$(there CUBERRY_FRUIT 15); job 'fruit that grows in the reef' 'Bring - 3 CUBERRY_FRUIT' 60 done; same 'the cuberries' "$(there CUBERRY_FRUIT 15)" $((${lie:-0} + 3))
 job 'slimes that live there' 'Bring - 2 ROCK_SLIME' 60 done; same 'the slimes' "$(there ROCK_SLIME 15)" 2
 job 'what there is nowhere' 'Bring - 1 HONEY_PLORT' 60 'I found no Honey Plort'
+send host 'spawn HONEY_PLORT 3 90 13 -108'; sleep 2; job 'less than they asked for' 'Bring - 5 HONEY_PLORT' 60 'I found only 3 Honey Plort'; same 'all there are' "$(there HONEY_PLORT 12)" 3
 
 echo '--- a gordo'
 send host 'tp -100 3 22'; sleep 2
@@ -25,13 +26,14 @@ if [[ $half != 1 ]]; then
 echo '--- collecting'
 job 'not where nobody has been' "Collect - 2" 5 'No player has been there yet'
 before=$(stored plot0359741256 CARROT_VEGGIE POGO_FRUIT BEET_VEGGIE)
-helper 'Collect - 1' >/dev/null; until_ai 'it collects in the reef' 'Collect Collecting in Dry Reef' 5; await ai 'says: Storing' 150 2
+from=$(lines); helper 'Collect - 1' >/dev/null; until_ai 'it collects in the reef' 'Collect Collecting in Dry Reef' 5
+for i in {1..600}; do (($(since "$from" 'says: Storing') > 1)) && break; sleep 0.25; done
 helper Wait >/dev/null; until_ai 'and stops at once' '^Here Wait -' 2
 after=$(stored plot0359741256 CARROT_VEGGIE POGO_FRUIT BEET_VEGGIE); [[ $before != "$after" ]] && echo "ok   it stored: $before, now $after" || fail "it stored nothing: $after"
 
 echo '--- a new order'
 send host 'tp -100 3 22'; sleep 1; send ai 'tp 107 14 -108'; sleep 2; from=$(place ai)
 helper Come >/dev/null; sleep 1.5; helper Wait >/dev/null; sleep 5
-same 'a teleport is cancelled with what it was for' "$(place ai)" "$from"
+same 'a teleport is cancelled with what it was for' "$(place ai)" "$from"; helper Come >/dev/null; is_near 'and without a new order it goes there' host ai 6 15
 fi
 finish host ai

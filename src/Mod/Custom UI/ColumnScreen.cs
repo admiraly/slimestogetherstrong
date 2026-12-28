@@ -15,14 +15,16 @@ namespace SRMultiplayer
     public abstract class ColumnScreen : BaseUI
     {
         // Canvas units: space kept for the title, and the margin round the content.
-        private const float TitleSpace = 90, Margin = 30;
+        private const float TitleSpace = 90, Margin = 30, ScreenEdge = 20;
         private const float MinWidth = 640, ColumnPadding = 24;
+        private const float ReadSeconds = 0.5f;
 
         protected Transform m_Column;
         private Transform m_Templates;
         private Button m_ButtonTemplate;
         private TMP_Text m_LabelTemplate;
         private string m_State;
+        private float m_SettledAt; // when what the player presses is meant for the page as it is now
 
         public static bool IsOpen { get; private set; }
 
@@ -103,9 +105,16 @@ namespace SRMultiplayer
         public override void Update()
         {
             base.Update();
-            // Never rebuild under a player who is typing: the field (and its caret) would be destroyed.
-            if (StateKey() != m_State && !Typing()) Rebuild();
+            // Never rebuild under a player who is typing: the field (and its caret) would be destroyed. A click needs the same button from its beginning to its end.
+            if (StateKey() != m_State && !Typing() && !Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0)) Rebuild();
+            Refresh();
         }
+
+        /// <summary>For what changes too often to build the page again each time.</summary>
+        protected virtual void Refresh() { }
+
+        /// <summary>Whether what the player presses now isn't meant for this page.</summary>
+        protected virtual bool IsTooEarly => Time.realtimeSinceStartup < m_SettledAt;
 
         private bool Typing() => m_Column.GetComponentsInChildren<InputField>().Any(f => f.isFocused);
 
@@ -123,22 +132,24 @@ namespace SRMultiplayer
             var first = m_Column.GetComponentsInChildren<Selectable>().FirstOrDefault(s => s.IsActive());
             if (first != null) first.gameObject.AddComponent<InitSelected>();
             if (keep != null) EventSystem.current?.SetSelectedGameObject(keep.gameObject);
+            else if (selectedName != null) m_SettledAt = Time.realtimeSinceStartup + ReadSeconds; // it changed by itself: another button is selected now
             FitWindow();
         }
 
         /// <summary>Sizes the window to the page, like the game's own small dialogs, instead of the Options screen's size.</summary>
-        private void FitWindow()
+        protected void FitWindow()
         {
             var column = (RectTransform)m_Column;
             LayoutRebuilder.ForceRebuildLayoutImmediate(column);
             var main = (RectTransform)column.parent.parent.parent; // MiscPanel / OtherPanel / ContentPanel / MainPanel
             main.anchorMin = main.anchorMax = new Vector2(0.5f, 0.5f);
+            var canvas = ((RectTransform)main.root).rect;
             float width = Mathf.Max(MinWidth, LayoutUtility.GetPreferredWidth(column) + 2 * Margin);
+            if (canvas.width > 0) width = Mathf.Min(width, canvas.width - ScreenEdge);
             main.sizeDelta = new Vector2(width, main.sizeDelta.y);
             LayoutRebuilder.ForceRebuildLayoutImmediate(column); // how high the texts are depends on how wide they can be
             float height = TitleSpace + LayoutUtility.GetPreferredHeight(column) + Margin;
-            var canvas = (RectTransform)main.root;
-            if (canvas != null && canvas.rect.height > 0) height = Mathf.Min(height, canvas.rect.height - 20);
+            if (canvas.height > 0) height = Mathf.Min(height, canvas.height - ScreenEdge);
             main.sizeDelta = new Vector2(width, height);
         }
 
@@ -166,7 +177,7 @@ namespace SRMultiplayer
         }
 
         protected Button Button(string label, UnityAction onClick) =>
-            NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, m_Column, label, onClick);
+            NativeMultiplayerMenu.CloneButton(m_ButtonTemplate, m_Column, label, () => { if (!IsTooEarly) onClick(); });
 
         protected TMP_Text Text(string text)
         {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -27,9 +28,12 @@ namespace SRMultiplayer.Ai
         private static Vector3 s_Nozzle; // of the vacpack, as seen from the eyes
         private static List<Collider> s_Deadly;
 
-        private struct Square
+        private struct Square : IEquatable<Square>
         {
             public int X, Y, Z;
+            public bool Equals(Square other) => X == other.X && Y == other.Y && Z == other.Z;
+            public override bool Equals(object other) => other is Square square && Equals(square);
+            public override int GetHashCode() => (X * 73856093) ^ (Y * 19349663) ^ (Z * 83492791);
         }
 
         private class Node
@@ -71,7 +75,8 @@ namespace SRMultiplayer.Ai
             }
             s_Radius = legs.CharacterController.radius;
             s_Height = legs.CharacterController.height;
-            s_Deadly = Object.FindObjectsOfType<KillOnTrigger>().Select(k => k.GetComponent<Collider>()).Where(c => c != null).ToList();
+            // Also the seas in other parts of the world, which are inactive from here
+            s_Deadly = Resources.FindObjectsOfTypeAll<KillOnTrigger>().Where(k => k.gameObject.scene.IsValid()).Select(k => k.GetComponent<Collider>()).Where(c => c != null).ToList();
         }
 
         private static bool IsForMovingThings(int layer) =>
@@ -96,6 +101,9 @@ namespace SRMultiplayer.Ai
             var nozzle = eyes + Quaternion.LookRotation(to - eyes) * s_Nozzle;
             return Vector3.Distance(nozzle, to) > Closest && IsClear(eyes, to, size) && IsClear(nozzle, to, size);
         }
+
+        /// <summary>The ground under a place, or the place itself if there is none.</summary>
+        internal static Vector3 Below(Vector3 place) => Physics.Raycast(place, Vector3.down, out var ground, Drop, s_Obstacles, QueryTriggerInteraction.Ignore) ? ground.point : place;
 
         /// <summary>Whether someone here stands on something, or would land on it from a jump.</summary>
         public static bool IsAboveGround(Vector3 place) => Physics.Raycast(place + Vector3.up * 0.5f, Vector3.down, 2.5f, s_Obstacles, QueryTriggerInteraction.Ignore);

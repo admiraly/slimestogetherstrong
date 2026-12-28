@@ -21,7 +21,7 @@ namespace SRMultiplayer.Ai
     /// <summary>What everyone in the world knows about the AI player.</summary>
     public static class AiStatus
     {
-        public const int LongestDoing = 100, LongestWhere = 2000;
+        public const int LongestDoing = 200, LongestTag = 60, LongestWhere = 2000;
 
         public static AiState State { get; private set; }
         public static byte Player { get; private set; }
@@ -56,7 +56,7 @@ namespace SRMultiplayer.Ai
 
         /// <summary>What to write over a player's head: for the AI player also what it is doing.</summary>
         internal static string NameTag(Networking.NetworkPlayer player) =>
-            IsAi(player) && Doing.Length > 0 ? $"{player.Username}\n{Doing}" : player.Username;
+            IsAi(player) && Doing.Length > 0 ? $"{player.Username}\n{(Doing.Length > LongestTag ? ChatUI.Shorten(Doing, LongestTag) + "…" : Doing)}" : player.Username;
 
         /// <summary>Asks the AI player for something, from a player in this game.</summary>
         public static void Ask(Order order, string where = "", Identifiable.Id item = Identifiable.Id.NONE, int count = 0)

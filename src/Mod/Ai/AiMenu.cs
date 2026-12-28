@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SRMultiplayer.Features;
 using SRMultiplayer.Networking;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -18,7 +19,10 @@ namespace SRMultiplayer.Ai
         private void Update()
         {
             if (!Controls.WasPressed(Controls.AiPlayer)) return;
-            if (AiScreen.Current != null) AiScreen.Current.Close();
+            if (AiScreen.Current != null)
+            {
+                if (!Controls.IsForMenus()) AiScreen.Current.Close(); // the player may have it on a button that does something else in menus
+            }
             // As for the game's map: not in a menu, and not while time flies
             else if (Globals.GameLoaded && SRInput.Instance.GetInputMode() == SRInput.InputMode.DEFAULT && !SRSingleton<SceneContext>.Instance.TimeDirector.IsFastForwarding()) Open();
         }
@@ -52,7 +56,7 @@ namespace SRMultiplayer.Ai
 
         private const int ItemsOnPage = 7;
         private const float GordoWithin = 40; // metres from the player
-        private const int KindsNamed = 2; // of the slimes in a corral
+        private const int KindsNamed = 2, LongestSlimes = 42; // of the slimes in a corral, and how many letters a button has room for
         private const float HighestSlime = 15; // metres above the plot
 
         // Chosen for as long as the players are in this world
@@ -66,6 +70,8 @@ namespace SRMultiplayer.Ai
         private Dictionary<Identifiable.Id, int> m_InSilos = new Dictionary<Identifiable.Id, int>();
         private int m_Kind, m_FirstItem;
         private Identifiable.Id m_Item;
+        private TMP_Text m_Doing;
+        private bool m_IsNew = true; // the key that opened it is still down
 
         public static AiScreen Current { get; private set; }
 
@@ -76,6 +82,18 @@ namespace SRMultiplayer.Ai
         }
 
         protected override void Prepare() => Current = this;
+
+        protected override void Refresh()
+        {
+            m_IsNew &= Controls.IsHeld(Controls.AiPlayer) || Controls.WasReleased(Controls.AiPlayer);
+            if (m_Doing == null || m_Doing.text == Doing) return;
+            m_Doing.text = Doing;
+            FitWindow();
+        }
+
+        protected override bool IsTooEarly => m_IsNew || base.IsTooEarly;
+
+        private static string Doing => AiStatus.Doing.Length > 0 ? AiStatus.Doing : "Waiting for something to do";
 
         public override void OnDestroy()
         {
@@ -103,7 +121,7 @@ namespace SRMultiplayer.Ai
             }
         }
 
-        protected override string StateKey() => string.Join("|", AiStatus.State, AiStatus.Order, AiStatus.Doing, Globals.IsMultiplayer, m_Page, s_Sells, s_LeftOut.Count, m_FirstItem, m_Page == Page.Wild ? GordoHere()?.Gordo.GetEatenCount() : null);
+        protected override string StateKey() => string.Join("|", AiStatus.State, AiStatus.Order, AiStatus.State == AiState.Here ? null : AiStatus.Doing, Globals.IsMultiplayer, m_Page, s_Sells, s_LeftOut.Count, m_FirstItem, m_Page == Page.Wild ? GordoHere()?.Gordo.GetEatenCount() : null);
 
         /// <summary>Switches page; it is built in the next frame, so that a button never destroys itself.</summary>
         private void Show(Page page)
@@ -156,7 +174,7 @@ namespace SRMultiplayer.Ai
 
         private void HomePage()
         {
-            Text(AiStatus.Doing.Length > 0 ? AiStatus.Doing : "Waiting for something to do");
+            m_Doing = Text(Doing);
             Task("Follow me and help", Order.Follow);
             Task("Come to me", Order.Come);
             Task("Go home", Order.GoHome);
@@ -292,18 +310,19 @@ namespace SRMultiplayer.Ai
                 var kinds = slimes.Where(s => Mathf.Abs(s.transform.position.y - plot.transform.position.y) < HighestSlime && Ranch.IsOn(plot, s.transform.position))
                     .GroupBy(s => (Identifiable.Id)s.Ident).OrderByDescending(kind => kind.Count()).ToList();
                 if (kinds.Count == 0) continue;
+                string Named(int most) => string.Join(", ", kinds.Take(most).Select(kind => $"{kind.Count()} {Identifiable.GetName(kind.Key)}")) + (kinds.Count > most ? " and others" : "");
                 corrals.Add(new Corral()
                 {
                     Id = entry.Key,
                     Part = RanchParts.Of(plot.gameObject),
-                    Slimes = string.Join(", ", kinds.Take(KindsNamed).Select(kind => $"{kind.Count()} {Identifiable.GetName(kind.Key)}")) + (kinds.Count > KindsNamed ? " and others" : "")
+                    Slimes = Named(KindsNamed).Length <= LongestSlimes ? Named(KindsNamed) : Named(1)
                 });
             }
             return corrals;
         }
 
-        /// <summary>The menu closes, so that the player can watch.</summary>
-        private void Task(string label, Order order, string where = "", int count = 0, Identifiable.Id item = Identifiable.Id.NONE) => Button(label, () =>
+        /// <summary>The menu closes, so that the player can watch. It stays selected when what it says changes.</summary>
+        private void Task(string label, Order order, string where = "", int count = 0, Identifiable.Id item = Identifiable.Id.NONE) => Choice($"{order} {count}", label, () =>
         {
             AiStatus.Ask(order, where, item, count);
             Close();

@@ -112,6 +112,19 @@ namespace SRMultiplayer.Features
         /// <summary>Whether it was let go of in this frame, see WasPressed.</summary>
         public static bool WasReleased(PlayerAction action) => Read(action, out var state) && !state.IsDown && state.WasDown;
 
+        public static bool IsHeld(PlayerAction action)
+        {
+            Read(action, out var state);
+            return state.IsDown;
+        }
+
+        /// <summary>Whether what the player pressed or let go of in this frame does something in every menu, such as moving on to the next button.</summary>
+        internal static bool IsForMenus()
+        {
+            var menus = SRInput.PauseActions;
+            return new[] { menus.submit, menus.cancel, menus.menuUp, menus.menuDown, menus.menuLeft, menus.menuRight }.Any(action => action.WasPressed || action.WasReleased);
+        }
+
         private static bool IsTyping
         {
             get

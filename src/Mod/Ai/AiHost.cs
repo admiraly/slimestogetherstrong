@@ -20,13 +20,14 @@ namespace SRMultiplayer.Ai
         public const string PlayerName = "AI Player";
 
         private const float JoinSeconds = 180; // a slow PC needs a while to load the world
+        private const float BetweenCalls = 5; // seconds, for guests
 
         public static AiHost Instance { get; private set; }
 
         private Process m_Process;
         private string m_Secret;
         private byte m_CalledBy;
-        private float m_JoinUntil;
+        private float m_JoinUntil, m_NextCall;
 
         public static string Folder => Path.Combine(SRMP.ModDataPath, "AiPlayer");
 
@@ -44,6 +45,8 @@ namespace SRMultiplayer.Ai
         internal void Call(byte player)
         {
             if (m_Process != null || !Globals.GameLoaded || Globals.IsClient) return;
+            if (player != Globals.LocalID && Time.realtimeSinceStartup < m_NextCall) return;
+            m_NextCall = Time.realtimeSinceStartup + BetweenCalls;
             bool wasHosting = Globals.IsServer;
             if (!wasHosting && !NetworkServer.Instance.StartServer(0, true))
             {
@@ -122,6 +125,7 @@ namespace SRMultiplayer.Ai
             variables[AiGame.SecretVariable] = m_Secret;
             variables[AiGame.DlcVariable] = string.Join(",", SRSingleton<GameContext>.Instance.DLCDirector.Installed.Select(d => ((int)d).ToString()));
             variables["XDG_CONFIG_HOME"] = config; // its own settings and saves
+            variables["XDG_RUNTIME_DIR"] = config; // where the game looks for Discord, which would show the AI player's doings as the player's
             // Batch mode still plays sound. Without any sound device it doesn't, and with ALSA's null device its sound thread would never sleep
             variables["PULSE_SERVER"] = "unix:/nonexistent";
             variables["PIPEWIRE_REMOTE"] = "/nonexistent";
@@ -145,10 +149,11 @@ namespace SRMultiplayer.Ai
             catch (IOException) { } // it has ended: Update sees that
         }
 
-        /// <summary>Closes its input, which ends it. It is never waited for.</summary>
+        /// <summary>Ends its game at once, also while it is still starting. It has nothing to save.</summary>
         private void Close()
         {
             if (m_Process == null) return;
+            try { m_Process.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { } // it has ended already
             try { m_Process.StandardInput.Close(); } catch (IOException) { }
             m_Process.Dispose();
             m_Process = null;

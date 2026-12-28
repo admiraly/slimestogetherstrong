@@ -65,7 +65,7 @@ public class MultiplayerUI : SRSingleton<MultiplayerUI>
         if (hostAt < 0) hostAt = Time.realtimeSinceStartup + 2f;
         if (Time.realtimeSinceStartup < hostAt) return;
         NativeMultiplayerMenu.HostWhenLoaded = false;
-        if (!Globals.IsMultiplayer) Host();
+        if (!Globals.IsMultiplayer || (Globals.IsServer && SRMultiplayer.Networking.NetworkServer.Instance.OnlyHere)) Host(); // the AI player may have been called already
     }
 
     /// <summary>

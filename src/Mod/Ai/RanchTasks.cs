@@ -13,7 +13,9 @@ namespace SRMultiplayer.Ai
     {
         private const float FromCorral = 7; // metres from its middle: outside, and close enough to shoot into it
         private const float RestSeconds = 20; // between two rounds
-        private const int LooksForLitter = 4; // at most
+        private const int LooksForLitter = 4; // times, at most
+        private const float RollsFor = 10; // seconds: longer than that it doesn't wait for something to lie still
+        private const float HeldWithin = 4.5f, HeldInFront = 25; // metres and degrees from a player
         private const int FeederStock = 20; // how many of a food it leaves in a feeder
 
         // ---------------------------------------------------------------- one part after the other
@@ -78,6 +80,7 @@ namespace SRMultiplayer.Ai
         /// <summary>The plorts in and around the corrals, and those in the plort collectors.</summary>
         public static IEnumerator Plorts(DroneNetwork area)
         {
+            yield return Return(Ranch.PlotIn(area, IsUsed));
             yield return Gather("Collecting plorts", () => Ranch.In(area).Where(actor => Identifiable.IsPlort((Identifiable.Id)actor.Ident)));
             yield return Empty("Emptying a plort collector", Ranch.Plots(LandPlot.Id.CORRAL, area).SelectMany(p => p.plortCollectors));
         }
@@ -87,6 +90,8 @@ namespace SRMultiplayer.Ai
         {
             foreach (var garden in Ranch.Plots(LandPlot.Id.GARDEN, area))
             {
+                if (garden.plot == null) continue; // someone has removed it
+                yield return Return(garden.plot);
                 var crop = new HashSet<NetworkActor>(); // also what rolls off the plot once it's loose
                 yield return Gather("Harvesting", () =>
                 {
@@ -102,7 +107,8 @@ namespace SRMultiplayer.Ai
             foreach (var coop in Ranch.Plots(LandPlot.Id.COOP, area))
             {
                 var tracker = coop.trackers.FirstOrDefault();
-                if (tracker == null) continue;
+                if (tracker == null || coop.plot == null) continue;
+                yield return Return(coop.plot);
                 yield return Gather("Collecting chickens", () => Ranch.On(coop.plot).Where(actor => Identifiable.MEAT_CLASS.Contains((Identifiable.Id)actor.Ident))
                     .GroupBy(actor => (Identifiable.Id)actor.Ident).SelectMany(kind => kind.OrderBy(actor => actor.ID).Skip(DroneProgramSourceCoop.GetSkipCount(kind.Key, tracker))));
                 yield return Empty("Collecting old chickens", coop.elderCollectors);
@@ -114,30 +120,39 @@ namespace SRMultiplayer.Ai
         /// <summary>Brings slimes back that got out, which would eat what lies around, and puts away what else is outside the plots.</summary>
         public static IEnumerator ClearUp(DroneNetwork area)
         {
-            IEnumerable<NetworkActor> Outside(Func<Identifiable.Id, bool> which)
-            {
-                var plots = area.Plots.Where(p => p.plot != null && p.plot.typeId != LandPlot.Id.EMPTY).Select(p => p.plot).ToList();
-                return Ranch.In(area).Where(actor => which((Identifiable.Id)actor.Ident) && !plots.Any(plot => Ranch.IsOn(plot, actor.transform.position)));
-            }
+            bool IsOut(Vector3 place) => !area.Plots.Any(p => p.plot != null && p.plot.typeId != LandPlot.Id.EMPTY && Ranch.IsOn(p.plot, place));
+            IEnumerable<NetworkActor> Outside(Func<Identifiable.Id, bool> which) => Ranch.In(area).Where(actor => which((Identifiable.Id)actor.Ident) && IsOut(actor.transform.position));
             bool IsLitter(Identifiable.Id kind) =>
                 Identifiable.IsPlort(kind) || Identifiable.IsCraft(kind) || Identifiable.IsFruit(kind) || Identifiable.IsVeggie(kind) || Identifiable.MEAT_CLASS.Contains(kind);
             List<NetworkActor> Litter() => Outside(IsLitter).Where(Surroundings.HasLain).ToList();
+            int Rolling() => Outside(IsLitter).Count(actor => !Surroundings.HasLain(actor) && !Identifiable.MEAT_CLASS.Contains((Identifiable.Id)actor.Ident)); // chickens never lie still for long
 
+            // One that it still had in its vacpack when it was stopped
+            foreach (var id in Hands.Carried.Where(Identifiable.IsSlime).Distinct().ToList())
+            {
+                var home = HomeOf(id, false);
+                if (home == null) continue;
+                Say($"Bringing back a {Identifiable.GetName(id)}");
+                yield return At(home, () => Hands.Throw(id, home.transform.position, FromCorral, Hands.Ammo.GetCount(id)));
+            }
             for (; ; )
             {
-                var slime = Surroundings.Nearest(Outside(kind => Identifiable.IsSlime(kind) && !Identifiable.IsTarr(kind)).Where(actor => IsFree(actor) && HomeOf(actor.gameObject) != null).Select(actor => actor.gameObject));
+                yield return Return(Ranch.PlotIn(area, IsUsed));
+                var slime = Surroundings.Nearest(Outside(kind => Identifiable.IsSlime(kind) && !Identifiable.IsTarr(kind)).Where(actor => IsFree(actor) && !IsCarried(actor.gameObject) && HomeOf((Identifiable.Id)actor.Ident, IsLarge(actor.gameObject)) != null).Select(actor => actor.gameObject));
                 if (slime == null) break;
                 var id = Identifiable.GetId(slime);
-                var home = HomeOf(slime);
+                bool isLarge = IsLarge(slime);
+                var home = HomeOf(id, isLarge);
+                bool IsSeenTo() => slime == null || !IsOut(slime.transform.position) || IsCarried(slime); // a player was faster
                 Say($"Bringing back a {Identifiable.GetName(id)}");
-                if (IsLarge(slime))
+                if (isLarge)
                 {
-                    yield return Hands.Carry(slime, home.transform.position, FromCorral);
+                    yield return Hands.Carry(slime, home.transform.position, FromCorral, IsSeenTo);
                     if (!Hands.Done) Surroundings.Avoid(slime);
                     continue;
                 }
                 if (!Hands.HasRoomFor(id)) yield return Deliver();
-                yield return Hands.Take(slime, () => false);
+                yield return Hands.Take(slime, IsSeenTo);
                 if (Hands.Done) yield return At(home, () => Hands.Throw(id, home.transform.position, FromCorral));
                 else Surroundings.Avoid(slime);
             }
@@ -145,18 +160,26 @@ namespace SRMultiplayer.Ai
             for (int looks = 0, before = -1; looks < LooksForLitter && Hands.Load != before; looks++) // again if there was any: some of it may have rolled away
             {
                 before = Hands.Load;
-                for (float until = Time.time + Surroundings.LiesFor + 0.5f; Time.time < until; Litter()) yield return 0.5f; // it takes a while to see what lies still
+                for (float until = Time.time + RollsFor; Rolling() > 0 && Time.time < until;) yield return 0.5f;
                 yield return Gather("Clearing up", Litter);
             }
         }
 
         private static bool IsLarge(GameObject slime) => slime.GetComponent<Vacuumable>().size != Vacuumable.Size.NORMAL;
 
-        /// <summary>The corral with the most slimes like this one, or null: then nobody knows where it belongs. It can't teleport with a large one.</summary>
-        private static LandPlot HomeOf(GameObject slime)
+        // A player holds a large slime in front of them. Only their own game knows, but everyone sees it there, and it belongs to that game
+        private static bool IsCarried(GameObject slime)
         {
-            var id = Identifiable.GetId(slime);
-            return Ranch.Plots(LandPlot.Id.CORRAL).Where(p => !Surroundings.IsAvoided(p.plot.gameObject) && !(IsLarge(slime) && Ranch.IsFar(p.plot)))
+            if (!IsLarge(slime) || !Globals.Players.TryGetValue(slime.GetComponent<NetworkActor>().Owner, out var player) || player == null || player.IsLocal) return false;
+            var way = slime.transform.position - player.transform.position;
+            way.y = 0;
+            return way.magnitude < HeldWithin && Vector3.Angle(player.transform.forward, way) < HeldInFront;
+        }
+
+        /// <summary>The corral with the most slimes like this one, or null: then nobody knows where it belongs. It can't teleport with a large one.</summary>
+        private static LandPlot HomeOf(Identifiable.Id id, bool isLarge)
+        {
+            return Ranch.Plots(LandPlot.Id.CORRAL).Where(p => !Surroundings.IsAvoided(p.plot.gameObject) && !(isLarge && Ranch.IsFar(p.plot)))
                 .Select(p => new { p.plot, count = Ranch.On(p.plot).Count(actor => (Identifiable.Id)actor.Ident == id) })
                 .Where(p => p.count > 0).OrderBy(p => Ranch.IsFar(p.plot)).ThenByDescending(p => p.count).FirstOrDefault()?.plot;
         }
@@ -172,6 +195,8 @@ namespace SRMultiplayer.Ai
                 var tried = new HashSet<Identifiable.Id>(Identifiable.idComparer);
                 for (; ; )
                 {
+                    yield return Return(corral.plot);
+                    if (corral.plot == null) break;
                     var hungry = feeder == null ? Hungry(corral.plot) : Slimes(corral.plot).ToList();
                     if (hungry.Count == 0 || (feeder != null && feeder.count >= FeederStock)) break;
                     var foods = Foods(hungry, feeder == null || feeder.count == 0 ? Identifiable.Id.NONE : feeder.id);
@@ -214,7 +239,7 @@ namespace SRMultiplayer.Ai
             var stock = Ranch.Stock();
             foreach (var id in Hands.Carried) stock[id] = (stock.TryGetValue(id, out int count) ? count : 0) + Hands.Ammo.GetCount(id);
             bool Likes(SlimeEat slime, Identifiable.Id id) => slime.GetEatMapById(id)?.Any(e => e.isFavorite) == true;
-            return stock.Keys.Where(id => (only == Identifiable.Id.NONE || id == only) && Identifiable.IsFood(id) && slimes.Any(slime => slime.DoesEat(id)))
+            return stock.Keys.Where(id => (only == Identifiable.Id.NONE || id == only) && Identifiable.IsFood(id) && !IsRare(id) && slimes.Any(slime => slime.DoesEat(id)))
                 .OrderByDescending(id => slimes.Count(slime => Likes(slime, id))).ThenByDescending(id => slimes.Count(slime => slime.DoesEat(id))).ThenByDescending(id => stock[id]).ToList();
         }
     }

@@ -14,8 +14,8 @@ namespace SRMultiplayer.Ai
         private const float TurnSpeed = 540; // degrees per second
         private const float NextCorner = 0.5f, LastCorner = 0.1f, RunFrom = 8, SlowsDownAt = 3, RanPast = 1.5f; // metres
         private const float JumpAfter = 0.8f, RethinkAfter = 2.5f;
-        private const int Rethinks = 2, Waits = 10;
-        private const float Closer = 0.9f; // than it has to: what it goes to may move a little
+        private const int Rethinks = 2, Waits = 10, SitesTried = 3;
+        private const float Closer = 0.9f; // than it has to, to things: they may move a little
         private const float LoadSeconds = 10, AwakeSeconds = 1.5f;
 
         private static Vector3? s_LookAt;
@@ -71,7 +71,7 @@ namespace SRMultiplayer.Ai
             {
                 var goal = place();
                 if (IsThere(goal, within, size)) { Stop(); Arrived = true; yield break; }
-                yield return Paths.Find(Position, goal, within * Closer, way, size);
+                yield return Paths.Find(Position, goal, size > 0 ? within * Closer : within, way, size);
                 if (!Paths.Found && way.Count == 0) { Stop(); yield break; }
                 if (way.Count == 0) // it is there, but in the air, or can't see the place from here yet
                 {
@@ -205,17 +205,21 @@ namespace SRMultiplayer.Ai
             Arrived = false;
             Stop();
             var region = Ranch.RegionOf(thing);
-            var site = region.GetComponentsInChildren<GadgetSite>(true).Where(s => !s.HasAttached()).OrderBy(s => Vector3.Distance(s.transform.position, thing.transform.position)).FirstOrDefault();
-            if (site == null) yield break;
-            var place = site.transform.position + Vector3.up * 0.2f;
-            Features.Teleport.Instance.ArriveAt(place, region.setId);
-            if (!Features.Teleport.Instance.HasArrived) yield break;
-            for (float until = Time.time + LoadSeconds; region.Hibernated && Time.time < until;) yield return 0.1f;
-            yield return 0.5f;
-            s_Legs.SetPosition(place); // it may have fallen before there was ground
-            s_Legs.Stop();
-            yield return 0.5f;
-            Arrived = !region.Hibernated && Vector3.Distance(Position, place) < 2;
+            var sites = region.GetComponentsInChildren<GadgetSite>(true).Where(s => !s.HasAttached()).OrderBy(s => Vector3.Distance(s.transform.position, thing.transform.position)).Take(SitesTried).Select(s => s.transform.position).ToList();
+            foreach (var site in sites)
+            {
+                var place = site + Vector3.up * 0.2f;
+                Features.Teleport.Instance.ArriveAt(place, region.setId);
+                if (!Features.Teleport.Instance.HasArrived) yield break;
+                for (float until = Time.time + LoadSeconds; region.Hibernated && Time.time < until;) yield return 0.1f;
+                yield return 0.5f;
+                s_Legs.SetPosition(place); // it may have fallen before there was ground
+                s_Legs.Stop();
+                yield return 0.5f;
+                Arrived = !region.Hibernated && Vector3.Distance(Position, place) < 2;
+                if (Arrived) yield break;
+                SRMP.Log($"Can't stand at {place} in {region.name}: at {Position}, asleep={region.Hibernated}", "AI"); // something has been built or lies there
+            }
         }
 
         /// <summary>Teleports to where it can get at something, wherever in the world that is. Not arrived: it is back where it was.</summary>

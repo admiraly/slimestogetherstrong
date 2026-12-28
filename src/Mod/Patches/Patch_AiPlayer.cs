@@ -24,6 +24,15 @@ namespace SRMultiplayer.Patches
         static bool Prefix() => Hands.Pulls;
     }
 
+    /// <summary>It gets to know the plots before they are awake for the first time, when the game does. They must not be there twice then.</summary>
+    [HarmonyPatch(typeof(DroneNetwork), "Register", typeof(LandPlot))]
+    class AiPlayer_DroneNetwork_Register
+    {
+        static bool Prepare() => AiGame.Active;
+
+        static void Prefix(DroneNetwork __instance, LandPlot p) => __instance.Deregister(p);
+    }
+
     /// <summary>It can't be hurt.</summary>
     [HarmonyPatch(typeof(PlayerState), "CanBeDamaged")]
     class AiPlayer_PlayerState_CanBeDamaged

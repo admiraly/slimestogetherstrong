@@ -10,6 +10,7 @@ using SRMultiplayer.Features;
 using SRMultiplayer.Networking;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace SRMultiplayer.Debugging
 {
@@ -106,6 +107,12 @@ namespace SRMultiplayer.Debugging
                     if (a.Length > 1) Ai.AiStatus.Ask((Ai.Order)System.Enum.Parse(typeof(Ai.Order), a[1]), a.Length > 2 && a[2] != "-" ? a[2] : "",
                         a.Length > 4 ? (Identifiable.Id)System.Enum.Parse(typeof(Identifiable.Id), a[4]) : Identifiable.Id.NONE, a.Length > 3 ? int.Parse(a[3]) : 0);
                     AutoTest.Out($"helper {Ai.AiStatus.State} {Ai.AiStatus.Order} {(Ai.AiStatus.Doing.Length > 0 ? Ai.AiStatus.Doing : "-")}");
+                    break;
+                case "aimenu": // whether the AI player's menu is open, whether time stands still, which keys count, and what is selected
+                    AutoTest.Out($"aimenu {(Ai.AiScreen.Current != null ? "open" : "closed")} time={Time.timeScale} keys={(SRInput.Actions.Enabled ? "playing" : SRInput.PauseActions.Enabled ? "menu" : "none")} selected={(EventSystem.current?.currentSelectedGameObject == null ? "nothing" : EventSystem.current.currentSelectedGameObject.name)}");
+                    break;
+                case "onplot": // onplot PLOT TYPE: how many of these are on this plot
+                    AutoTest.Out($"onplot {Ai.Ranch.On(Scene.GameModel.AllLandPlots()[a[1]].gameObj.GetComponentInChildren<LandPlot>(true)).Count(x => ((Identifiable.Id)x.Ident).ToString() == a[2])}");
                     break;
                 case "wilds": // what the AI player knows of the wild
                     foreach (var area in Ai.Wild.Areas)

@@ -102,7 +102,7 @@ namespace SRMultiplayer.Debugging
                     }
                 case "known": // known PLOT: what the drones and the catch-up of a sleeping ranch know of the plot
                     Out($"known {a[1]} " + string.Join("+", Resources.FindObjectsOfTypeAll<DroneNetwork>().SelectMany(n => n.Plots).Where(p => p.plot.transform.parent == Plot(a[1]).transform)
-                        .Select(p => $"{p.plot.typeId} feeders={p.feeders.Length} collectors={p.plortCollectors.Length}")));
+                        .Select(p => $"{p.plot.typeId} feeders={p.feeders.Length} collectors={p.plortCollectors.Length} silos={p.silos.Length}")));
                     return true;
                 default:
                     return false;

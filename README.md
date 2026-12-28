@@ -65,14 +65,14 @@ in the controls menu.
   collects the chickens that a coop doesn't need, and clears up: loose things go into the silos, or into the refinery if they are
   for crafting, and escaped slimes back into their corral. It can also do all of this over and over.
 - **In the wild**: it brings you what you ask for, feeds the gordo you are at until it pops, or collects everything in an area. It
-  only goes where a player has been before, and it leaves what a gordo drops to you.
+  only goes to areas that a player has been to, and it leaves what a gordo drops to you.
 
 You always see what it is doing, above its head and in its menu, and you can stop it at any time. It sells plorts only when you tell
 it to, never gold ones, and doesn't spend money or open anything. It can't be hurt.
 
 It is a second, hidden copy of the game on the host's PC, which needs about 2 GB of memory and half a processor core. No artificial
-intelligence service is behind it, and nothing leaves your PC. While it is there in single player, menus don't pause the game and
-there are no achievements, as in multiplayer.
+intelligence service is behind it. While it is there in single player, menus don't pause the game and there are no achievements, as
+in multiplayer.
 
 ## Playing together
 

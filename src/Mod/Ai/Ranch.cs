@@ -29,6 +29,32 @@ namespace SRMultiplayer.Ai
             .Where(plot => which(plot.Key, plot.Value.typeId) && plot.Value.gameObj != null && plot.Value.gameObj.GetComponentInParent<DroneNetwork>(true) == area)
             .Select(plot => plot.Value.gameObj.transform).OrderBy(DistanceTo).FirstOrDefault();
 
+        private static readonly Dictionary<LandPlot, int> s_Known = new Dictionary<LandPlot, int>(); // and how many upgrades they had
+
+        /// <summary>
+        /// Gets to know what is new on the ranch, also in parts where it hasn't been. The game's drones only learn of a plot once it is awake,
+        /// as they never leave their part, but the AI player has to know every silo.
+        /// </summary>
+        public static void Learn()
+        {
+            foreach (var gone in s_Known.Keys.Where(plot => plot == null).ToList()) s_Known.Remove(gone);
+            var found = new List<KeyValuePair<NetworkRegion, LandPlot>>();
+            foreach (var entry in Scene.GameModel.AllLandPlots())
+            {
+                var plot = entry.Value.gameObj != null ? entry.Value.gameObj.GetComponentInChildren<LandPlot>(true) : null;
+                if (plot == null || (s_Known.TryGetValue(plot, out int upgrades) && upgrades == entry.Value.upgrades.Count) || !Globals.LandPlots.TryGetValue(entry.Key, out var shared)) continue;
+                s_Known[plot] = entry.Value.upgrades.Count;
+                found.Add(new KeyValuePair<NetworkRegion, LandPlot>(shared.Region, plot));
+            }
+            foreach (var plots in found.GroupBy(p => p.Key, p => p.Value))
+            {
+                NetworkRegion.WhileAwake(plots.Key, () =>
+                {
+                    foreach (var plot in plots) plot.GetComponentInParent<DroneNetwork>(true)?.Register(plot);
+                });
+            }
+        }
+
         /// <summary>Has another look at what is on the plots there. The game only notices what changes while it is awake.</summary>
         public static void Notice(DroneNetwork area)
         {
@@ -81,7 +107,7 @@ namespace SRMultiplayer.Ai
                 actor.TryGetComponent(out RegionMember member) && member.regions.Contains(region) && CellDirector.IsOnRanch(member));
         }
 
-        private static IEnumerable<DroneNetwork.StorageMetadata> Slots => Plots(LandPlot.Id.SILO).SelectMany(p => p.silos).Where(slot => !Surroundings.IsAvoided(slot.catcher.gameObject));
+        private static IEnumerable<DroneNetwork.StorageMetadata> Slots => Plots(LandPlot.Id.SILO).SelectMany(p => p.silos).Where(slot => slot.catcher != null && !Surroundings.IsAvoided(slot.catcher.gameObject));
 
         /// <summary>The slot in a silo to put these into: where there are some already, or else an empty one, and rather one close by. Null if there is no room.</summary>
         public static DroneNetwork.StorageMetadata RoomFor(Identifiable.Id id) => Slots

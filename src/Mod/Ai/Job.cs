@@ -9,6 +9,8 @@ namespace SRMultiplayer.Ai
     /// </summary>
     public class Job
     {
+        private const int MostSteps = 100; // in one frame: a job that goes round in circles must not hold up the game
+
         private readonly Stack<IEnumerator> m_Steps = new Stack<IEnumerator>();
         private float m_Wait;
 
@@ -18,7 +20,7 @@ namespace SRMultiplayer.Ai
         public bool Continue(float deltaTime)
         {
             m_Wait -= deltaTime;
-            while (m_Wait <= 0 && m_Steps.Count > 0)
+            for (int steps = 0; m_Wait <= 0 && m_Steps.Count > 0 && steps < MostSteps; steps++)
             {
                 if (!m_Steps.Peek().MoveNext())
                 {

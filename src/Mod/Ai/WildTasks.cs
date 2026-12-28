@@ -15,8 +15,12 @@ namespace SRMultiplayer.Ai
     {
         public const int MostToBring = 100;
 
+        private const int Portion = 5; // of what it brings, before it looks where the player is now
+        private const float AtPlayer = 10; // metres from them: that is theirs
+
         private const float GrowSeconds = 3; // for plants and the places where slimes turn up, once someone is there
         private const float FromGordo = 7, AroundGordo = 15; // metres from its mouth
+        private const float LandSeconds = 0.5f;
         private const float DigestSeconds = 1.5f; // until what was shot at a gordo is eaten, or isn't
 
         // ---------------------------------------------------------------- bring me some of these
@@ -33,25 +37,35 @@ namespace SRMultiplayer.Ai
             }
             Begin(false);
             var searched = new HashSet<Region>();
+            var delivered = new HashSet<int>(); // actors: what lies with the player already isn't there to be brought again
             int brought = 0;
             while (brought < count)
             {
                 Say($"Getting {name}");
-                yield return Get(id, count - brought, searched);
+                yield return Get(id, count - brought, searched, delivered);
                 int has = Mathf.Min(Hands.Ammo.GetCount(id), count - brought);
                 if (has == 0) break;
                 if (Tasks.Find(player) != null) Say($"Bringing {has} {name} to {Tasks.Find(player).Username}");
-                yield return Tasks.GoTo(player, Tasks.FollowTo);
-                if (!Body.Arrived)
+                for (int left = has; left > 0; left -= Portion)
                 {
-                    AiPlayer.Conclusion = "The player who wanted this has left";
-                    yield break;
+                    yield return Tasks.GoTo(player, Tasks.FollowTo);
+                    if (!Body.Arrived)
+                    {
+                        AiPlayer.Conclusion = "The player who wanted this has left";
+                        yield break;
+                    }
+                    int before = Hands.Ammo.GetCount(id);
+                    yield return Hands.Shoot(id, Mathf.Min(left, Portion), () => InFrontOf(player));
+                    brought += before - Hands.Ammo.GetCount(id);
+                    if (!Hands.Done) break;
                 }
-                yield return Hands.Shoot(id, has, () => InFrontOf(player));
                 if (!Hands.Done) break;
-                brought += has;
+                yield return LandSeconds;
+                delivered.UnionWith(Surroundings.Near(Body.Position, AtPlayer).Where(actor => actor.Ident == (int)id).Select(actor => actor.ID));
             }
-            if (brought < count) AiPlayer.Conclusion = brought == 0 ? $"I found no {name}" : $"I found only {brought} {name}";
+            if (brought >= count) yield break;
+            string full = Hands.HasRoomFor(id) ? null : Problems(); // its vacpack is full of what it couldn't put away
+            AiPlayer.Conclusion = full ?? (brought == 0 ? $"I found no {name}" : $"I found only {brought} {name}");
         }
 
         /// <summary>On the ground between that player and the AI player.</summary>
@@ -62,11 +76,12 @@ namespace SRMultiplayer.Ai
         }
 
         /// <summary>Fills its vacpack with some of these, up to this many, wherever they are. It goes to each place where new ones may turn up once.</summary>
-        private static IEnumerator Get(Identifiable.Id id, int count, ICollection<Region> searched)
+        /// <param name="except">Actors that it leaves where they are.</param>
+        private static IEnumerator Get(Identifiable.Id id, int count, ICollection<Region> searched, ICollection<int> except = null)
         {
             if (!Hands.HasRoomFor(id) && Hands.Ammo.GetCount(id) == 0) yield return Deliver();
             int Wanted() => Mathf.Min(count - Hands.Ammo.GetCount(id), Hands.RoomFor(id));
-            IEnumerable<NetworkActor> Loose() => Globals.Actors.Values.Where(actor => actor != null && actor.Ident == (int)id && Wild.IsFree(actor));
+            IEnumerable<NetworkActor> Loose() => Globals.Actors.Values.Where(actor => actor != null && actor.Ident == (int)id && except?.Contains(actor.ID) != true && Wild.IsFree(actor));
             string doing = $"Getting {Identifiable.GetName(id)}";
 
             yield return Fetch(id, count);
@@ -168,7 +183,7 @@ namespace SRMultiplayer.Ai
                     yield break;
                 }
                 Say($"Getting {Identifiable.GetName(food)} for the {name}");
-                if (isHere) yield return Gather($"Getting {Identifiable.GetName(food)} for the {name}", () => Surroundings.Near(place, AroundGordo).Where(actor => actor.Ident == (int)food), () => Missing(food) - Hands.Ammo.GetCount(food));
+                if (isHere) yield return Gather($"Getting {Identifiable.GetName(food)} for the {name}", () => Surroundings.Near(place, AroundGordo).Where(actor => actor.Ident == (int)food), () => Mathf.Min(Missing(food) - Hands.Ammo.GetCount(food), Hands.RoomFor(food)));
                 if (!searched.TryGetValue(food, out var parts)) searched.Add(food, parts = new HashSet<Region>());
                 if (Hands.Ammo.GetCount(food) < Missing(food)) yield return Get(food, Missing(food), parts);
                 if (Hands.Ammo.GetCount(food) == 0)
@@ -212,9 +227,6 @@ namespace SRMultiplayer.Ai
                 .OrderBy(entry => Rank(entry.eats)).ThenByDescending(entry => entry.isFavorite).ThenByDescending(entry => stock.TryGetValue(entry.eats, out int count) ? count : 0)
                 .Select(entry => entry.eats).DefaultIfEmpty(Identifiable.Id.NONE).First();
         }
-
-        // Too good for a gordo: the players would want to keep these
-        private static bool IsRare(Identifiable.Id food) => food == Identifiable.Id.GINGER_VEGGIE || food == Identifiable.Id.KOOKADOBA_FRUIT;
 
         /// <summary>A gordo only eats what hits its mouth. It grows, and its mouth with it.</summary>
         private static Vector3 MouthOf(GordoEat gordo, out float size)

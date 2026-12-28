@@ -11,7 +11,7 @@ comes
 send host "host $PORT"; await host "Hosting on port $PORT" 10
 until_ai 'the host hosts for friends: it leaves for a moment' '^Coming' 10; until_ai 'and is back' '^Here' 60
 join; until_ai 'the guest sees it' '^Here' 5 guest
-same 'everyone is there' "$(ask host players | grep -o 'AI Player' | sort -u)" 'AI Player'
+same 'everyone is there' "$(ask host players | grep -oE 'AI Player|guest|host' | sort -u | xargs)" 'AI Player guest host'
 send guest 'tp 107 14 -108'; sleep 0.5; helper Follow guest >/dev/null; until_ai 'it follows the guest' 'Following guest' 5 guest; is_near 'to where they are' guest ai 6 15
 send guest 'goto DESERT 119.9 1077 917.5'; sleep 2; is_near 'also into the desert' guest ai 6 25
 send guest 'goto HOME 107 14 -108'; sleep 2; job 'it brings the guest what they ask for' 'Bring - 3 CARROT_VEGGIE' 60 done guest; is_near 'to where they are' guest ai 6 1; same 'all of it' "$(ask guest 'count 15' | grep -oE 'CARROT_VEGGIE=[0-9]+')" CARROT_VEGGIE=3

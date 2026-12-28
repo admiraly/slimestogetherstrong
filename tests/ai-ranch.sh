@@ -10,23 +10,35 @@ into() { local id x y z; read -r id x y z <<<"$1"; send host "spawn $2 $3 $x $(a
 
 send host 'tp 256.9 9 -148.5'; sleep 1.5 # so that the Grotto is awake
 silo=$(plot SILO cellRanch_Home); coop=$(plot COOP cellRanch_Grotto WALLS); feeder=$(plot CORRAL cellRanch_Grotto WALLS FEEDER); hungry=$(plot CORRAL cellRanch_Home WALLS)
-plot SILO cellVALLEY_MochiEstate >/dev/null
-[[ $silo == plot* && $coop == plot* && $feeder == plot* && $hungry == plot* ]] || { fail "couldn't build: '$silo' '$coop' '$feeder' '$hungry'"; exit 1; }
+mochi=$(plot SILO cellVALLEY_MochiEstate)
+[[ $mochi == plot* && $silo == plot* && $coop == plot* && $feeder == plot* && $hungry == plot* ]] || { fail "couldn't build: '$silo' '$coop' '$feeder' '$hungry'"; exit 1; }
 send host 'tp 107 14 -108'; comes; send ai emptyvac
 
 if [[ $half != 2 ]]; then
+echo '--- a silo far away, where it has never been'
+send host "stock ${mochi%% *} HONEY_PLORT"; job 'it brings what is in there' 'Bring - 1 HONEY_PLORT' 60 done; same 'the plort' "$(there HONEY_PLORT 12)" 1; send host 'tidy HONEY_PLORT'
+
 echo '--- clearing up'
 send host $'spawn PRIMORDY_OIL_CRAFT 3 101 13 -103\nspawn PINK_PLORT 2 98 13 -110\nspawn PINK_ROCK_LARGO 1 96 13 -108'; sleep 2
 job 'it clears up, and the Lab with the refinery is still locked' ClearUp 60 'No refinery for Primordy Oil'
 send host 'opengate UNLOCK_LAB'; sleep 0.5
-same 'the plorts' "$(stored ${silo%% *} PINK_PLORT)" PINK_PLORT:2
+holds 'the plorts' ${silo%% *} PINK_PLORT:2
+
+echo '--- slimes that got out'
+into "$hungry" PINK_SLIME 1; sleep 2; large=$(ask host 'onplot plot1796182480 PINK_ROCK_LARGO')
+send host $'spawn PINK_ROCK_LARGO 1 96 13 -108\nspawn PINK_SLIME 1 101 13 -103'; sleep 2
+from=$(lines); helper ClearUp >/dev/null; for i in {1..150}; do [[ $(ask ai holding) == PINK_ROCK_LARGO ]] && break; sleep 0.2; done; helper Wait >/dev/null; sleep 0.5
+same 'stopped with one in front of it: it lets go' "$(ask ai holding)" NONE
+job 'it brings them back' ClearUp 60 done
+now=$(ask host 'onplot plot1796182480 PINK_ROCK_LARGO'); ((now > large)) && echo "ok   the large one: $large, then $now" || fail "the large one: $large, then $now"
+same 'the small one' "$(ask host "onplot ${hungry%% *} PINK_SLIME")" 2
 
 echo '--- gardens'
 job 'nothing to harvest yet, but it puts away what it still has' Harvest 40 'Nothing is ripe in the gardens'
 same 'the oil, in the refinery' "$(ask host 'refinery PRIMORDY_OIL_CRAFT')" 'PRIMORDY_OIL_CRAFT 3'
 for n in host ai; do send $n ripen; done; sleep 1
 job 'it harvests' Harvest 60 done
-same 'the beets' "$(stored plot0359741256 BEET_VEGGIE)" BEET_VEGGIE:29
+holds 'the beets' plot0359741256 BEET_VEGGIE:29
 
 echo '--- chickens, and another part of the ranch'
 into "$coop" HEN 7 -2; into "$coop" ROOSTER 3 1; into "$coop" CHICK 2 3; sleep 4
@@ -40,18 +52,19 @@ echo '--- feeding'
 into "$hungry" PINK_SLIME 4; into "$feeder" PINK_SLIME 2; sleep 2; send host 'starve PINK_SLIME'; sleep 1.5
 carrots=$(stored plot0359741256 CARROT_VEGGIE | cut -d: -f2)
 job 'it feeds one corral only' "Feed ${feeder%% *}" 60 done
-same 'the food for the feeder' "$(stored plot0359741256 CARROT_VEGGIE) $(stored ${feeder%% *} CARROT_VEGGIE)" "CARROT_VEGGIE:$((carrots - 20)) CARROT_VEGGIE:20"
+holds 'the food for the feeder' plot0359741256 CARROT_VEGGIE:$((carrots - 20)); holds 'in the feeder' ${feeder%% *} CARROT_VEGGIE:20
 job 'then all of them' Feed 60 done
-same 'one for each hungry slime' "$(stored plot0359741256 CARROT_VEGGIE)" CARROT_VEGGIE:$((carrots - 24))
+holds 'one for each hungry slime' plot0359741256 CARROT_VEGGIE:$((carrots - 24))
 
 echo '--- plorts'
+same 'the plort collectors are full' "$(stored plot1924356083 TABBY_PLORT PHOSPHOR_PLORT)" 'TABBY_PLORT:30 PHOSPHOR_PLORT:30'
 money=$(ask host currency); job 'it sells the plorts' 'Plorts sell' 110 done
 (($(ask host currency) > money + 300)) && echo "ok   money: $money, then $(ask host currency)" || fail "money: $money, then $(ask host currency)"
-same 'the plort collectors' "$(stored plot1924356083 TABBY_PLORT PHOSPHOR_PLORT)" 'TABBY_PLORT:0 PHOSPHOR_PLORT:0'
+holds 'the plort collectors' plot1924356083 'TABBY_PLORT:0 PHOSPHOR_PLORT:0'
 
 echo '--- everything, until it is stopped'
-helper RunRanch >/dev/null; until_ai 'it does all of it' 'RunRanch (Everything|No )' 100
-grep -q 'to (2[0-9][0-9]\.[0-9], .*-8[0-9][0-9]' "$RUN/ai/player.log" && echo 'ok   it has been to the part far away' || fail 'it never went to the part far away'
+from=$(lines); helper RunRanch >/dev/null; until_ai 'it does all of it' 'RunRanch (Everything|No )' 100
+(($(since "$from" 'to \(2[0-9][0-9]\.[0-9], .*-8[0-9][0-9]') > 0)) && echo 'ok   it has been to the part far away' || fail 'it never went to the part far away'
 helper Wait >/dev/null; until_ai 'and stops at once' '^Here Wait -' 2
 fi
 finish host ai

@@ -12,7 +12,10 @@ namespace SRMultiplayer.Features
         private void Update()
         {
             if (!Controls.WasPressed(Controls.Storage)) return;
-            if (StorageScreen.Current != null) StorageScreen.Current.Close();
+            if (StorageScreen.Current != null)
+            {
+                if (!Controls.IsForMenus()) StorageScreen.Current.Close(); // the player may have it on a button that does something else in menus
+            }
             // As for the game's map: not in a menu, and not while time flies
             else if (Globals.GameLoaded && SRInput.Instance.GetInputMode() == SRInput.InputMode.DEFAULT && !SRSingleton<SceneContext>.Instance.TimeDirector.IsFastForwarding()) StorageScreen.Open();
         }
