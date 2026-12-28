@@ -219,6 +219,7 @@ namespace SRMultiplayer
         private void Show(Page page)
         {
             m_Page = page;
+            Deselect();
         }
 
         protected override void Fill()

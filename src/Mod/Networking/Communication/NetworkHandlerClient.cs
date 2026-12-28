@@ -1570,18 +1570,7 @@ namespace SRMultiplayer.Networking
         {
             if (SRSingleton<SceneContext>.Instance.GameModel.AllLandPlots().TryGetValue(packet.ID, out LandPlotModel model))
             {
-                if (model.gameObj != null)
-                {
-                    NetworkHandlerServer.CloseLandPlotUI(model);
-                    model.InstantiatePlot(SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab((LandPlot.Id)packet.Type), false);
-                    model.Init();
-
-                    model.gameObj.GetComponentInChildren<LandPlot>(true)?.Awake();
-                    model.gameObj.GetComponentInChildren<GardenCatcher>(true)?.Awake();
-                    model.gameObj.GetComponentInChildren<SiloStorage>(true)?.Awake();
-
-                    model.NotifyParticipants();
-                }
+                if (model.gameObj != null) NetworkHandlerServer.ReplaceLandPlot(model, (LandPlot.Id)packet.Type);
             }
         }
 

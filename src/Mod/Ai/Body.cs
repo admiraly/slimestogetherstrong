@@ -16,7 +16,9 @@ namespace SRMultiplayer.Ai
         private const float JumpAfter = 0.8f, RethinkAfter = 2.5f;
         private const int Rethinks = 2, Waits = 10, SitesTried = 3;
         private const float Closer = 0.9f; // than it has to, to things: they may move a little
-        private const float LoadSeconds = 10, AwakeSeconds = 1.5f;
+        private const float LoadSeconds = 10, AwakeSeconds = 1.5f, StopSeconds = 1.5f;
+        private const float StillSpeed = 0.3f; // metres per second
+        private const int StopTries = 3;
 
         private static Vector3? s_LookAt;
         private static vp_FPCamera s_Eyes;
@@ -137,6 +139,24 @@ namespace SRMultiplayer.Ai
                 else nearest = left;
                 Stop();
             }
+        }
+
+        /// <summary>Walks there and comes to a stop, for what it can't do while it is still sliding. When it slides too far it goes back.</summary>
+        public static IEnumerator WalkAndStop(Func<Vector3> place, float within, float size = 0)
+        {
+            for (int tries = 0; tries < StopTries; tries++)
+            {
+                yield return WalkTo(place, within, null, size);
+                if (!Arrived) yield break;
+                yield return StandStill();
+                if (IsThere(place(), within, size)) yield break;
+            }
+        }
+
+        /// <summary>Waits until it has come to a stop: from a run it slides for metres.</summary>
+        public static IEnumerator StandStill()
+        {
+            for (float until = Time.time + StopSeconds; s_Legs.CharacterController.velocity.magnitude > StillSpeed && Time.time < until;) yield return null;
         }
 
         private static bool IsThere(Vector3 goal, float within, float size) => Vector3.Distance(Position, goal) <= within && Paths.CanGetAt(Position, goal, size);

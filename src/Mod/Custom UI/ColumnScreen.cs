@@ -116,6 +116,12 @@ namespace SRMultiplayer
         /// <summary>Whether what the player presses now isn't meant for this page.</summary>
         protected virtual bool IsTooEarly => Time.realtimeSinceStartup < m_SettledAt;
 
+        /// <summary>For another page: a controller starts at its top.</summary>
+        protected static void Deselect()
+        {
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+        }
+
         private bool Typing() => m_Column.GetComponentsInChildren<InputField>().Any(f => f.isFocused);
 
         private void Rebuild()

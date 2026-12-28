@@ -13,7 +13,11 @@ job 'more than fits into the vacpack, from the silos' 'Bring - 30 CARROT_VEGGIE'
 lie=$(there CUBERRY_FRUIT 15); job 'fruit that grows in the reef' 'Bring - 3 CUBERRY_FRUIT' 60 done; same 'the cuberries' "$(there CUBERRY_FRUIT 15)" $((${lie:-0} + 3))
 job 'slimes that live there' 'Bring - 2 ROCK_SLIME' 60 done; same 'the slimes' "$(there ROCK_SLIME 15)" 2
 job 'what there is nowhere' 'Bring - 1 HONEY_PLORT' 60 'I found no Honey Plort'
-send host 'spawn HONEY_PLORT 3 90 13 -108'; sleep 2; job 'less than they asked for' 'Bring - 5 HONEY_PLORT' 60 'I found only 3 Honey Plort'; same 'all there are' "$(there HONEY_PLORT 12)" 3
+send host 'tidy slimes'; send host 'spawn HONEY_PLORT 24 90 13 -108'; sleep 2; from=$(lines); helper 'Bring - 30 HONEY_PLORT' >/dev/null
+for i in {1..200}; do (($(there HONEY_PLORT 6) >= 5)) && break; sleep 0.2; done; send host 'tp 107 14 -130' # the player walks on when the first ones are there
+for i in {1..400}; do (($(since "$from" 'Bring ended') > 0)) && break; sleep 0.2; done
+same 'less than they asked for, to a player who walks on' "$(grep -oE 'Bring ended: .*' "$RUN/ai/player.log" | tail -1 | xargs)" 'Bring ended: I found only 24 Honey Plort'
+send host 'tp 107 14 -108'
 
 echo '--- a gordo'
 send host 'tp -100 3 22'; sleep 2

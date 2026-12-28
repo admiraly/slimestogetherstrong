@@ -5,7 +5,6 @@ using SRMultiplayer.Networking;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.EventSystems;
 
 namespace SRMultiplayer.Ai
 {
@@ -134,7 +133,7 @@ namespace SRMultiplayer.Ai
                 m_InSilos = Storage.InSilos();
                 m_FirstItem = 0;
             }
-            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null); // a controller starts at the top again
+            Deselect();
         }
 
         protected override void Fill()

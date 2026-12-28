@@ -1413,11 +1413,22 @@ namespace SRMultiplayer.Networking
             packet.SendToAllExcept(player);
         }
 
-        /// <summary>A plot's screen that is open here is about the plot that was there before.</summary>
-        internal static void CloseLandPlotUI(LandPlotModel plot)
+        /// <summary>Puts there what another player has put there, or nothing if they have torn it down.</summary>
+        internal static void ReplaceLandPlot(LandPlotModel plot, LandPlot.Id type)
         {
+            // A plot's screen that is open here is about the plot that was there before.
             var ui = GameObject.FindObjectOfType<LandPlotUI>();
             if (ui != null && ui.activator.transform.parent == plot.gameObj.transform) ui.Close();
+
+            plot.siloStorageIndices = new int[plot.siloStorageIndices.Length]; // the game forgets everything else about the old one by itself
+            plot.InstantiatePlot(SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab(type), false);
+            plot.Init();
+
+            plot.gameObj.GetComponentInChildren<LandPlot>(true)?.Awake();
+            plot.gameObj.GetComponentInChildren<GardenCatcher>(true)?.Awake();
+            plot.gameObj.GetComponentInChildren<SiloStorage>(true)?.Awake();
+
+            plot.NotifyParticipants();
         }
 
         private static void OnLandPlotReplace(PacketLandPlotReplace packet, NetworkPlayer player)
@@ -1431,15 +1442,7 @@ namespace SRMultiplayer.Networking
                 }
                 if (model.gameObj != null)
                 {
-                    CloseLandPlotUI(model);
-                    model.InstantiatePlot(SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab((LandPlot.Id)packet.Type), false);
-                    model.Init();
-
-                    model.gameObj.GetComponentInChildren<LandPlot>(true)?.Awake();
-                    model.gameObj.GetComponentInChildren<GardenCatcher>(true)?.Awake();
-                    model.gameObj.GetComponentInChildren<SiloStorage>(true)?.Awake();
-
-                    model.NotifyParticipants();
+                    ReplaceLandPlot(model, (LandPlot.Id)packet.Type);
                 }
             }
             packet.SendToAllExcept(player);

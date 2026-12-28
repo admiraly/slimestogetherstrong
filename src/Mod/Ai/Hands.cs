@@ -17,7 +17,7 @@ namespace SRMultiplayer.Ai
     {
         private const float GrabSeconds = 4, ShootSeconds = 2, FillSeconds = 20, SpraySeconds = 15, ChaseSeconds = 30;
         internal const float GrabFrom = 5, ItemSize = 0.4f; // metres
-        private const float SprayFrom = 8, AtOpening = 3; // metres
+        private const float SprayFrom = 8, AtOpening = 3, MissedWithin = 8; // metres
         private const int Sides = 3; // from which it tries to get at something
         private const float ButtonSeconds = 0.45f; // a silo's button doesn't take more than one press in that time
         private const Identifiable.Id WaterId = Identifiable.Id.WATER_LIQUID;
@@ -184,6 +184,7 @@ namespace SRMultiplayer.Ai
         public static IEnumerator Shoot(Identifiable.Id id, int count, Func<Vector3?> at)
         {
             Done = false;
+            yield return Body.StandStill(); // or they would fly in the direction it's moving
             for (float until = Time.time + ShootSeconds; at() is Vector3 place && !Body.IsLookingAt(place, 4) && Time.time < until;)
             {
                 Body.LookAt(place);
@@ -194,12 +195,27 @@ namespace SRMultiplayer.Ai
             {
                 Body.LookAt(place);
                 if (Ammo.GetSelectedId() != id) Ammo.SetAmmoSlot(Ammo.GetAmmoIdx(id).Value);
-                Press(SRInput.Actions.attack);
+                Press(SRInput.Actions.attack, Body.IsLookingAt(place, 10) ? 1 : 0);
                 yield return null;
             }
             Release(SRInput.Actions.attack);
             Done = Ammo.GetCount(id) <= target;
             yield return null; // so that the button has been let go before it's pressed again
+        }
+
+        /// <summary>Shoots some of what it carries into an opening and takes up again what misses it: one that bounces off can lie in the way of the next ones.</summary>
+        private static IEnumerator ShootInto(Identifiable.Id id, int count, Component opening)
+        {
+            var place = opening.transform.position;
+            IEnumerable<NetworkActor> Around() => Surroundings.Near(place, MissedWithin).Where(actor => actor.Ident == (int)id);
+            var before = new HashSet<int>(Around().Select(actor => actor.ID));
+            IEnumerable<NetworkActor> Missed() => Around().Where(actor => !before.Contains(actor.ID) && Errands.IsFree(actor));
+            yield return Shoot(id, count, () => PlaceOf(opening));
+            yield return 0.5f;
+            var missed = Missed().ToList();
+            if (missed.Count == 0) yield break;
+            SRMP.Log($"{missed.Count} of {count} {id} missed {opening.name} at {place}: at {Body.Position}, looking {Vector3.Angle(Body.Forward, place - Body.EyePosition):0} degrees past it, they lie at {string.Join(" ", missed.Select(actor => actor.transform.position))}", "AI");
+            yield return TakeAll(Missed, () => int.MaxValue);
         }
 
         /// <summary>Goes after a Tarr and shoots water at it until it is gone or the water is.</summary>
@@ -248,7 +264,7 @@ namespace SRMultiplayer.Ai
             Done = false;
             if (slot.catcher == null) yield break;
             var opening = slot.catcher.transform;
-            yield return Body.WalkTo(() => opening != null ? InFrontOf(opening) : Body.Position, 1.5f);
+            yield return Body.WalkAndStop(() => opening != null ? InFrontOf(opening) : Body.Position, 1.5f);
             if (!Body.Arrived || opening == null) yield break;
             var button = slot.storage.GetComponentsInChildren<SiloStorageActivator>().FirstOrDefault(b => b.siloCatcher == slot.catcher);
             for (int presses = 0; button != null && slot.catcher != null && slot.catcher.slotIdx != slot.index && presses < button.siloSlotUIs.Count; presses++)
@@ -266,8 +282,7 @@ namespace SRMultiplayer.Ai
             yield return Open(slot);
             if (!Done) yield break;
             int before = slot.count;
-            yield return Shoot(id, count, () => PlaceOf(slot.catcher));
-            yield return 0.5f;
+            yield return ShootInto(id, count, slot.catcher);
             Done = slot.catcher != null && slot.count > before;
         }
 
@@ -275,11 +290,10 @@ namespace SRMultiplayer.Ai
         public static IEnumerator Refine(Identifiable.Id id, int count, SiloCatcher refinery)
         {
             Done = false;
-            yield return Body.WalkTo(() => PlaceOf(refinery) ?? Body.Position, GrabFrom, null, Paths.ThingSize);
-            if (!Body.Arrived) yield break;
+            yield return Body.WalkAndStop(() => PlaceOf(refinery) ?? Body.Position, GrabFrom, Paths.ThingSize);
+            if (!Body.Arrived || refinery == null) yield break;
             int before = Scene.GadgetDirector.GetRefineryCount(id);
-            yield return Shoot(id, count, () => PlaceOf(refinery));
-            yield return 0.5f;
+            yield return ShootInto(id, count, refinery);
             Done = Scene.GadgetDirector.GetRefineryCount(id) > before;
         }
 
@@ -287,8 +301,11 @@ namespace SRMultiplayer.Ai
         public static IEnumerator Sell(Identifiable.Id id, int count, ScorePlort market)
         {
             Done = false;
-            yield return Body.WalkTo(() => PlaceOf(market) ?? Body.Position, GrabFrom, null, Paths.ThingSize);
-            if (Body.Arrived) yield return Shoot(id, count, () => PlaceOf(market)); // the money doesn't tell whether it was sold: a player may be spending some
+            yield return Body.WalkAndStop(() => PlaceOf(market) ?? Body.Position, GrabFrom, Paths.ThingSize);
+            if (!Body.Arrived || market == null) yield break;
+            int had = Ammo.GetCount(id);
+            yield return ShootInto(id, count, market);
+            Done = Ammo.GetCount(id) < had; // the money doesn't tell whether it was sold: a player may be spending some
         }
 
         /// <summary>Shoots some of what it carries over the walls of a corral or a coop, to this place in it.</summary>

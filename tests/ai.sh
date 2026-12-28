@@ -28,7 +28,7 @@ MENU=SlimesTogetherAiPlayer; menu() { same "$1" "$(ask host aimenu | sed 's/ sel
 selected() { same "$1" "$(ask host aimenu | sed 's/.*selected=//')" "$2"; }
 helper Follow >/dev/null; until_ai 'it has something to do' 'Following' 5
 tap host $MENU; menu 'its key opens the menu' 'open time=1 keys=menu'
-for i in 1 2 3; do send host 'nav down'; done; selected 'the fourth button' 'Wait 0'
+for i in 1 2 3 4; do send host 'nav down'; done; selected 'the fourth button' 'Wait 0'
 helper Wait >/dev/null; until_ai 'it stops, so the button says something else' '^Here Wait -' 5; selected 'the same one is selected' 'Wait 0'
 tap host $MENU; menu 'its key closes it' 'closed time=1 keys=playing'
 send host 'goto DESERT 119.9 1077 917.5'; send ai 'goto HOME 107 14 -108'; sleep 3 # so that the ranch goes on for the AI player only
@@ -40,5 +40,6 @@ same 'single player again' "$(ask host pos | grep -o 'server=.*')" 'server=False
 menu 'the menu is still open, and time stands still' 'open time=0 keys=menu'
 tap host $MENU; sleep 0.5; menu 'and goes on when it closes' 'closed time=1 keys=playing'
 same 'the ranch counts the time it sleeps' "$(ranch)" asleep=yes
+helper Call >/dev/null; for i in {1..25}; do (($(ai_games) > 0)) && break; sleep 0.2; done; same 'called again: its game starts' "$(ai_games)" 1; helper SendAway >/dev/null; sleep 1
 for i in 1 2; do send host $'helper Call\nhelper SendAway'; sleep 1; done; same 'called and sent away again: no game is left over' "$(ai_games)" 0
 finish host ai

@@ -50,7 +50,11 @@ namespace SRMultiplayer.Ai
             {
                 NetworkRegion.WhileAwake(plots.Key, () =>
                 {
-                    foreach (var plot in plots) plot.GetComponentInParent<DroneNetwork>(true)?.Register(plot);
+                    foreach (var plot in plots)
+                    {
+                        plot.droneNetwork = plot.GetComponentInParent<DroneNetwork>(true); // it leaves there when it is torn down
+                        plot.droneNetwork?.Register(plot);
+                    }
                 });
             }
         }
@@ -96,8 +100,8 @@ namespace SRMultiplayer.Ai
             return Mathf.Abs(from.x) < HalfPlot && Mathf.Abs(from.z) < HalfPlot;
         }
 
-        /// <summary>Everything that moves or lies around on this plot.</summary>
-        public static IEnumerable<NetworkActor> On(LandPlot plot) => Surroundings.Near(plot.transform.position, HalfPlot * 3).Where(actor => IsOn(plot, actor.transform.position));
+        /// <summary>Everything that moves or lies around on this plot. Nothing if someone has torn it down.</summary>
+        public static IEnumerable<NetworkActor> On(LandPlot plot) => plot == null ? Enumerable.Empty<NetworkActor>() : Surroundings.Near(plot.transform.position, HalfPlot * 3).Where(actor => IsOn(plot, actor.transform.position));
 
         /// <summary>Everything that moves or lies around in this part of the ranch, and not beyond its borders.</summary>
         public static IEnumerable<NetworkActor> In(DroneNetwork area)

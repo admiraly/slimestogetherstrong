@@ -79,6 +79,24 @@ namespace SRMultiplayer.Debugging
                         place.Replace(place.GetComponentInChildren<LandPlot>(), SRSingleton<GameContext>.Instance.LookupDirector.GetPlotPrefab((LandPlot.Id)Enum.Parse(typeof(LandPlot.Id), a[2], true)));
                         return true;
                     }
+                case "standing": // standing PLOT: what stands there and how it is set, also while it is asleep
+                    {
+                        var plot = Scene.GameModel.AllLandPlots()[a[1]];
+                        Out($"standing {string.Join("+", plot.gameObj.GetComponentsInChildren<LandPlot>(true).Select(p => $"{p.typeId}({p.GetAttachedCropId()})"))} model={plot.typeId} upgrades={string.Join(",", plot.upgrades.OrderBy(u => u))} speed={plot.feederCycleSpeed} slots={string.Join(",", plot.siloStorageIndices)} holds={string.Join("+", plot.gameObj.GetComponentsInChildren<SiloStorage>(true).SelectMany(s => s.LocalAmmo.Slots).Where(s => s != null && s.count > 0).Select(s => $"{s.id}x{s.count}"))}");
+                        return true;
+                    }
+                case "twice": // twice: how many places of the ranch don't have exactly one plot
+                    Out("twice " + Scene.GameModel.AllLandPlots().Values.Count(p => p.gameObj.GetComponentsInChildren<LandPlot>(true).Length != 1));
+                    return true;
+                case "ison": // ison PLOT: whether its part of the ranch is there, or switched off because this player is too far away
+                    Out($"ison {Plot(a[1]).activeInHierarchy}");
+                    return true;
+                case "feederspeed": // feederspeed PLOT: press the button on its feeder
+                    Plot(a[1]).GetComponentInChildren<SlimeFeeder>(true).StepFeederSpeed();
+                    return true;
+                case "siloslot": // siloslot PLOT: press the first button on the silo
+                    Plot(a[1]).GetComponentInChildren<SiloStorageActivator>(true).Activate();
+                    return true;
                 case "intopond": // intopond TYPE PLOT: put the nearest one into the pond on that plot
                     {
                         var item = Awake(i => i == Id(a[1])).First();

@@ -15,7 +15,7 @@ namespace SRMultiplayer.Ai
 
         private static bool s_Sells;
         private static readonly HashSet<Identifiable.Id> s_NoRoomFor = new HashSet<Identifiable.Id>(Identifiable.idComparer), s_NotRefined = new HashSet<Identifiable.Id>(Identifiable.idComparer),
-            s_RefineryFullOf = new HashSet<Identifiable.Id>(Identifiable.idComparer),            s_NoFoodFor = new HashSet<Identifiable.Id>(Identifiable.idComparer);
+            s_RefineryFullOf = new HashSet<Identifiable.Id>(Identifiable.idComparer), s_NoFoodFor = new HashSet<Identifiable.Id>(Identifiable.idComparer);
         private static readonly HashSet<string> s_NoWayTo = new HashSet<string>();
 
         /// <summary>Whether there was anything to do since it began.</summary>
@@ -62,14 +62,15 @@ namespace SRMultiplayer.Ai
         /// <summary>Does something at this place, and gets there by teleport if it's too far or there is no other way. If it fails it leaves the place alone for a while.</summary>
         internal static IEnumerator At(Component place, Func<IEnumerator> work)
         {
-            if (Ranch.IsFar(place)) yield return Body.TeleportTo(place);
-            yield return work();
-            if (!Body.Arrived && place != null)
+            // Null: someone has removed it meanwhile
+            if (place != null && Ranch.IsFar(place)) yield return Body.TeleportTo(place);
+            if (place != null) yield return work();
+            if (place != null && !Body.Arrived)
             {
                 yield return Body.TeleportTo(place);
-                if (Body.Arrived) yield return work();
+                if (place != null && Body.Arrived) yield return work();
             }
-            if (Hands.Done || place == null) yield break; // null: someone has removed it meanwhile
+            if (place == null || Hands.Done) yield break;
             SRMP.Log($"Failed at {place.name} {place.transform.position}: arrived={Body.Arrived}, at {Body.Position}, carrying {string.Join(", ", Hands.Carried)}", "AI");
             Surroundings.Avoid(place.gameObject);
         }
@@ -148,21 +149,23 @@ namespace SRMultiplayer.Ai
             {
                 foreach (var id in Hands.Carried.Where(IsForSale).Distinct().ToList())
                 {
-                    var market = Ranch.Market;
-                    if (market == null) break;
-                    AiPlayer.Say($"Selling {Identifiable.GetName(id)}");
-                    yield return At(market, () => Hands.Sell(id, Hands.Ammo.GetCount(id), market));
+                    for (var market = Ranch.Market; market != null && Hands.Ammo.GetCount(id) > 0; market = Ranch.Market)
+                    {
+                        AiPlayer.Say($"Selling {Identifiable.GetName(id)}");
+                        var to = market;
+                        yield return At(market, () => Hands.Sell(id, Hands.Ammo.GetCount(id), to));
+                    }
                 }
             }
             foreach (var id in Hands.Carried.Where(Identifiable.IsCraft).Distinct().ToList())
             {
                 int Space() => SRSingleton<SceneContext>.Instance.GadgetDirector.GetRefinerySpaceAvailable(id);
-                int space = Space();
                 var refinery = Ranch.Refinery;
-                if (refinery != null && space > 0)
+                for (; refinery != null && Space() > 0 && Hands.Ammo.GetCount(id) > 0; refinery = Ranch.Refinery)
                 {
                     AiPlayer.Say($"Refining {Identifiable.GetName(id)}");
-                    yield return At(refinery, () => Hands.Refine(id, Mathf.Min(Hands.Ammo.GetCount(id), space), refinery));
+                    var into = refinery;
+                    yield return At(refinery, () => Hands.Refine(id, Mathf.Min(Hands.Ammo.GetCount(id), Space()), into));
                 }
                 if (Hands.Ammo.GetCount(id) > 0) (refinery != null && Space() <= 0 ? s_RefineryFullOf : s_NotRefined).Add(id);
             }

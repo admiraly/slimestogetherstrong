@@ -14,6 +14,7 @@ namespace SRMultiplayer.Ai
         private const float FromCorral = 7; // metres from its middle: outside, and close enough to shoot into it
         private const float RestSeconds = 20; // between two rounds
         private const int LooksForLitter = 4; // times, at most
+        private const int TriesPerSlime = 2; // in one round, for bringing one back
         private const float RollsFor = 10; // seconds: longer than that it doesn't wait for something to lie still
         private const float HeldWithin = 4.5f, HeldInFront = 25; // metres and degrees from a player
         private const int FeederStock = 20; // how many of a food it leaves in a feeder
@@ -135,15 +136,18 @@ namespace SRMultiplayer.Ai
                 Say($"Bringing back a {Identifiable.GetName(id)}");
                 yield return At(home, () => Hands.Throw(id, home.transform.position, FromCorral, Hands.Ammo.GetCount(id)));
             }
-            for (; ; )
+            IEnumerable<GameObject> Escaped() => Outside(kind => Identifiable.IsSlime(kind) && !Identifiable.IsTarr(kind))
+                .Where(actor => IsFree(actor) && !IsCarried(actor.gameObject) && HomeOf((Identifiable.Id)actor.Ident, IsLarge(actor.gameObject)) != null).Select(actor => actor.gameObject);
+            yield return Return(Ranch.PlotIn(area, IsUsed));
+            for (int tries = Escaped().Count() * TriesPerSlime; tries > 0; tries--) // not without end: from a corral with low walls they come out again and again
             {
                 yield return Return(Ranch.PlotIn(area, IsUsed));
-                var slime = Surroundings.Nearest(Outside(kind => Identifiable.IsSlime(kind) && !Identifiable.IsTarr(kind)).Where(actor => IsFree(actor) && !IsCarried(actor.gameObject) && HomeOf((Identifiable.Id)actor.Ident, IsLarge(actor.gameObject)) != null).Select(actor => actor.gameObject));
+                var slime = Surroundings.Nearest(Escaped());
                 if (slime == null) break;
                 var id = Identifiable.GetId(slime);
                 bool isLarge = IsLarge(slime);
                 var home = HomeOf(id, isLarge);
-                bool IsSeenTo() => slime == null || !IsOut(slime.transform.position) || IsCarried(slime); // a player was faster
+                bool IsSeenTo() => slime == null || (!IsOut(slime.transform.position) && !slime.GetComponent<Vacuumable>().isCaptive()) || IsCarried(slime); // a player was faster. On its way into the vacpack it may cross a plot
                 Say($"Bringing back a {Identifiable.GetName(id)}");
                 if (isLarge)
                 {
@@ -189,7 +193,7 @@ namespace SRMultiplayer.Ai
         /// <param name="corrals">Their plots' IDs, or null for all.</param>
         public static IEnumerator Feed(DroneNetwork area, ICollection<string> corrals)
         {
-            foreach (var corral in Ranch.Plots(LandPlot.Id.CORRAL, area).Where(p => corrals == null || corrals.Contains(Ranch.IdOf(p.plot))))
+            foreach (var corral in Ranch.Plots(LandPlot.Id.CORRAL, area).Where(p => corrals == null || corrals.Contains(Ranch.IdOf(p.plot))).ToList())
             {
                 var feeder = corral.feeders.FirstOrDefault();
                 var tried = new HashSet<Identifiable.Id>(Identifiable.idComparer);

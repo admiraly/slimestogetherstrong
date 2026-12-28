@@ -16,11 +16,10 @@ namespace SRMultiplayer.Ai
         public const int MostToBring = 100;
 
         private const int Portion = 5; // of what it brings, before it looks where the player is now
-        private const float AtPlayer = 10; // metres from them: that is theirs
+        private const float Bounces = 40; // metres: farther away nothing gets that it has just shot
 
         private const float GrowSeconds = 3; // for plants and the places where slimes turn up, once someone is there
         private const float FromGordo = 7, AroundGordo = 15; // metres from its mouth
-        private const float LandSeconds = 0.5f;
         private const float DigestSeconds = 1.5f; // until what was shot at a gordo is eaten, or isn't
 
         // ---------------------------------------------------------------- bring me some of these
@@ -37,7 +36,8 @@ namespace SRMultiplayer.Ai
             }
             Begin(false);
             var searched = new HashSet<Region>();
-            var delivered = new HashSet<int>(); // actors: what lies with the player already isn't there to be brought again
+            var delivered = new HashSet<int>(); // actors: what it has brought already isn't there to be brought again
+            IEnumerable<int> Around() => Surroundings.Near(Body.Position, Bounces).Where(actor => actor.Ident == (int)id).Select(actor => actor.ID);
             int brought = 0;
             while (brought < count)
             {
@@ -55,13 +55,13 @@ namespace SRMultiplayer.Ai
                         yield break;
                     }
                     int before = Hands.Ammo.GetCount(id);
+                    var others = new HashSet<int>(Around());
                     yield return Hands.Shoot(id, Mathf.Min(left, Portion), () => InFrontOf(player));
                     brought += before - Hands.Ammo.GetCount(id);
+                    delivered.UnionWith(Around().Where(actor => !others.Contains(actor)));
                     if (!Hands.Done) break;
                 }
                 if (!Hands.Done) break;
-                yield return LandSeconds;
-                delivered.UnionWith(Surroundings.Near(Body.Position, AtPlayer).Where(actor => actor.Ident == (int)id).Select(actor => actor.ID));
             }
             if (brought >= count) yield break;
             string full = Hands.HasRoomFor(id) ? null : Problems(); // its vacpack is full of what it couldn't put away
