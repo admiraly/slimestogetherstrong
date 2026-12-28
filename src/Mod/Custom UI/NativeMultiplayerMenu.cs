@@ -392,7 +392,7 @@ namespace SRMultiplayer
         }
 
         private void UPnPButton() =>
-            Button("Open the port on my router (UPnP): " + (NetworkServer.UPnPEnabled ? "On" : "Off"), () => NetworkServer.UPnPEnabled = !NetworkServer.UPnPEnabled).name = "SRMP_UPnP";
+            Button("Open my router's port (UPnP): " + (NetworkServer.UPnPEnabled ? "On" : "Off"), () => NetworkServer.UPnPEnabled = !NetworkServer.UPnPEnabled).name = "SRMP_UPnP";
 
         // ---------------------------------------------------------------- actions
 

@@ -7,6 +7,7 @@ namespace SRMultiplayer.Packets
     public class PacketAiOrder : Packet
     {
         public byte Player; // who wants it, set by the host
+        public int Number; // set by the host, to tell which order the AI player's reports are about
         public byte Order;
         public string Where; // what it's about, see Ai.Order
         public ushort Item;
@@ -22,6 +23,7 @@ namespace SRMultiplayer.Packets
     {
         public byte Player; // the AI player's number, 0 while it isn't in the world
         public byte State; // set by the host
+        public int Number; // of the last order it got, 0 for none since it joined
         public byte Order;
         public string Doing;
 

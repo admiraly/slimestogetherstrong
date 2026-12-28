@@ -42,7 +42,8 @@ namespace SRMultiplayer.Ai
             }
         }
 
-        internal static NetworkPlayer Find(byte id) => Globals.Players.TryGetValue(id, out var player) && player != null && player.HasLoaded && player.PlayerObj != null ? player : null;
+        /// <summary>That player, or null if they have left. Then the AI player itself may have their number.</summary>
+        internal static NetworkPlayer Find(byte id) => Globals.Players.TryGetValue(id, out var player) && player != null && !player.IsLocal && player.HasLoaded && player.PlayerObj != null ? player : null;
 
         private static float DistanceTo(NetworkPlayer player) =>
             player.CurrentRegionSet == Scene.PlayerState.model.currRegionSetId ? Body.DistanceTo(player.transform.position) : float.PositiveInfinity;

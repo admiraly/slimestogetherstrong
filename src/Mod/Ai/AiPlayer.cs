@@ -11,6 +11,7 @@ namespace SRMultiplayer.Ai
 
         private Job m_Job;
         private Order m_Order;
+        private int m_Number; // of the last order
         private string m_Doing = "", m_Told;
         private bool m_Awake;
 
@@ -36,14 +37,15 @@ namespace SRMultiplayer.Ai
         {
             if (!AiGame.Active) return;
             SRMP.Log($"Asked by player {order.Player}: {(Order)order.Order} {order.Where} {order.Item} {order.Count}", "AI");
-            Begin((Order)order.Order, Tasks.For(order));
+            Begin((Order)order.Order, Tasks.For(order), order.Number);
         }
 
-        private void Begin(Order order, System.Collections.IEnumerator steps)
+        private void Begin(Order order, System.Collections.IEnumerator steps, int number = 0)
         {
             Hands.ReleaseAll();
             if (Globals.GameLoaded) Features.Teleport.Instance.Cancel(); // or the last job's would still take it away
             m_Order = order;
+            m_Number = number;
             m_Doing = "";
             Conclusion = null;
             m_Told = null;
@@ -106,7 +108,7 @@ namespace SRMultiplayer.Ai
             string now = (byte)m_Order + m_Doing;
             if (now == m_Told) return;
             m_Told = now;
-            new PacketAiState() { Order = (byte)m_Order, Doing = m_Doing }.Send();
+            new PacketAiState() { Number = m_Number, Order = (byte)m_Order, Doing = m_Doing }.Send();
         }
     }
 }

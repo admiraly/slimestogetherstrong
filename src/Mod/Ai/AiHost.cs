@@ -26,7 +26,8 @@ namespace SRMultiplayer.Ai
 
         private Process m_Process;
         private string m_Secret;
-        private byte m_CalledBy;
+        private PacketAiOrder m_Task; // what it is doing, because it forgets that when it has to join again. Null: nothing
+        private int m_Orders; // so far
         private float m_JoinUntil, m_NextCall;
 
         public static string Folder => Path.Combine(SRMP.ModDataPath, "AiPlayer");
@@ -53,7 +54,8 @@ namespace SRMultiplayer.Ai
                 Report(AiState.Failed, "couldn't open a port on this PC");
                 return;
             }
-            m_CalledBy = player == 0 ? Globals.LocalID : player; // 0: from single player, before there were numbers
+            byte caller = player == 0 ? Globals.LocalID : player; // 0: from single player, before there were numbers
+            m_Task = Numbered(new PacketAiOrder() { Player = caller, Order = (byte)Order.Come, Where = "" });
             m_JoinUntil = Time.realtimeSinceStartup + JoinSeconds;
             try
             {
@@ -87,11 +89,17 @@ namespace SRMultiplayer.Ai
             if (m_Process != null && !NetworkServer.Instance.StartServer(0, true)) Report(AiState.Failed, "couldn't open a port on this PC");
         }
 
-        /// <summary>This game now hosts on another port. The AI player goes back to the menu by itself and joins again.</summary>
+        private PacketAiOrder Numbered(PacketAiOrder order)
+        {
+            order.Number = ++m_Orders;
+            return order;
+        }
+
+        /// <summary>This game now hosts on another port. The AI player goes back to the menu by itself, joins again and goes on with its task.</summary>
         internal void OnHosting()
         {
             if (m_Process == null) return;
-            m_CalledBy = Globals.LocalID;
+            if (m_Task != null) m_Task.Player = Globals.LocalID; // the guests had to go, so what they wanted is for the player here now
             m_JoinUntil = Time.realtimeSinceStartup + JoinSeconds;
             Report(AiState.Coming, "");
             TellPort();
@@ -184,12 +192,12 @@ namespace SRMultiplayer.Ai
             }
         }
 
-        /// <summary>The AI player is in the world: it goes to whoever called it.</summary>
+        /// <summary>The AI player is in the world: it goes to whoever called it, or on with what it was doing before it had to join again.</summary>
         internal void OnLoaded(NetworkPlayer player)
         {
             if (player.UUID != PlayerId) return;
             AiStatus.Set(new PacketAiState() { Player = player.ID, State = (byte)AiState.Here, Doing = "" });
-            new PacketAiOrder() { Player = m_CalledBy, Order = (byte)Order.Come, Where = "" }.Send(player);
+            m_Task?.Send(player);
         }
 
         internal void OnLeft(NetworkPlayer player)
@@ -204,6 +212,7 @@ namespace SRMultiplayer.Ai
         {
             if (player.UUID != PlayerId) return;
             Require.Known((Order)packet.Order);
+            if ((Order)packet.Order == Order.Wait && packet.Number == Instance.m_Task?.Number) Instance.m_Task = null; // it's done
             packet.Player = player.ID;
             packet.State = (byte)AiState.Here;
             packet.Doing = ChatUI.Shorten(packet.Doing, AiStatus.LongestDoing);
@@ -223,7 +232,9 @@ namespace SRMultiplayer.Ai
                 case Order.SendAway: Instance.SendAway(); break;
                 default:
                     var ai = Player;
-                    if (ai != null && ai.HasLoaded) packet.Send(ai);
+                    if (ai == null || !ai.HasLoaded) break;
+                    Instance.m_Task = Instance.Numbered(packet);
+                    packet.Send(ai);
                     break;
             }
         }
