@@ -114,6 +114,9 @@ namespace SRMultiplayer.Debugging
                 case "onplot": // onplot PLOT TYPE: how many of these are on this plot
                     AutoTest.Out($"onplot {Ai.Ranch.On(Scene.GameModel.AllLandPlots()[a[1]].gameObj.GetComponentInChildren<LandPlot>(true)).Count(x => ((Identifiable.Id)x.Ident).ToString() == a[2])}");
                     break;
+                case "incorral": // incorral TYPE: how many of these are in a corral, whichever
+                    AutoTest.Out($"incorral {Globals.Actors.Values.Count(x => x != null && ((Identifiable.Id)x.Ident).ToString() == a[1] && Ai.Ranch.IsInCorral(x.transform.position))}");
+                    break;
                 case "wilds": // what the AI player knows of the wild
                     foreach (var area in Ai.Wild.Areas)
                     {
@@ -189,6 +192,13 @@ namespace SRMultiplayer.Debugging
                     }
                 case "ripen": // everything that grows in this game's own regions is ripe
                     foreach (var actor in Globals.Actors.Values.Where(x => x != null && x.IsLocal && x.ResourceCycle != null).ToList()) actor.ResourceCycle.ImmediatelyRipen(0);
+                    break;
+                case "grow": // grow TYPE: every plant here that bears this and has none does now, and it is ripe
+                    foreach (var plant in Object.FindObjectsOfType<SpawnResource>().Where(x => x.model != null && x.ObjectsToSpawn.Any(kind => Identifiable.GetId(kind).ToString() == a[1]) && x.SpawnJoints.All(joint => joint.connectedBody == null)))
+                    {
+                        plant.model.nextSpawnTime = Scene.TimeDirector.WorldTime();
+                        plant.model.nextSpawnRipens = true;
+                    }
                     break;
                 case "starve": // starve TYPE: all of these slimes that this game owns are hungry
                     foreach (var actor in Globals.Actors.Values.Where(x => x != null && x.IsLocal && ((Identifiable.Id)x.Ident).ToString() == a[1]).ToList()) actor.GetComponent<SlimeEmotions>().Adjust(SlimeEmotions.Emotion.HUNGER, 1);

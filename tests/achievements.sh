@@ -29,7 +29,9 @@ send host finished; send host "tp $RANCH"; sleep 1
 corral=$(ask host 'build CORRAL cellRanch_Home WALLS'); read -r _ x y z <<<"$corral"
 [[ $corral == plot* ]] || { fail "couldn't build a corral: $corral"; exit 1; }
 into() { send host "spawn $1 1 $x $(awk "BEGIN { print $y + 2 }") $z"; } # slime: into the corral
-for slime in PINK_SLIME ROCK_SLIME TABBY_SLIME PHOSPHOR_SLIME PINK_ROCK_LARGO PINK_TABBY_LARGO; do into $slime; done; sleep 3
+for slime in PINK_SLIME ROCK_SLIME TABBY_SLIME PHOSPHOR_SLIME PINK_ROCK_LARGO PINK_TABBY_LARGO; do
+  for _ in {1..5}; do into $slime; sleep 1; (($(ask host "onplot ${corral%% *} $slime") > 0)) && break; done # another one if it bounced off the others and out
+done; sleep 2
 has 'a world in which everything is done' host FIND_HOBSONS_END; has 'with six kinds of slimes in a corral' host CORRAL_SLIME_TYPES
 join; settle 2
 echo '== joining'

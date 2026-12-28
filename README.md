@@ -67,6 +67,9 @@ in the controls menu.
 - **In the wild**: it brings you what you ask for, feeds the gordo you are at until it pops, or collects everything in an area. It
   only goes to areas that a player has been to and never behind a gate that is still closed. What a gordo drops it leaves to you.
 
+It gets around as you do: it walks, jumps, flies with the jetpack once you have it, and takes the teleporters that are on. For long
+ways, and where it can't walk up to you, it also uses the two teleports on the map, home and to a player.
+
 You always see what it is doing, above its head and in its menu, and you can stop it at any time. It sells plorts only when you tell
 it to, never gold ones, and doesn't spend money or open anything. It can't be hurt.
 
@@ -134,6 +137,7 @@ To go back to one:
 | `src/Mod` | The mod, loaded by [SRML](https://github.com/SlimeRancherModding/SRML) 0.2.1c |
 | `tools/Setup` | The installer: puts SRML and the mod into the game |
 | `tools/release.sh` | Packs the mod and the installer for players |
+| `tests/ways.sh` | Not a test: makes the maps in `src/Mod/Ai/Ways` that the AI player finds its way with |
 | `tests/coop.sh` | Runs a silent host and guest on one PC and checks that they play together |
 | `tests/items.sh` | The same for items, crops, storage and money: nothing may get lost or doubled |
 | `tests/join.sh` | What a joining guest gets, also with another one at the same time, and what the host refuses |
@@ -158,6 +162,7 @@ To go back to one:
 | `tests/menus.sh` | Vacuuming, the chat and tutorials when a menu is open or a player is knocked out, and that a returning guest looks where they looked |
 | `tests/lost.sh` | The host or the guest is gone at the worst moment: while the guest loads, right after, and with an item on its way out of a silo |
 | `tests/ai.sh` | The AI player in single player: it comes, follows, helps and goes, and its copy of the game never outlives the player's |
+| `tests/ai-ways.sh` | Its long ways through the whole world: it walks, jumps, flies and takes teleporters, and never gets anywhere in another way |
 | `tests/ai-together.sh` | The AI player with a friend, who can ask it for things too, also when either game ends without warning |
 | `tests/ai-ranch.sh` | Its work on the ranch, one job after the other, also in parts of the ranch far away |
 | `tests/ai-wild.sh` | What it does in the wild: bringing things, feeding a gordo, collecting in an area, and never behind a closed gate |

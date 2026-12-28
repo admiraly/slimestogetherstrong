@@ -61,7 +61,7 @@ namespace SRMultiplayer.Ai
             var place = actor.transform.position;
             if (!Gates.AreOpenTo(place)) return false;
             bool isAlive = Identifiable.IsSlime(id) || Identifiable.IsAnimal(id);
-            if (!isAlive && Identifiable.IsFood(id) && (CorralRegion.IsWithin(place) || Surroundings.IsNearGordo(place))) return false;
+            if (!isAlive && Identifiable.IsFood(id) && (Ranch.IsInCorral(place) || Surroundings.IsNearGordo(place))) return false;
             var parts = Around(actor);
             return IsRanch(parts) ? !isAlive : parts.Any(part => IsKnown(AreaOf(part.GetZoneId())));
         }

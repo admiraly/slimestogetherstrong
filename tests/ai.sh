@@ -34,6 +34,7 @@ tap host $MENU; menu 'its key closes it' 'closed time=1 keys=playing'
 send host 'goto DESERT 119.9 1077 917.5'; send ai 'goto HOME 107 14 -108'; sleep 3 # so that the ranch goes on for the AI player only
 ranch() { ask host ranches >/dev/null; sleep 0.3; grep 'AUTOTEST\] ranch cellRanch_Home ' "$RUN/host/player.log" | tail -1 | grep -oE 'asleep=[a-z0-9]+' | sed 's/[0-9]\+/yes/'; }
 same 'the ranch is awake' "$(ranch)" asleep=no
+walked
 tap host $MENU; send host 'press Send the AI player away'; until_ai 'it has gone' '^Away Wait -' 5; sleep 0.5
 same 'its game has ended' "$(ai_games)" 0
 same 'single player again' "$(ask host pos | grep -o 'server=.*')" 'server=False client=False'

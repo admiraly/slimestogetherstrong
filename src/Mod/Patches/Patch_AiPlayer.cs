@@ -15,6 +15,18 @@ namespace SRMultiplayer.Patches
         static bool Prefix(GameObject gameObj) => Hands.Wants(gameObj);
     }
 
+    /// <summary>It keeps an eye on what it shoots.</summary>
+    [HarmonyPatch(typeof(Vacuumable), "Launch")]
+    class AiPlayer_Vacuumable_Launch
+    {
+        static bool Prepare() => AiGame.Active;
+
+        static void Postfix(Vacuumable __instance, Vacuumable.LaunchSource source)
+        {
+            if (source == Vacuumable.LaunchSource.PLAYER) Hands.OnShot(__instance.gameObject);
+        }
+    }
+
     /// <summary>Nor does it empty a silo that it only happens to be near.</summary>
     [HarmonyPatch(typeof(SiloCatcher), "OnTriggerStay")]
     class AiPlayer_SiloCatcher_OnTriggerStay

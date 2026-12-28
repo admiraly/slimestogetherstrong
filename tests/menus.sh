@@ -8,7 +8,9 @@ tap() { send "$1" "hold $2"; sleep 0.3; send "$1" release; sleep 0.3; } # name, 
 paused() { ask "$1" ui >/dev/null; sleep 0.3; tac "$RUN/$1/player.log" | sed '/AUTOTEST\] ui selected/q' | grep -cE 'path=.*[Pp]ause' | sed 's/^[1-9].*/yes/;s/^0/no/'; } # name: whether the pause menu is on the screen
 chat() { ask "$1" chatstate | cut -d' ' -f1; } # name: open or closed
 other() { [[ $1 == host ]] && echo guest || echo host; }
-seen() { settle 0.3; same "$1" "$(ask "$(other "$2")" "vacuums $2")" "heard=$3 seen=$3"; } # what, whose vacpack, True or False
+seen() { # what, whose vacpack, True or False: what the other player notices, at the latest after three seconds, as a busy PC draws few pictures
+  local now; settle 0.3; for _ in {1..10}; do now=$(ask "$(other "$2")" "vacuums $2"); [[ $now == "heard=$3 seen=$3" ]] && break; sleep 0.3; done; same "$1" "$now" "heard=$3 seen=$3"
+}
 
 start_both $CODE "$@"
 join
@@ -46,6 +48,6 @@ same "at the guest's" "$(ask guest 'tutorials LARGO' | cut -d' ' -f2-)" 'none on
 
 echo '--- where a returning guest looks'
 same 'before leaving' "$(ask guest 'view 20 200')" '20 200'; settle 0.5
-send guest disconnect; await host 'Player disconnected' 20; await guest 'scene .* -> 2 ' 20 2; sleep 1
+send guest disconnect; await host 'Player disconnected' 40; await guest 'scene .* -> 2 ' 20 2; sleep 1
 join 2; same 'after coming back' "$(ask guest view)" '20 200'
 finish

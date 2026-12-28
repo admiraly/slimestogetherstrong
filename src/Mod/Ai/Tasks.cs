@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using SRMultiplayer.Networking;
 using SRMultiplayer.Packets;
@@ -13,7 +14,8 @@ namespace SRMultiplayer.Ai
         internal const float FollowTo = 3.5f; // metres from the player it follows
         private const float LooksAround = 20; // for things to pick up and Tarrs, around that player
         private const float TooFar = 30; // it drops what it does and catches up
-        private const float WalksUpTo = 80; // the world further away may not be loaded, so it teleports
+        private const float Moved = 25; // metres: then the way there may be another one
+        private const int Ends = 2; // of ways from which it couldn't walk up to a player
 
         private static SceneContext Scene => SRSingleton<SceneContext>.Instance;
 
@@ -60,31 +62,39 @@ namespace SRMultiplayer.Ai
             if (!Body.Arrived) AiPlayer.Conclusion = Features.Teleport.Obstacle(null) ?? "I couldn't get home";
         }
 
-        /// <summary>Goes to a player, on foot or by teleport, however long it takes. Not arrived: they left.</summary>
+        /// <summary>Goes to a player, however long it takes. Not arrived: they left.</summary>
         internal static IEnumerator GoTo(byte id, float within)
         {
+            var ends = new HashSet<Ways.Spot>(); // from where it couldn't walk up to them
             for (int failures = 0; Find(id) != null;)
             {
-                float distance = DistanceTo(Find(id));
-                if (distance <= WalksUpTo && failures < 2)
+                var player = Find(id);
+                var place = player.transform.position;
+                var set = player.CurrentRegionSet;
+                bool HasLeft() => Find(id) == null || Find(id).CurrentRegionSet != set || Vector3.Distance(Find(id).transform.position, place) > Moved;
+                bool isFar = DistanceTo(player) > Ranch.Far;
+                if (!isFar && failures < 2)
                 {
-                    yield return Body.WalkTo(() => Find(id) != null ? Find(id).transform.position : Body.Position, within, () => Find(id) == null || DistanceTo(Find(id)) > WalksUpTo);
+                    yield return Body.WalkTo(() => Find(id) != null ? Find(id).transform.position : Body.Position, within, () => Find(id) == null || DistanceTo(Find(id)) > Ranch.Far);
                     if (Body.Arrived) yield break;
                     failures++;
                     yield return 0.5f;
                     continue;
                 }
-                string obstacle = Features.Teleport.Obstacle(id);
-                if (obstacle != null)
+                if (isFar) ends.Clear();
+                failures = 0;
+                if (ends.Count >= Ends && Features.Teleport.Obstacle(id) == null) // they are where one can't walk to
                 {
-                    AiPlayer.Say(obstacle + ", so I wait here");
-                    yield return 2f;
-                    failures = 0;
+                    ends.Clear();
+                    yield return Body.Teleport(id);
+                    if (!Body.Arrived) yield return 2f;
                     continue;
                 }
-                yield return Body.Teleport(id);
-                if (Body.Arrived) yield break;
-                yield return 1f;
+                yield return Travel.To(place, set, isFar ? null : ends, HasLeft);
+                if (Body.Arrived || HasLeft()) continue;
+                AiPlayer.Say($"{Features.Teleport.Obstacle(id) ?? $"I can't get to {Find(id).Username}"}, so I wait here");
+                ends.Clear();
+                yield return 2f;
             }
             Body.GiveUp();
         }

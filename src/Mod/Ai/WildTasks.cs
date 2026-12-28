@@ -21,6 +21,7 @@ namespace SRMultiplayer.Ai
         private const int Tries = 4; // to get to a part of the wild
         private const float Elsewhere = 10; // metres between the places where it tries that
         private const float GrowSeconds = 3; // for plants and the places where slimes turn up, once someone is there
+        private const float TurnUpSeconds = 8; // more, if what it wants isn't among that: every second something else may turn up
         private const float FromGordo = 7, AroundGordo = 15; // metres from its mouth
         private const float DigestSeconds = 1.5f; // until what was shot at a gordo is eaten, or isn't
 
@@ -88,37 +89,51 @@ namespace SRMultiplayer.Ai
 
             yield return Fetch(id, count);
             yield return Gather(doing, Loose, Wanted);
-            foreach (var part in Wild.Areas.SelectMany(Wild.PartsOf).Where(part => !searched.Contains(part)).OrderBy(part => part.setId == RegionSetHere ? 0 : 1).ThenBy(part => Body.DistanceTo(part.transform.position)).ToList())
+            while (Wanted() > 0 && Nearest(Wild.Areas.SelectMany(Wild.PartsOf).Where(part => !searched.Contains(part)), part => Wild.SourcesOf(id, part).Select(source => source.transform.position)) is KeyValuePair<Region, List<Vector3>> next)
             {
-                if (Wanted() <= 0) yield break;
-                var places = Wild.SourcesOf(id, part).Select(source => source.transform.position).ToList();
-                if (places.Count == 0) continue;
-                searched.Add(part);
-                yield return GoAndWait(places, part);
+                searched.Add(next.Key);
+                yield return GoAndWait(next.Value, next.Key, () => Loose().Any(thing => !Ranch.IsFar(thing)));
                 yield return Gather(doing, Loose, Wanted);
             }
         }
 
+        /// <summary>Of these parts of the wild the one that takes the shortest way, and the places in it, the nearest first. Null if there is no way to any.</summary>
+        private static KeyValuePair<Region, List<Vector3>>? Nearest(IEnumerable<Region> parts, Func<Region, IEnumerable<Vector3>> placesIn)
+        {
+            var survey = new Ways.Survey();
+            KeyValuePair<Region, List<Vector3>>? nearest = null;
+            float least = float.PositiveInfinity;
+            foreach (var part in parts)
+            {
+                var places = placesIn(part).Select(place => new KeyValuePair<Vector3, float>(place, survey.LengthTo(place, part.setId))).Where(place => place.Value < float.PositiveInfinity).OrderBy(place => place.Value).ToList();
+                if (places.Count == 0 || places[0].Value >= least) continue;
+                least = places[0].Value;
+                nearest = new KeyValuePair<Region, List<Vector3>>(part, places.Select(place => place.Key).ToList());
+            }
+            return nearest;
+        }
+
         private static RegionRegistry.RegionSetId RegionSetHere => SRSingleton<SceneContext>.Instance.PlayerState.model.currRegionSetId;
 
-        /// <summary>Goes to a part of the wild, to the first of these places where it can stand, and waits for what turns up there.</summary>
-        private static IEnumerator GoAndWait(List<Vector3> places, Region part)
+        /// <summary>Goes to a part of the wild, to the first of these places that it gets to, and waits for what turns up there.</summary>
+        /// <param name="isThere">Whether something that it wants has. Null: it wants whatever there is.</param>
+        private static IEnumerator GoAndWait(List<Vector3> places, Region part, Func<bool> isThere = null)
         {
-            if (!part.Hibernated && part.setId == RegionSetHere) yield break;
-
-            var tried = new List<Vector3>();
-            foreach (var place in places)
+            if (part.Hibernated || part.setId != RegionSetHere)
             {
-                if (tried.Any(other => Vector3.Distance(other, place) < Elsewhere)) continue;
-                yield return Body.TeleportNear(place, part.setId, Hands.GrabFrom, 0);
-                if (Body.Arrived)
+                var tried = new List<Vector3>();
+                foreach (var place in places)
                 {
-                    yield return GrowSeconds;
-                    yield break;
+                    if (tried.Any(other => Vector3.Distance(other, place) < Elsewhere)) continue;
+                    yield return Travel.To(place, part.setId);
+                    if (Body.Arrived) break;
+                    tried.Add(place);
+                    if (tried.Count == Tries) yield break;
                 }
-                tried.Add(place);
-                if (tried.Count == Tries) yield break;
+                if (!Body.Arrived) yield break;
+                yield return GrowSeconds;
             }
+            for (float until = Time.time + TurnUpSeconds; isThere != null && !isThere() && Time.time < until;) yield return 0.5f;
         }
 
         // ---------------------------------------------------------------- collect what there is
@@ -141,16 +156,16 @@ namespace SRMultiplayer.Ai
             IEnumerable<NetworkActor> LooseIn(Region part) => Globals.Actors.Values.Where(actor => actor != null && IsWanted(actor) && Wild.IsIn(actor, part) && Wild.IsFree(actor));
 
             var parts = Wild.PartsOf(area);
-            string where = Wild.NameOf(area) + (parts.All(part => Wild.In<SpawnResource>(part).Count() == part.GetComponentsInChildren<SpawnResource>(true).Length) ? "" : ", as far as its gates are open");
+            var survey = new Ways.Survey();
+            string where = Wild.NameOf(area) + (parts.Any(part => part.GetComponentsInChildren<SpawnResource>(true).Any(plant => !Gates.AreOpenTo(plant.transform.position))) ? ", as far as its gates are open" :
+                parts.Any(part => part.GetComponentsInChildren<SpawnResource>(true).Any(plant => survey.LengthTo(plant.transform.position, part.setId) == float.PositiveInfinity)) ? ", as far as I can get" : "");
             int collected = 0;
-            while (parts.Count > 0)
+            while (Nearest(parts, part => LooseIn(part).Select(actor => actor.transform.position).Concat(Wild.In<SpawnResource>(part).Select(plant => plant.transform.position))) is KeyValuePair<Region, List<Vector3>> next)
             {
-                var part = parts.OrderBy(p => p.setId == RegionSetHere ? 0 : 1).ThenBy(p => Body.DistanceTo(p.transform.position)).First();
+                var part = next.Key;
                 parts.Remove(part);
-                var places = LooseIn(part).Select(actor => actor.transform.position).Concat(Wild.In<SpawnResource>(part).Select(plant => plant.transform.position)).ToList();
-                if (places.Count == 0) continue; // nothing ever lies or grows there
                 Say(doing);
-                yield return GoAndWait(places, part);
+                yield return GoAndWait(next.Value, part);
                 int before = Hands.Taken;
                 yield return Gather(doing, () => LooseIn(part));
                 collected += Hands.Taken - before;
@@ -259,9 +274,17 @@ namespace SRMultiplayer.Ai
         private static IEnumerator GoTo(GordoEat gordo, Region region)
         {
             var mouth = MouthOf(gordo, out float size);
-            Body.GiveUp();
-            if (!region.Hibernated && region.setId == RegionSetHere && Body.DistanceTo(mouth) < Ranch.Far) yield return Body.WalkTo(() => mouth, FromGordo, null, size);
-            if (!Body.Arrived) yield return Body.TeleportNear(mouth, region.setId, FromGordo, size);
+            var ends = new HashSet<Ways.Spot>();
+            for (int tries = 0; tries < Tries; tries++)
+            {
+                if (tries > 0 || region.Hibernated || region.setId != RegionSetHere || Body.DistanceTo(mouth) > Ranch.Far)
+                {
+                    yield return Travel.To(mouth, region.setId, tries == 0 ? null : ends);
+                    if (!Body.Arrived) yield break;
+                }
+                yield return Body.WalkTo(() => mouth, FromGordo, null, size);
+                if (Body.Arrived) yield break;
+            }
         }
     }
 }

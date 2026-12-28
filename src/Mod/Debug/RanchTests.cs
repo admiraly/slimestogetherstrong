@@ -48,6 +48,9 @@ namespace SRMultiplayer.Debugging
                         Out("runs " + (flee.Count == 0 ? "gone" : flee.Contains(true).ToString()));
                         return true;
                     }
+                case "calm": // calm TYPE: these slimes stay where they are put, and don't hop about
+                    foreach (var actor in Globals.Actors.Values.Where(x => x != null && (Identifiable.Id)x.Ident == Id(a[1])).ToList()) actor.GetComponent<SlimeSubbehaviourPlexer>().enabled = false;
+                    return true;
                 case "tidy": // tidy TYPE|slimes...: all of them are gone
                     foreach (var x in Globals.Actors.Values.Where(x => x != null && a.Skip(1).Any(i => i == "slimes" ? Identifiable.IsSlime((Identifiable.Id)x.Ident) : x.Ident == (ushort)Id(i))).ToList()) Destroyer.DestroyActor(x.gameObject, "tidy");
                     return true;

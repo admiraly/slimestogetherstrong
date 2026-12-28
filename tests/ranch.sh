@@ -115,7 +115,9 @@ both dronewater; send host "collected $CORRAL PHOSPHOR_PLORT 40"; settle 1
 both "tp $FAR"; settle 4; money=$(ask host currency | cut -d' ' -f1)
 skip 12; send guest "tp $HOME_AT"; settle 5
 says "things only one game knows" bare 0
-says 'plorts the slimes made' 'tally CRYSTAL_PLORT' '* shared=[1-9]*'
+made=(CRYSTAL_PLORT {PINK,ROCK,PHOSPHOR,TABBY}_CRYSTAL_LARGO) # their neighbours may have eaten a plort already
+for i in {1..20}; do h=$(count host "${made[@]}") g=$(count guest "${made[@]}"); ((h > 0 && h == g)) && break; sleep 0.5; done
+((h > 0 && h == g)) && echo "ok   plorts the slimes made: $h" || fail "plorts the slimes made: host $h, guest $g"
 says 'plorts left in the collector' "collected $CORRAL PHOSPHOR_PLORT"; less 'that many' "$(ask host "collected $CORRAL PHOSPHOR_PLORT" | sed 's/.* //')" 20 # of those 40 and about 10 new ones
 says 'the feeder' "feeder $CORRAL"
 says 'money for the plorts' currency; less 'money before' "$money" "$(ask host currency | cut -d' ' -f1)"

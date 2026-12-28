@@ -101,8 +101,8 @@ namespace SRMultiplayer.Ai
             return Hands.HasRoomFor(id) && !CorralRegion.IsWithin(place) && !(isFood && IsNearGordo(place));
         }
 
-        /// <summary>Whether someone may have put this there for a gordo.</summary>
+        /// <summary>Whether someone may have put this there for a gordo, which may be asleep. One that has burst is switched off itself.</summary>
         internal static bool IsNearGordo(Vector3 place) => SRSingleton<SceneContext>.Instance.GameModel.AllGordos().Values
-            .Any(g => g.gameObj != null && g.gameObj.activeInHierarchy && Vector3.Distance(g.gameObj.transform.position, place) < NearGordo);
+            .Any(g => g.gameObj != null && g.gameObj.activeSelf && Vector3.Distance(g.gameObj.transform.position, place) < NearGordo);
     }
 }

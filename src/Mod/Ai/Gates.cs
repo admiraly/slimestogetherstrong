@@ -7,8 +7,8 @@ using Progress = ProgressDirector.ProgressType;
 namespace SRMultiplayer.Ai
 {
     /// <summary>
-    /// The gates in the middle of an area and on the ranch, and what lies behind them. They wouldn't hold up the AI player, which teleports, but it
-    /// doesn't go where the players haven't opened the way. Whether they can get to an area at all, the game knows: ZoneDirector.HasAccessToZone.
+    /// The gates in the middle of an area and on the ranch, and what lies behind them: with a jetpack one could get around some of them, but the AI
+    /// player doesn't go where the players haven't opened the way. Whether they can get to an area at all, the game knows: ZoneDirector.HasAccessToZone.
     /// </summary>
     internal static class Gates
     {
@@ -72,7 +72,11 @@ namespace SRMultiplayer.Ai
 
         private static bool Has(Progress progress) => Scene.ProgressDirector.HasProgress(progress);
 
-        private static bool IsOpen(string door) => Scene.GameModel.AllDoors().TryGetValue(door, out var model) && model.state == AccessDoor.State.OPEN;
+        // Three rewards from Ogden, Mochi or Viktor open the plots at their place
+        private const int RewardsForPlots = 3;
+
+        /// <param name="id">Of a door, of the switch that opens one, or whose rewards do.</param>
+        public static bool IsOpen(string id) => id.StartsWith("switch") ? IsPressed(id) : id.EndsWith("_REWARDS") ? Scene.ProgressDirector.GetProgress((Progress)Enum.Parse(typeof(Progress), id)) >= RewardsForPlots : Scene.GameModel.AllDoors().TryGetValue(id, out var model) && model.state == AccessDoor.State.OPEN;
 
         private static bool IsPressed(string id) => Scene.GameModel.AllSwitches().TryGetValue(id, out var model) && model.state == SwitchHandler.State.DOWN;
     }

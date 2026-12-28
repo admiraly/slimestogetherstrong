@@ -145,6 +145,7 @@ namespace SRMultiplayer
 
         private void Update()
         {
+            Debugging.RouteTests.Watch();
             float now = Time.realtimeSinceStartup;
 
             // Main menu: start the scripted host or join after the menu has settled.
@@ -241,7 +242,7 @@ namespace SRMultiplayer
         // Accepts 1.5 and 1,5 alike: the game prints numbers in the PC's language (Portuguese writes 1,5).
         private static float F(string s) => float.Parse(s.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
 
-        private static Vector3 V(string[] a, int i) =>
+        internal static Vector3 V(string[] a, int i) =>
             new Vector3(F(a[i]), F(a[i + 1]), F(a[i + 2]));
 
         private static Identifiable.Id Id(string s) => (Identifiable.Id)Enum.Parse(typeof(Identifiable.Id), s.ToUpper());
@@ -265,6 +266,7 @@ namespace SRMultiplayer
                     }
                 case "tp": // tp x y z
                     scene.Player.transform.position = V(a, 1);
+                    Debugging.RouteTests.IsMoved = true;
                     break;
                 case "look": // look yaw
                     scene.Player.transform.rotation = Quaternion.Euler(0, float.Parse(a[1]), 0);
@@ -726,6 +728,7 @@ namespace SRMultiplayer
                     break;
                 case "goto": // goto REGIONSET x y z: to the desert (DESERT) and back (HOME), as a teleporter does
                     Debugging.WorldProbe.GoTo(a[1], V(a, 2));
+                    Debugging.RouteTests.IsMoved = true;
                     break;
                 case "break": // break on|off: one part of the host's world can't be sent and one land plot can't be applied
                     Debugging.WorldProbe.Break(a[1] == "on");
@@ -835,7 +838,7 @@ namespace SRMultiplayer
                 default:
 #if DEBUG
                     if (Debugging.ItemTests.Run(a, Run, this)) break;
-                    if (Debugging.RewardTests.Run(a) || Debugging.AchievementTests.Run(a) || Debugging.SlimulationTests.Run(a) || Debugging.FeatureTests.Run(a) || Debugging.WorldTests.Run(a) || Debugging.RanchTests.Run(a)) break;
+                    if (Debugging.RewardTests.Run(a) || Debugging.AchievementTests.Run(a) || Debugging.RouteTests.Run(a) || Debugging.SlimulationTests.Run(a) || Debugging.FeatureTests.Run(a) || Debugging.WorldTests.Run(a) || Debugging.RanchTests.Run(a)) break;
 #endif
                     Out("unknown command " + a[0]);
                     break;

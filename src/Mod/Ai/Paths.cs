@@ -61,6 +61,22 @@ namespace SRMultiplayer.Ai
         }
 #endif
 
+#if DEBUG
+        internal static Vector3Int SquareForTests(Vector3 place) { var square = SquareOf(place); return new Vector3Int(square.X, square.Y, square.Z); }
+#endif
+
+        /// <summary>The middles of the eight squares around this one.</summary>
+        internal static IEnumerable<Vector3> Around(Vector3 place)
+        {
+            for (int x = -1; x <= 1; x++)
+            {
+                for (int z = -1; z <= 1; z++)
+                {
+                    if (x != 0 || z != 0) yield return new Vector3((Mathf.Round(place.x / Cell) + x) * Cell, place.y, (Mathf.Round(place.z / Cell) + z) * Cell);
+                }
+            }
+        }
+
         /// <summary>Whether the last search found a way.</summary>
         public static bool Found { get; private set; }
 
@@ -127,7 +143,7 @@ namespace SRMultiplayer.Ai
             }
 
             var nodes = new Dictionary<Square, Node>();
-            var open = new Heap();
+            var open = new Heap<Node>();
             var start = new Node() { Place = from };
             nodes.Add(SquareOf(from), start);
             open.Add(start, 0);
@@ -150,23 +166,18 @@ namespace SRMultiplayer.Ai
                     closest = node;
                     break;
                 }
-                for (int x = -1; x <= 1; x++)
+                foreach (var middle in Around(node.Place))
                 {
-                    for (int z = -1; z <= 1; z++)
-                    {
-                        if (x == 0 && z == 0) continue;
-                        var middle = new Vector3((Mathf.Round(node.Place.x / Cell) + x) * Cell, node.Place.y, (Mathf.Round(node.Place.z / Cell) + z) * Cell);
-                        if (!StepTo(node.Place, middle, out var place)) continue;
-                        var square = SquareOf(place);
-                        bool isNew = !nodes.TryGetValue(square, out var next);
-                        if (isNew) nodes.Add(square, next = new Node() { IsEdge = IsEdge(place) });
-                        float length = node.Length + Vector3.Distance(node.Place, place) + (place.y - node.Place.y > StepHeight ? JumpCosts : 0) + (next.IsEdge ? EdgeCosts : 0);
-                        if (!isNew && (next.Closed || next.Length <= length)) continue;
-                        next.Place = place;
-                        next.Before = node;
-                        next.Length = length;
-                        open.Add(next, length + Impatience * Vector3.Distance(place, to));
-                    }
+                    if (!StepTo(node.Place, middle, out var place)) continue;
+                    var square = SquareOf(place);
+                    bool isNew = !nodes.TryGetValue(square, out var next);
+                    if (isNew) nodes.Add(square, next = new Node() { IsEdge = IsEdge(place) });
+                    float length = node.Length + Vector3.Distance(node.Place, place) + (place.y - node.Place.y > StepHeight ? JumpCosts : 0) + (next.IsEdge ? EdgeCosts : 0);
+                    if (!isNew && (next.Closed || next.Length <= length)) continue;
+                    next.Place = place;
+                    next.Before = node;
+                    next.Length = length;
+                    open.Add(next, length + Impatience * Vector3.Distance(place, to));
                 }
             }
 
@@ -178,6 +189,53 @@ namespace SRMultiplayer.Ai
             way.Reverse();
             Straighten(from, way);
             if (!stands) way.Insert(0, from); // on a post, or against something: first off it
+        }
+
+        /// <summary>Where one can walk to from some place, and how far that is.</summary>
+        internal sealed class Reach
+        {
+            private readonly Dictionary<Square, float> m_Lengths = new Dictionary<Square, float>();
+
+            /// <summary>Infinitely far if one can't get there.</summary>
+            public float LengthTo(Vector3 place)
+            {
+                var square = SquareOf(place);
+                for (int y = -1; y <= 1; y++)
+                {
+                    if (m_Lengths.TryGetValue(new Square() { X = square.X, Y = square.Y + y, Z = square.Z }, out float length)) return length;
+                }
+                return float.PositiveInfinity;
+            }
+
+            /// <summary>Looks around, up to so many metres of way.</summary>
+            public IEnumerator Explore(Vector3 from, float metres)
+            {
+                m_Lengths.Clear();
+                if (!StandAt(from, out from) && !StandNear(from, out from)) yield break;
+                var open = new Heap<KeyValuePair<Vector3, float>>();
+                m_Lengths.Add(SquareOf(from), 0);
+                open.Add(new KeyValuePair<Vector3, float>(from, 0), 0);
+                s_Clock.Restart();
+                while (open.Count > 0)
+                {
+                    if (s_Clock.Elapsed.TotalMilliseconds > MillisecondsPerFrame)
+                    {
+                        yield return null;
+                        s_Clock.Restart();
+                    }
+                    var here = open.Take();
+                    if (here.Value > m_Lengths[SquareOf(here.Key)]) continue; // there was a shorter way
+                    foreach (var middle in Around(here.Key))
+                    {
+                        if (!StepTo(here.Key, middle, out var place)) continue;
+                        float length = here.Value + Vector3.Distance(here.Key, place);
+                        var square = SquareOf(place);
+                        if (length > metres || (m_Lengths.TryGetValue(square, out float known) && known <= length)) continue;
+                        m_Lengths[square] = length;
+                        open.Add(new KeyValuePair<Vector3, float>(place, length), length);
+                    }
+                }
+            }
         }
 
         /// <summary>Whether there is ground near this place, but nowhere to stand from where one could get at it. Saves looking for a way for a long time.</summary>
@@ -204,6 +262,33 @@ namespace SRMultiplayer.Ai
                 if (CanReachFrom(ground, to, within, size, out var place) && !IsInRock(place) && IsClear(to, place + Vector3.up * s_Eyes)) return place;
             }
             return null;
+        }
+
+        /// <summary>Whether what someone here shoots gets into an opening: it is thicker than a line, and would bounce off what is around it.</summary>
+        /// <param name="opening">How far around that place it counts as in.</param>
+        private static bool FitsInto(Vector3 feet, Vector3 to, float opening)
+        {
+            const float Thickness = 0.4f; // metres around its middle, with something to spare
+            var eyes = feet + Vector3.up * s_Eyes;
+            var nozzle = eyes + Quaternion.LookRotation(to - eyes) * s_Nozzle;
+            return !Physics.SphereCast(nozzle, Thickness, to - nozzle, out _, Mathf.Max(0, Vector3.Distance(nozzle, to) - opening), s_Obstacles, QueryTriggerInteraction.Ignore);
+        }
+
+        /// <summary>From where to shoot into an opening, or null if there is no such place: not too close, and so that it doesn't matter if one stands a bit beside it.</summary>
+        /// <param name="notFrom">Where that has gone wrong.</param>
+        internal static Vector3? PlaceToShootFrom(Vector3 to, float within, float opening, ICollection<Vector3> notFrom)
+        {
+            const float BestFrom = 2.5f, Beside = 0.6f, OtherPlace = 1.5f; // metres
+            var from = Body.Position;
+            bool IsGood(Vector3 place) => CanGetAt(place, to, ThingSize) && FitsInto(place, to, opening);
+            Vector3? best = null;
+            foreach (var ground in GroundNear(to, within).OrderBy(ground => Mathf.Abs(Vector3.Distance(ground, to) - BestFrom) + Vector3.Distance(ground, from) / 4))
+            {
+                if (notFrom.Any(other => Vector3.Distance(ground, other) < OtherPlace) || !CanReachFrom(ground, to, within, ThingSize, out var place) || IsInRock(place) || !IsGood(place)) continue;
+                if (Enumerable.Range(0, 4).All(side => IsGood(place + Quaternion.Euler(0, side * 90, 0) * Vector3.forward * Beside))) return place;
+                best = best ?? place;
+            }
+            return best;
         }
 
         private static IEnumerable<Vector3> GroundNear(Vector3 to, float within)
@@ -239,16 +324,50 @@ namespace SRMultiplayer.Ai
 
         private static Square SquareOf(Vector3 place) => new Square() { X = Mathf.RoundToInt(place.x / Cell), Y = Mathf.RoundToInt(place.y), Z = Mathf.RoundToInt(place.z / Cell) };
 
+        private const float HeldUpSeconds = 60, HeldUpAround = 0.6f, HeldUpHeight = 1.5f; // metres
+
+        private static readonly List<KeyValuePair<Vector3, float>> s_HeldUp = new List<KeyValuePair<Vector3, float>>(); // places, and until when
+
+        /// <summary>Something here holds it up on the way there that this doesn't see: for a while the ways go around it.</summary>
+        internal static void HoldUp(Vector3 at, Vector3 towards)
+        {
+            var way = towards - at;
+            way.y = 0;
+            s_HeldUp.RemoveAll(place => place.Value < Time.time);
+            s_HeldUp.Add(new KeyValuePair<Vector3, float>(at + way.normalized * Mathf.Min(way.magnitude, Cell), Time.time + HeldUpSeconds));
+        }
+
+        private static bool IsHeldUpAt(Vector3 place)
+        {
+            foreach (var other in s_HeldUp)
+            {
+                var way = other.Key - place;
+                if (other.Value > Time.time && Mathf.Abs(way.y) < HeldUpHeight && way.x * way.x + way.z * way.z < HeldUpAround * HeldUpAround) return true;
+            }
+            return false;
+        }
+
         /// <summary>Whether one can go from one place to the next in a straight line, and where one then stands.</summary>
-        private static bool StepTo(Vector3 from, Vector3 to, out Vector3 place)
+        internal static bool StepTo(Vector3 from, Vector3 to, out Vector3 place)
         {
             to.y = from.y;
-            if (!StandAt(to, out place)) return false;
+            if (!StandAt(to, out place) || IsHeldUpAt(place)) return false;
             var way = place - from;
             float height = Mathf.Max(from.y, place.y) - from.y;
             way.y = 0;
             return !Physics.CapsuleCast(Low(from) + Vector3.up * height, High(from) + Vector3.up * height, s_Radius * 0.9f, way, way.magnitude, s_Obstacles, QueryTriggerInteraction.Ignore);
         }
+
+        /// <summary>Whether its body can move in a straight line from one place to the other, without touching anything.</summary>
+        internal static bool IsFree(Vector3 from, Vector3 to)
+        {
+            var way = to - from;
+            return !Physics.CapsuleCast(Low(from), High(from), s_Radius * 0.9f, way, way.magnitude, s_Obstacles, QueryTriggerInteraction.Ignore);
+        }
+
+        /// <summary>Every surface in a column below a place, from the top.</summary>
+        internal static IEnumerable<Vector3> SurfacesBelow(Vector3 above, float depth) =>
+            Physics.RaycastAll(above, Vector3.down, depth, s_Obstacles, QueryTriggerInteraction.Ignore).Where(ground => ground.normal.y >= Steepest).Select(ground => ground.point).OrderByDescending(ground => ground.y);
 
         /// <summary>The ground at or below a place, if one can stand there.</summary>
         internal static bool StandAt(Vector3 at, out Vector3 place)
@@ -275,7 +394,7 @@ namespace SRMultiplayer.Ai
         private static Vector3 High(Vector3 place) => place + Vector3.up * (s_Height - s_Radius);
 
         /// <summary>Whether one more step could be a deep fall.</summary>
-        private static bool IsEdge(Vector3 place)
+        internal static bool IsEdge(Vector3 place)
         {
             for (int side = 0; side < 4; side++)
             {
@@ -324,43 +443,6 @@ namespace SRMultiplayer.Ai
                 from = place;
             }
             return Mathf.Abs(from.y - to.y) < 0.5f;
-        }
-
-        private class Heap
-        {
-            private readonly List<KeyValuePair<float, Node>> m_Items = new List<KeyValuePair<float, Node>>();
-
-            public int Count => m_Items.Count;
-
-            public void Add(Node node, float cost)
-            {
-                m_Items.Add(new KeyValuePair<float, Node>(cost, node));
-                for (int i = m_Items.Count - 1, above; i > 0 && m_Items[i].Key < m_Items[above = (i - 1) / 2].Key; i = above) Swap(i, above);
-            }
-
-            public Node Take()
-            {
-                var first = m_Items[0].Value;
-                m_Items[0] = m_Items[m_Items.Count - 1];
-                m_Items.RemoveAt(m_Items.Count - 1);
-                for (int i = 0; ;)
-                {
-                    int below = 2 * i + 1;
-                    if (below >= m_Items.Count) break;
-                    if (below + 1 < m_Items.Count && m_Items[below + 1].Key < m_Items[below].Key) below++;
-                    if (m_Items[i].Key <= m_Items[below].Key) break;
-                    Swap(i, below);
-                    i = below;
-                }
-                return first;
-            }
-
-            private void Swap(int a, int b)
-            {
-                var item = m_Items[a];
-                m_Items[a] = m_Items[b];
-                m_Items[b] = item;
-            }
         }
     }
 }

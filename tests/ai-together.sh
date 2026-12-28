@@ -18,6 +18,7 @@ send guest 'goto HOME 107 14 -108'; sleep 2; job 'it brings the guest what they 
 send guest 'goto DESERT 119.9 1077 917.5'; sleep 2
 helper Come host >/dev/null; is_near 'the host calls it, and it comes' host ai 6 25; until_ai 'and waits there' '^Here Wait -' 5
 
+walked
 pkill -9 -f "$DATA/player.log"; until_ai 'its game crashed, and everyone is told' '^Failed .*its copy of the game ended' 15; until_ai 'the guest too' '^Failed' 5 guest
 same 'the guest is still there' "$(ask guest pos | grep -o 'server=.*')" 'server=False client=True'
 comes

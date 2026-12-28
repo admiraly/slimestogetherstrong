@@ -13,7 +13,7 @@ namespace SRMultiplayer.Ai
     internal static class Ranch
     {
         private const float HalfPlot = 5.5f; // metres
-        public const float Far = 60; // metres: there it teleports instead of walking
+        public const float Far = 60; // metres: from there on it needs to know the way
 
         private static SceneContext Scene => SRSingleton<SceneContext>.Instance;
 
@@ -87,11 +87,11 @@ namespace SRMultiplayer.Ai
         public static float DistanceTo(Component thing) =>
             RegionOf(thing).setId == Scene.PlayerState.model.currRegionSetId ? Body.DistanceTo(thing.transform.position) : float.PositiveInfinity;
 
-        /// <summary>Whether it's too far to walk to it, or it is asleep.</summary>
+        /// <summary>Whether it's too far to just walk up to it, or it is asleep.</summary>
         public static bool IsFar(NetworkActor actor) =>
             !actor.gameObject.activeInHierarchy || RegionSetOf(actor) != Scene.PlayerState.model.currRegionSetId || Body.DistanceTo(actor.transform.position) > Far;
 
-        /// <summary>Whether it's too far to walk there.</summary>
+        /// <summary>Whether it's too far to just walk there.</summary>
         public static bool IsFar(Component thing) => DistanceTo(thing) > Far;
 
         public static bool IsOn(LandPlot plot, Vector3 place)
@@ -99,6 +99,10 @@ namespace SRMultiplayer.Ai
             var from = plot.transform.InverseTransformPoint(place);
             return Mathf.Abs(from.x) < HalfPlot && Mathf.Abs(from.z) < HalfPlot;
         }
+
+        /// <summary>Whether this is in a corral. The game only knows that while the corral is awake.</summary>
+        public static bool IsInCorral(Vector3 place) => CorralRegion.IsWithin(place) || Scene.GameModel.AllLandPlots().Values.Where(plot => plot.typeId == LandPlot.Id.CORRAL && plot.gameObj != null && !plot.gameObj.activeInHierarchy)
+            .Select(plot => plot.gameObj.GetComponentInChildren<LandPlot>(true)).Any(plot => plot != null && IsOn(plot, place));
 
         /// <summary>Everything that moves or lies around on this plot. Nothing if someone has torn it down.</summary>
         public static IEnumerable<NetworkActor> On(LandPlot plot) => plot == null ? Enumerable.Empty<NetworkActor>() : Surroundings.Near(plot.transform.position, HalfPlot * 3).Where(actor => IsOn(plot, actor.transform.position));

@@ -15,14 +15,20 @@ start_both $CODE "$@"
 join
 for n in host guest; do send $n tough; done
 send host "tp $RANCH"; settle 1; lives host 0 6; lives host 2 6 # number 1 is the high walls of number 0
+send host 'tidy PINK_ROCK_LARGO'; lives host 0 0 # six large ones are so many that they push each other over the wall
+for at in '112 14 -114.5' '115.6 14 -114.5' '113.8 14 -118'; do send host "spawn PINK_ROCK_LARGO 1 $at"; sleep 1; done; lives host 0 3
 
 mapfile -t rocks < <(ids host PINK_ROCK_LARGO 6)
+for n in host guest; do send $n 'calm PINK_ROCK_LARGO'; done # sometimes one of the others really jumps over the wall
 for _ in {1..9}; do send host "carry ${rocks[0]} 113.8 20.5 -116"; sleep 0.5; done # over 4 seconds above the walls
 same 'after jumping high' "$(alerts host)$(alerts guest)-" -
 
-send guest 'tp 113.8 14 -116'; settle 1
-send guest 'aim PINK_ROCK_LARGO'; sleep 0.5; send guest 'hold Vac'
-for _ in {1..20}; do held=$(ask guest holding); [[ $held == NONE ]] || break; sleep 0.2; done
+for at in '113.8 14 -116' '116 14 -118' '112 14 -112'; do # another one may be in between
+  send guest "tp $at"; settle 1
+  send guest 'aim PINK_ROCK_LARGO'; sleep 0.5; send guest 'hold Vac'
+  for _ in {1..20}; do held=$(ask guest holding); [[ $held == NONE ]] || break 2; sleep 0.2; done
+  send guest 'aim off'; send guest release
+done
 [[ $held == NONE ]] && send guest 'where PINK_ROCK_LARGO 8' # to see why
 send guest 'aim off'; send guest 'tp 100 14 -122'; sleep 1.5; send guest release; settle 5
 same 'what the guest carried out' "$held" PINK_ROCK_LARGO
@@ -31,7 +37,7 @@ send guest 'where PINK_ROCK_LARGO 8'; ask guest holding >/dev/null
 same 'after a player took one out' "$(alerts host)$(alerts guest)-" -
 
 send guest "tp $FAR"; settle 2
-lives host 0 5
+lives host 0 2
 mapfile -t rocks < <(ids host PINK_ROCK_LARGO 6)
 for id in "${rocks[@]}"; do send host "carry $id 97 14 -124"; done # all at once, also the one that was out already
 for n in host guest; do await $n 'alerted SlimeEscaped 0 PINK_ROCK_LARGO' 10; done

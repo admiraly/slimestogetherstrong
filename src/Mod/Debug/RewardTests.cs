@@ -244,7 +244,8 @@ namespace SRMultiplayer.Debugging
                     AutoTest.Out($"timeleft {Scene.PlayerState.GetEndGameTime() - s_End:0}");
                     s_End = Scene.PlayerState.GetEndGameTime() ?? 0;
                     break;
-                case "progress":
+                case "progress": // progress TYPE [AMOUNT]: how far the players have got with something, MOCHI_REWARDS for example. With an amount they get that far first
+                    if (a.Length > 2) Scene.ProgressDirector.SetProgress(Parse<ProgressDirector.ProgressType>(a[1]), int.Parse(a[2]));
                     AutoTest.Out($"progress {a[1]} {Scene.ProgressDirector.GetProgress(Parse<ProgressDirector.ProgressType>(a[1]))}");
                     break;
                 default:

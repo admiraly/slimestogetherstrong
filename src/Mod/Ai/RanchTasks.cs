@@ -14,7 +14,8 @@ namespace SRMultiplayer.Ai
         private const float FromCorral = 7; // metres from its middle: outside, and close enough to shoot into it
         private const float RestSeconds = 20; // between two rounds
         private const int LooksForLitter = 4; // times, at most
-        private const int TriesPerSlime = 2; // in one round, for bringing one back
+        private const int TriesPerSlime = 3; // in one round, for bringing one back
+        private const float HopsSeconds = 4; // until a slime that it couldn't get may have hopped somewhere else
         private const float RollsFor = 10; // seconds: longer than that it doesn't wait for something to lie still
         private const float HeldWithin = 4.5f, HeldInFront = 25; // metres and degrees from a player
         private const int FeederStock = 20; // how many of a food it leaves in a feeder
@@ -64,7 +65,7 @@ namespace SRMultiplayer.Ai
                 if (Ranch.IsFar(plot))
                 {
                     AiPlayer.Say($"Going to {Ranch.NameOf(area)}");
-                    yield return Body.TeleportTo(plot);
+                    yield return Travel.To(plot.transform.position, Ranch.RegionOf(plot).setId);
                     if (!Body.Arrived)
                     {
                         NoWayTo(Ranch.NameOf(area));
@@ -139,6 +140,7 @@ namespace SRMultiplayer.Ai
             IEnumerable<GameObject> Escaped() => Outside(kind => Identifiable.IsSlime(kind) && !Identifiable.IsTarr(kind))
                 .Where(actor => IsFree(actor) && !IsCarried(actor.gameObject) && HomeOf((Identifiable.Id)actor.Ident, IsLarge(actor.gameObject)) != null).Select(actor => actor.gameObject);
             yield return Return(Ranch.PlotIn(area, IsUsed));
+            var missed = new HashSet<GameObject>();
             for (int tries = Escaped().Count() * TriesPerSlime; tries > 0; tries--) // not without end: from a corral with low walls they come out again and again
             {
                 yield return Return(Ranch.PlotIn(area, IsUsed));
@@ -152,13 +154,27 @@ namespace SRMultiplayer.Ai
                 if (isLarge)
                 {
                     yield return Hands.Carry(slime, home.transform.position, FromCorral, IsSeenTo);
-                    if (!Hands.Done) Surroundings.Avoid(slime);
+                    if (!Hands.Done) yield return Miss(slime);
                     continue;
                 }
                 if (!Hands.HasRoomFor(id)) yield return Deliver();
                 yield return Hands.Take(slime, IsSeenTo);
                 if (Hands.Done) yield return At(home, () => Hands.Throw(id, home.transform.position, FromCorral));
-                else Surroundings.Avoid(slime);
+                else yield return Miss(slime);
+            }
+
+            // It may sit on top of something, where one can't get at it
+            IEnumerator Miss(GameObject slime)
+            {
+                if (missed.Add(slime))
+                {
+                    yield return HopsSeconds;
+                    yield return Hands.ChangeSides(slime);
+                }
+                else
+                {
+                    Surroundings.Avoid(slime);
+                }
             }
 
             for (int looks = 0, before = -1; looks < LooksForLitter && Hands.Load != before; looks++) // again if there was any: some of it may have rolled away

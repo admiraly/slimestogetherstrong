@@ -39,6 +39,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="srmultiplayer.dat" LogicalName="SRMultiplayer.srmultiplayer.dat" />
+    <EmbeddedResource Include="Ai\Ways\*.txt" LogicalName="SlimesTogetherStrong.Ways.%(Filename)%(Extension)" />
     <EmbeddedResource Include="modinfo.json" LogicalName="SlimesTogetherStrong.modinfo.json" />
   </ItemGroup>
 

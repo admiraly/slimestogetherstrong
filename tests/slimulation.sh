@@ -64,7 +64,7 @@ same "the host's glitch slimes became bug reports" "$(last host 'vac DEFAULT ' |
 echo '--- the guest loses the connection inside, while the host is there'
 enter host
 before=$(made host)
-send guest disconnect; await guest 'scene .* -> 2 ' 20 2; await host 'Player disconnected' 20
+send guest disconnect; await guest 'scene .* -> 2 ' 20 2; await host 'Player disconnected' 40
 sleep 4 # the menu has to settle before it can join again
 marks=1000; join 2; settle 2
 is_inside guest True

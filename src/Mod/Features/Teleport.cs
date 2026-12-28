@@ -177,13 +177,6 @@ namespace SRMultiplayer.Features
         /// <summary>For the AI player: it has something else to do now.</summary>
         internal void Cancel() => m_State = State.None;
 
-        /// <summary>For the AI player: to this place at once. The ground there may still have to load.</summary>
-        internal void ArriveAt(Vector3 place, RegionRegistry.RegionSetId regionSet)
-        {
-            if (Obstacle(null) == null) Arrive(place, Scene.Player.transform.eulerAngles.y, regionSet, "to " + place);
-            else HasArrived = false;
-        }
-
         private void Arrive(Vector3 position, float rotation, RegionRegistry.RegionSetId regionSet, string where)
         {
             m_State = State.None;
